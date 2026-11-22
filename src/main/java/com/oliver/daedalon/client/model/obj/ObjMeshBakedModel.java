@@ -674,6 +674,11 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             finally { context.popTransform(); }
         }
         int worldPhaseIndex = friezeParts != null ? 0 : worldTexturePhase.index(pos.getX(), pos.getY(), pos.getZ());
+        boolean basinSurface = state.getBlock() instanceof FountainBasinBlock;
+        if (basinSurface) {
+            // Transforms run in reverse order, so light samples the final placed surface.
+            context.pushTransform(new FountainSurfaceLighting(blockView::getLightLevel, pos));
+        }
         context.pushTransform(worldTextureTransforms[worldPhaseIndex]);
         boolean positionPushed=false;
         try {
@@ -701,6 +706,9 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                 context.popTransform();
             }
             context.popTransform();
+            if (basinSurface) {
+                context.popTransform();
+            }
         }
         // Contents have their own atlas UVs and must bypass the stone world-phase transform.
         if (planterSurface != null && state.getBlock() instanceof AnthophorosBlock) {
