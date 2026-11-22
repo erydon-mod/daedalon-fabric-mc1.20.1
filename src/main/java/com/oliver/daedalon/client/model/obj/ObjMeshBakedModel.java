@@ -2162,6 +2162,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         // axis from the face's position around the vertical axis, then use the geometric normal for its sign so
         // inner and outer surfaces retain the correct UV handedness. Fall back before foreshortening exceeds 2.86x.
         private static final float AXIAL_CAP_MIN_NORMAL_Y = 0.95F;
+        // Match the underside band used to derive the raised foundation's footprint.
+        private static final float FOUNTAIN_BASE_BAND = 1.0F / 400.0F;
         private static final float RADIAL_CAP_MIN_NORMAL_Y = 0.45F;
         private static final float INWARD_BOWL_MIN_NORMAL_Y = 0.02F;
         private static final float INWARD_BOWL_MAX_RADIAL_DOT = -0.02F;
@@ -2177,6 +2179,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         private final float centerV;
         private final float planarProjectionSpan;
         private final float boxProjectionSpan;
+        private final boolean fountainBasin;
 
         private UvProjector(ObjMeshDefinition definition,
                             ObjMeshData.Bounds bounds,
@@ -2190,6 +2193,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             this.centerV = centerV;
             this.planarProjectionSpan = planarProjectionSpan;
             this.boxProjectionSpan = boxProjectionSpan;
+            String path = definition.objId().getPath();
+            this.fountainBasin = path.startsWith("models/mesh/fountain_") && path.endsWith("_basin.obj");
         }
 
         private static UvProjector create(ObjMeshDefinition definition,
@@ -2236,9 +2241,13 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                 return new ProjectionChoice(ProjectionKind.PLANAR, nominalFace, false, 1);
             }
             if (mode == ObjMeshDefinition.UvProjection.AXIS_STABILIZED_BOX) {
+                // Meshy left small slopes in otherwise flat undersides. A side projection can
+                // collapse their texture to a narrow strip. Keep the dominant face in this band.
+                Direction projectionFace = fountainBasin && isFountainBaseFace(positions, refs)
+                        ? nominalFace : axialProjectionFace(centroid, geometricNormal, nominalFace);
                 return new ProjectionChoice(
                         ProjectionKind.BOX,
-                        axialProjectionFace(centroid, geometricNormal, nominalFace),
+                        projectionFace,
                         false,
                         1
                 );
@@ -2281,6 +2290,14 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                 );
             }
             return new ProjectionChoice(ProjectionKind.BOX, nominalFace, false, 1);
+        }
+
+        private boolean isFountainBaseFace(List<ObjMeshData.Vec3> positions, List<ObjMeshData.VertexRef> refs) {
+            float limit = bounds.minY() + bounds.largestSpan() * FOUNTAIN_BASE_BAND;
+            for (ObjMeshData.VertexRef ref : refs) {
+                if (positions.get(ref.positionIndex()).y() > limit) return false;
+            }
+            return true;
         }
 
         private boolean isUpwardInwardSurface(ObjMeshData.Vec3 centroid,

@@ -54,6 +54,10 @@ basin uses a five-block source span and the existing `detailedSurface` layout,
 which gives 6/5 repeat tiles per world block. Reusing the capital's tile-unit
 projector would give a different texture density.
 
+The authored underside uses each face's strongest normal component so shallow
+slopes still map across the horizontal texture plane. The foundation's flat
+bottom uses that plane across its whole cap.
+
 The continuation treats foundation Y as the original basin-local Y minus one.
 Side faces are split once at a source V wrap when required, then shifted by a
 whole repeat period. This preserves the original texture scale and phase at

@@ -4,14 +4,63 @@ import com.oliver.daedalon.block.FountainBaseProfile;
 import com.oliver.daedalon.block.FountainBasinBlock;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.minecraft.resource.Resource;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourcePack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 final class FountainRaisedBaseMeshTest {
+    @Test void authoredBaseTrianglesUseTheirDominantProjectionAxis() throws Exception {
+        Class<?> model = ObjMeshBakedModel.class;
+        Class<?> transform = Class.forName(model.getName() + "$Transform");
+        Class<?> projector = Class.forName(model.getName() + "$UvProjector");
+        Class<?> choice = Class.forName(projector.getName() + "$ProjectionChoice");
+        var fit = method(transform, "create", ObjMeshDefinition.class, ObjMeshData.Bounds.class);
+        var fitPosition = method(transform, "position", ObjMeshData.Vec3.class);
+        var createProjector = method(projector, "create", ObjMeshDefinition.class, List.class, ObjMeshData.Bounds.class);
+        var chooseProjection = method(projector, "chooseProjection", List.class, List.class, String.class,
+                ObjMeshData.Vec3.class, Direction.class);
+        var projectionFace = method(choice, "face");
+        var faceNormal = method(model, "geometricNormal", List.class, List.class);
+        var closestAxis = method(model, "closestAxis", ObjMeshData.Vec3.class);
+        var resources = resources();
+
+        for (var style : FountainBasinBlock.Style.values()) {
+            var id = new Identifier("daedalon", "models/mesh/" + style.resourceStem() + ".json");
+            var definition = ObjMeshDefinition.load(resources, id);
+            var data = ObjMeshParser.parse(resources, definition);
+            Object fitting = fit.invoke(null, definition, data.originalBounds());
+            var positions = new ArrayList<ObjMeshData.Vec3>();
+            for (var position : data.positions()) positions.add((ObjMeshData.Vec3) fitPosition.invoke(fitting, position));
+            var bounds = ObjMeshData.Bounds.of(positions);
+            Object uv = createProjector.invoke(null, definition, positions, bounds);
+            float underside = bounds.minY() + bounds.largestSpan() / 400;
+            int formerlySideProjected = 0;
+            for (var face : data.faces()) {
+                if (face.vertices().stream().anyMatch(ref -> positions.get(ref.positionIndex()).y() > underside)) continue;
+                var normal = (ObjMeshData.Vec3) faceNormal.invoke(null, positions, face.vertices());
+                if (normal == null) continue;
+                var nominal = (Direction) closestAxis.invoke(null, normal);
+                Object projected = chooseProjection.invoke(uv, positions, face.vertices(), face.material(), normal, nominal);
+                var actual = (Direction) projectionFace.invoke(projected);
+                assertEquals(nominal, actual, style + " bottom face selected a more compressed texture plane");
+                if (nominal == Direction.DOWN && normal.y() > -.95F
+                        && Math.max(Math.abs(normal.x()), Math.abs(normal.z())) >= .35F) formerlySideProjected++;
+            }
+            assertTrue(formerlySideProjected > 0, style + " source must exercise the old shallow-underside projection");
+        }
+    }
+
     @Test void raisingTheExistingBasinOnlyAddsOneToYAndLeavesItsUvsUnchanged() throws Exception {
         var type = Class.forName(ObjMeshBakedModel.class.getName() + "$BasinTransform");
         var constructor = type.getDeclaredConstructor(float.class, float.class); constructor.setAccessible(true);
@@ -83,6 +132,43 @@ final class FountainRaisedBaseMeshTest {
                 }
             }
         }
+    }
+
+    @Test void foundationCapKeepsEqualHorizontalDensity() {
+        for (var style : FountainBasinBlock.Style.values()) {
+            var profile = FountainBaseProfile.forStyle(style);
+            for (int i = 0; i < profile.vertexCount(); i++) {
+                int next = (i + 1) % profile.vertexCount();
+                double dx = profile.x(next) - profile.x(i), dz = profile.z(next) - profile.z(i);
+                for (var size : FountainBasinBlock.Size.values()) {
+                    double x = .5 + profile.x(i) * size.modelScale(), z = .5 + profile.z(i) * size.modelScale();
+                    double endX = x + dx * size.modelScale(), endZ = z + dz * size.modelScale();
+                    double[] start = FountainRaisedBaseMesh.rawUv(profile, size, Direction.DOWN, x, 0, z, 0);
+                    double[] end = FountainRaisedBaseMesh.rawUv(profile, size, Direction.DOWN, endX, 0, endZ, 0);
+                    for (double coordinate : start) assertTrue(coordinate >= -1e-6 && coordinate <= 1 + 1e-6);
+                    assertEquals((endX - x) / profile.sourceUvSpan(), end[0] - start[0], 1e-10);
+                    assertEquals(-(endZ - z) / profile.sourceUvSpan(), end[1] - start[1], 1e-10);
+                }
+            }
+        }
+    }
+
+    private static Method method(Class<?> owner, String name, Class<?>... args) throws ReflectiveOperationException {
+        var method = owner.getDeclaredMethod(name, args);
+        method.setAccessible(true);
+        return method;
+    }
+
+    private static ResourceManager resources() {
+        var pack = (ResourcePack) Proxy.newProxyInstance(ResourcePack.class.getClassLoader(),
+                new Class<?>[]{ResourcePack.class}, (proxy, method, args) -> "fountain meshes");
+        return (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(),
+                new Class<?>[]{ResourceManager.class}, (proxy, method, args) -> {
+                    if (!method.getName().equals("getResource")) throw new AssertionError(method.getName());
+                    Identifier id = (Identifier) args[0];
+                    var source = FountainRaisedBaseMeshTest.class.getResource("/assets/" + id.getNamespace() + "/" + id.getPath());
+                    return source == null ? Optional.empty() : Optional.of(new Resource(pack, source::openStream));
+                });
     }
 
     private static final class Quad {
