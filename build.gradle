@@ -145,6 +145,24 @@ tasks.named('runClient') {
     }
 }
 
+if (providers.gradleProperty('daedalonObjLightingChecks').map { it.toBoolean() }.getOrElse(false)) {
+    def probe = tasks.register('objLightingProbeMod', Jar) {
+        archiveFileName = 'daedalon-obj-lighting-probe.jar'
+        destinationDirectory = layout.buildDirectory.dir('probe-mods')
+        from(sourceSets.test.output.classesDirs) {
+            include 'com/oliver/daedalon/client/model/obj/ObjTerrainLightingClientProbe*.class'
+        }
+        from('src/test/obj-lighting-probe')
+        dependsOn tasks.named('testClasses')
+    }
+    tasks.named('runClient') {
+        dependsOn probe
+        doFirst {
+            jvmArgs "-Dfabric.addMods=${probe.get().archiveFile.get().asFile.absolutePath}"
+        }
+    }
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)

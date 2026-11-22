@@ -30,7 +30,7 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".client.emi.")) {
             return loader.isModLoaded("emi");
         }
-        if (mixinClassName.endsWith(".client.sodium.OcclusionCullerMixin")) {
+        if (mixinClassName.contains(".client.sodium.")) {
             return loader.isModLoaded("sodium");
         }
         if (mixinClassName.endsWith(".client.indium.TerrainRenderContextMixin")) {

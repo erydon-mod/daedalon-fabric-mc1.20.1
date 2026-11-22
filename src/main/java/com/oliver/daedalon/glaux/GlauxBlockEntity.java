@@ -7,12 +7,13 @@ import net.minecraft.util.math.Box;
 
 /** No server tick, transcript or player information is stored on the sculpture. */
 public final class GlauxBlockEntity extends BlockEntity {
+    // Covers the off-centre head throughout its turn, tilt and feather poses.
+    public static final Box HEAD_RENDER_BOUNDS = new Box(-.40, 1.14, -.40, 1.40, 2.12, 1.40);
+
     private final Box renderBounds;
     public GlauxBlockEntity(BlockPos pos, BlockState state) {
         super(GlauxRegistry.blockEntityType(), pos, state);
-        // Covers the off-centre neck through every facing and +/-180 degree turn.
-        renderBounds=new Box(pos.getX()-.40,pos.getY()+1.14,pos.getZ()-.40,
-                pos.getX()+1.40,pos.getY()+2.12,pos.getZ()+1.40);
+        renderBounds = HEAD_RENDER_BOUNDS.offset(pos);
     }
     public Box renderBounds(){return renderBounds;}
 }

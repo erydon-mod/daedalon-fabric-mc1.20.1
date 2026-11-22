@@ -28,6 +28,7 @@ import com.oliver.daedalon.block.FinialBlock;
 import com.oliver.daedalon.block.FinialSupport;
 import com.oliver.daedalon.block.UrnBlock;
 import com.oliver.daedalon.block.entity.FountainBasinBlockEntity;
+import com.oliver.daedalon.glaux.GlauxBlock;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
@@ -570,7 +571,20 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                                Supplier<Random> randomSupplier,
                                RenderContext context) {
         try {
-            emitTerrainQuads(blockView, state, pos, randomSupplier, context);
+            if (blockView == null || state.getBlock() instanceof GlauxBlock) {
+                // The Glaux wrapper samples after its facing rotation. Model probes can omit the world.
+                emitTerrainQuads(blockView, state, pos, randomSupplier, context);
+            } else {
+                try (var lighting = DecorSurfaceLighting.acquire(blockView, pos)) {
+                    // Transforms run in reverse order. Include every component after its final pose.
+                    context.pushTransform(lighting);
+                    try {
+                        emitTerrainQuads(blockView, state, pos, randomSupplier, context);
+                    } finally {
+                        context.popTransform();
+                    }
+                }
+            }
         } catch (OutOfMemoryError failure) {
             try {
                 TERRAIN_FAILURES.report(failure, () -> {
@@ -674,11 +688,6 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             finally { context.popTransform(); }
         }
         int worldPhaseIndex = friezeParts != null ? 0 : worldTexturePhase.index(pos.getX(), pos.getY(), pos.getZ());
-        boolean basinSurface = state.getBlock() instanceof FountainBasinBlock;
-        if (basinSurface) {
-            // Transforms run in reverse order, so light samples the final placed surface.
-            context.pushTransform(new FountainSurfaceLighting(blockView::getLightLevel, pos));
-        }
         context.pushTransform(worldTextureTransforms[worldPhaseIndex]);
         boolean positionPushed=false;
         try {
@@ -706,9 +715,6 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                 context.popTransform();
             }
             context.popTransform();
-            if (basinSurface) {
-                context.popTransform();
-            }
         }
         // Contents have their own atlas UVs and must bypass the stone world-phase transform.
         if (planterSurface != null && state.getBlock() instanceof AnthophorosBlock) {

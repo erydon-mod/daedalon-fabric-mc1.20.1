@@ -24,6 +24,7 @@
     "client.BuiltChunkMixin",
     "client.WorldRendererMixin",
     "client.sodium.OcclusionCullerMixin",
+    "client.sodium.WorldSliceLightMixin",
     "client.ItemRendererMixin",
     "client.rei.PlinthTextSearchMixin",
     "client.rei.ReiGenericBlockArgumentMixin",

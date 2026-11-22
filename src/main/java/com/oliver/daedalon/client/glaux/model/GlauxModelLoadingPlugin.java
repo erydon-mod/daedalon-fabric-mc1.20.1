@@ -1,5 +1,6 @@
 package com.oliver.daedalon.client.glaux.model;
 
+import com.oliver.daedalon.client.model.obj.DecorSurfaceLighting;
 import com.oliver.daedalon.client.model.obj.GlauxObjBridge;
 import com.oliver.daedalon.client.model.obj.MonopterosRenderBounds;
 import com.oliver.daedalon.glaux.GlauxBlock;
@@ -62,8 +63,14 @@ public final class GlauxModelLoadingPlugin {
             // Reuse the established section-bounds path for the owl's slight
             // horizontal overhang. This runs during chunk bake, never per frame.
             MonopterosRenderBounds.mark(pos,state.getOutlineShape(world,pos).getBoundingBox());
-            context.pushTransform(Turn.CACHE[state.get(GlauxBlock.FACING).getHorizontal()]);
-            ((FabricBakedModel)delegate).emitBlockQuads(world,state,pos,random,context);context.popTransform();
+            DecorSurfaceLighting.emit(world, pos, context, () -> {
+                context.pushTransform(Turn.CACHE[state.get(GlauxBlock.FACING).getHorizontal()]);
+                try {
+                    ((FabricBakedModel) delegate).emitBlockQuads(world, state, pos, random, context);
+                } finally {
+                    context.popTransform();
+                }
+            });
         }
         @Override public void emitItemQuads(ItemStack stack,Supplier<Random> random,RenderContext context){((FabricBakedModel)delegate).emitItemQuads(stack,random,context);}
         @Override public List<BakedQuad> getQuads(BlockState state,Direction face,Random random){return delegate.getQuads(state,face,random);}

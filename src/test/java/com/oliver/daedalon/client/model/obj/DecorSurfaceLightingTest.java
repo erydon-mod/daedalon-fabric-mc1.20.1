@@ -1,0 +1,123 @@
+package com.oliver.daedalon.client.model.obj;
+
+import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
+import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.world.LightType;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.ToIntBiFunction;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+final class DecorSurfaceLightingTest {
+    private static final BlockPos ORIGIN = new BlockPos(-33, -17, -32);
+
+    @Test
+    void interpolatesBlockAndSkyLightIndependentlyAroundNegativeWorldPosition() {
+        var lighting = new DecorSurfaceLighting(gradientView(new HashSet<>()), ORIGIN);
+
+        assertEquals(LightmapTextureManager.pack(8, 3), lighting.lightAt(1.0F, 1.5F, -1.0F));
+        assertEquals(LightmapTextureManager.pack(7, 7), lighting.lightAt(0.75F, 1.0F, 0.75F));
+
+        int fractional = lighting.lightAt(0.625F, 0.75F, 0.5F);
+        assertEquals(104, fractional & 0xFFFF, "Block light must retain 6.5 light levels");
+        assertEquals(108, fractional >>> 16, "Sky light must retain 6.75 light levels");
+    }
+
+    @Test
+    void samplesTallAndWideGeometryAcrossAnOwnerSectionBoundary() {
+        var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.BLOCK
+                ? pos.getY() - ORIGIN.getY() : 7 + pos.getX() - ORIGIN.getX(), ORIGIN);
+
+        assertEquals(LightmapTextureManager.pack(6, 11), lighting.lightAt(4.5F, 6.5F, -3.5F));
+        assertEquals(LightmapTextureManager.pack(5, 3), lighting.lightAt(-3.5F, 5.5F, 4.5F));
+    }
+
+    @Test
+    void constantLightMatchesInterpolationEverywhereInsideTheBounds() {
+        Box bounds = new Box(-.4, 1.14, -.4, 1.4, 2.12, 1.4);
+        var uniform = new DecorSurfaceLighting((type, pos) -> type == LightType.BLOCK ? 4 : 15, ORIGIN);
+        var gradient = new DecorSurfaceLighting(gradientView(new HashSet<>()), ORIGIN);
+
+        assertEquals(LightmapTextureManager.pack(4, 15), uniform.uniformLight(bounds));
+        assertEquals(uniform.lightAt(-.4F, 1.89F, .6F), uniform.uniformLight(bounds));
+        assertEquals(-1, gradient.uniformLight(bounds));
+    }
+
+    @Test
+    void readsEachChannelOncePerCellAcrossRepeatedVertices() {
+        Set<LightQuery> queries = new HashSet<>();
+        var lighting = new DecorSurfaceLighting(gradientView(queries), ORIGIN);
+
+        lighting.lightAt(0.75F, 0.75F, 0.75F);
+        lighting.lightAt(1.25F, 1.25F, 1.25F);
+        assertEquals(16, queries.size(), "Eight interpolation corners with two light channels each");
+    }
+
+    @Test
+    void appliesLocalLightToEachVertexAndKeepsHigherAuthoredChannels() {
+        var lighting = new DecorSurfaceLighting(gradientView(new HashSet<>()), ORIGIN);
+        int[] light = {LightmapTextureManager.pack(5, 0), 0, 0, LightmapTextureManager.pack(0, 10)};
+
+        assertTrue(lighting.transform(quad(light, false)));
+        assertArrayEquals(new int[]{
+                LightmapTextureManager.pack(5, 7), LightmapTextureManager.pack(4, 7),
+                LightmapTextureManager.pack(6, 7), LightmapTextureManager.pack(8, 10)
+        }, light);
+    }
+
+    @Test
+    void leavesEmissiveLightToTheRenderer() {
+        var lighting = new DecorSurfaceLighting((type, pos) -> {
+            throw new AssertionError("Emissive geometry should skip world light");
+        }, ORIGIN);
+        int[] light = new int[4];
+
+        assertTrue(lighting.transform(quad(light, true)));
+        assertArrayEquals(new int[4], light);
+    }
+
+    private static MutableQuadView quad(int[] light, boolean emissive) {
+        float[] x = {-1.5F, -0.5F, 0.5F, 1.5F};
+        var material = (RenderMaterial) Proxy.newProxyInstance(RenderMaterial.class.getClassLoader(),
+                new Class<?>[]{RenderMaterial.class}, (proxy, method, args) -> emissive);
+        return (MutableQuadView) Proxy.newProxyInstance(MutableQuadView.class.getClassLoader(),
+                new Class<?>[]{MutableQuadView.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "material" -> material;
+                    case "x" -> x[(int) args[0]];
+                    case "y", "z" -> 0.5F;
+                    case "lightmap" -> {
+                        int vertex = (int) args[0];
+                        if (args.length == 1) yield light[vertex];
+                        light[vertex] = (int) args[1];
+                        yield proxy;
+                    }
+                    default -> throw new AssertionError("Unexpected quad operation: " + method.getName());
+                });
+    }
+
+    private static ToIntBiFunction<LightType, BlockPos> gradientView(Set<LightQuery> queries) {
+        return (type, cursor) -> {
+            BlockPos position = cursor.toImmutable();
+            assertTrue(queries.add(new LightQuery(type, position)), "Repeated light query at " + position);
+
+            int x = position.getX() - ORIGIN.getX();
+            int y = position.getY() - ORIGIN.getY();
+            int z = position.getZ() - ORIGIN.getZ();
+            return switch (type) {
+                case BLOCK -> 6 + 2 * x + y;
+                case SKY -> 7 - y + 2 * z;
+            };
+        };
+    }
+
+    private record LightQuery(LightType type, BlockPos position) { }
+}

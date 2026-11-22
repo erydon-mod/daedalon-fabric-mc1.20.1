@@ -1,0 +1,169 @@
+package com.oliver.daedalon.client.model.obj;
+
+import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
+import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.BlockRenderView;
+import net.minecraft.world.LightType;
+
+import java.util.Arrays;
+import java.util.function.ToIntBiFunction;
+
+/** Samples block and sky light at the final positions of placed decorative geometry. */
+public final class DecorSurfaceLighting implements RenderContext.QuadTransform, AutoCloseable {
+    private static final ThreadLocal<DecorSurfaceLighting> THREAD_CACHE =
+            ThreadLocal.withInitial(DecorSurfaceLighting::new);
+    // All current sizes fit this cache, including an 8m roof and a stacked fountain.
+    private static final int CACHE_RADIUS = 8;
+    private static final int CACHE_DIAMETER = 2 * CACHE_RADIUS;
+    private static final int CACHE_VOLUME = CACHE_DIAMETER * CACHE_DIAMETER * CACHE_DIAMETER;
+    private static final int LIGHT_BITS = 8;
+
+    private final int[] samples = new int[CACHE_VOLUME];
+    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private DecorSurfaceLighting nested;
+    private BlockRenderView world;
+    private ToIntBiFunction<LightType, BlockPos> readLight;
+    private int originX, originY, originZ;
+    private int stamp;
+
+    private DecorSurfaceLighting() {}
+
+    DecorSurfaceLighting(ToIntBiFunction<LightType, BlockPos> readLight, BlockPos origin) {
+        this.readLight = readLight;
+        start(origin);
+    }
+
+    public static DecorSurfaceLighting acquire(BlockRenderView world, BlockPos pos) {
+        DecorSurfaceLighting lighting = THREAD_CACHE.get();
+        while (lighting.world != null) {
+            if (lighting.nested == null) lighting.nested = new DecorSurfaceLighting();
+            lighting = lighting.nested;
+        }
+        lighting.world = world;
+        lighting.start(pos);
+        return lighting;
+    }
+
+    public static void emit(BlockRenderView world, BlockPos pos, RenderContext context, Runnable draw) {
+        if (world == null) {
+            draw.run();
+            return;
+        }
+        try (var lighting = acquire(world, pos)) {
+            context.pushTransform(lighting);
+            try {
+                draw.run();
+            } finally {
+                context.popTransform();
+            }
+        }
+    }
+
+    private void start(BlockPos origin) {
+        originX = origin.getX();
+        originY = origin.getY();
+        originZ = origin.getZ();
+        // Stamps let each draw reuse the array without clearing it or keeping old world light.
+        if (++stamp == (1 << (Integer.SIZE - LIGHT_BITS))) {
+            Arrays.fill(samples, 0);
+            stamp = 1;
+        }
+    }
+
+    @Override
+    public void close() {
+        world = null;
+    }
+
+    @Override
+    public boolean transform(MutableQuadView quad) {
+        if (quad.material().emissive()) return true;
+        float lastX = Float.NaN, lastY = Float.NaN, lastZ = Float.NaN;
+        int local = 0;
+        for (int vertex = 0; vertex < 4; vertex++) {
+            float x = quad.x(vertex), y = quad.y(vertex), z = quad.z(vertex);
+            // Fabric stores triangles with the final vertex repeated.
+            if (x != lastX || y != lastY || z != lastZ) {
+                local = lightAt(x, y, z);
+                lastX = x;
+                lastY = y;
+                lastZ = z;
+            }
+            quad.lightmap(vertex, brighter(quad.lightmap(vertex), local));
+        }
+        return true;
+    }
+
+    /** Returns -1 if any cell used by interpolation has different light. */
+    public int uniformLight(Box localBounds) {
+        int minX = MathHelper.floor(localBounds.minX - .5), maxX = MathHelper.ceil(localBounds.maxX - .5);
+        int minY = MathHelper.floor(localBounds.minY - .5), maxY = MathHelper.ceil(localBounds.maxY - .5);
+        int minZ = MathHelper.floor(localBounds.minZ - .5), maxZ = MathHelper.ceil(localBounds.maxZ - .5);
+        int first = sample(minX, minY, minZ);
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    if (sample(x, y, z) != first) return -1;
+                }
+            }
+        }
+        return ((first & 15) << 4) | ((first >> 4) << 20);
+    }
+
+    public static int brighter(int nativeLight, int localLight) {
+        return Math.max(nativeLight & 0xFFFF, localLight & 0xFFFF)
+                | Math.max(nativeLight & 0xFFFF0000, localLight & 0xFFFF0000);
+    }
+
+    public int lightAt(float x, float y, float z) {
+        // Light values are located at block centers. Interpolate each channel separately.
+        x -= .5F;
+        y -= .5F;
+        z -= .5F;
+        int cellX = MathHelper.floor(x), cellY = MathHelper.floor(y), cellZ = MathHelper.floor(z);
+        float fx = x - cellX, fy = y - cellY, fz = z - cellZ;
+        float block = 0, sky = 0;
+        for (int dx = 0; dx <= 1; dx++) {
+            float xWeight = dx == 0 ? 1 - fx : fx;
+            if (xWeight == 0) continue;
+            for (int dy = 0; dy <= 1; dy++) {
+                float xyWeight = xWeight * (dy == 0 ? 1 - fy : fy);
+                if (xyWeight == 0) continue;
+                for (int dz = 0; dz <= 1; dz++) {
+                    float weight = xyWeight * (dz == 0 ? 1 - fz : fz);
+                    if (weight == 0) continue;
+                    int light = sample(cellX + dx, cellY + dy, cellZ + dz);
+                    block += (light & 15) * weight;
+                    sky += (light >> 4) * weight;
+                }
+            }
+        }
+        return Math.round(block * 16) | (Math.round(sky * 16) << 16);
+    }
+
+    private int sample(int x, int y, int z) {
+        int cx = x + CACHE_RADIUS, cy = y + CACHE_RADIUS, cz = z + CACHE_RADIUS;
+        if ((cx | cy | cz) < 0 || (cx | cy | cz) >= CACHE_DIAMETER) return readCell(x, y, z);
+        int index = (cy * CACHE_DIAMETER + cx) * CACHE_DIAMETER + cz;
+        int entry = samples[index];
+        if (entry >>> LIGHT_BITS == stamp) return entry & 255;
+        int light = readCell(x, y, z);
+        samples[index] = (stamp << LIGHT_BITS) | light;
+        return light;
+    }
+
+    private int readCell(int x, int y, int z) {
+        cursor.set(originX + x, originY + y, originZ + z);
+        if (world instanceof DecorLightView snapshot) {
+            int packed = snapshot.daedalon$packedLight(cursor);
+            if (packed >= 0) return packed;
+        }
+        if (world != null) {
+            return world.getLightLevel(LightType.BLOCK, cursor) | (world.getLightLevel(LightType.SKY, cursor) << 4);
+        }
+        return readLight.applyAsInt(LightType.BLOCK, cursor) | (readLight.applyAsInt(LightType.SKY, cursor) << 4);
+    }
+}

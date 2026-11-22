@@ -1,5 +1,6 @@
 """Glaux resource and performance contracts independent of the global catalogue."""
 import hashlib,json,math,sys,unittest
+import re
 from collections import Counter,defaultdict
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -41,6 +42,42 @@ class GlauxAssetsTest(unittest.TestCase):
         for hinge in rig['hinges']:
             self.assertTrue(all(math.isfinite(v) for v in hinge['root']+hinge['axis']))
         near=self.manifest['outputs']['glaux_head_near'];self.assertAlmostEqual(.6,near['bounds'][4],delta=.012)
+    def test_head_lighting_bounds_cover_all_poses(self):
+        entity_source = (ROOT / 'src/main/java/com/oliver/daedalon/glaux/GlauxBlockEntity.java').read_text()
+        bounds = re.search(r'HEAD_RENDER_BOUNDS = new Box\(([^\n]+)\)', entity_source)
+        min_x, min_y, min_z, max_x, max_y, max_z = map(float, bounds.group(1).split(','))
+        horizontal_radius = min(.5 - min_x, .5 - min_z, max_x - .5, max_z - .5)
+        rig = json.loads((generator.ASSETS / 'glaux/rig.json').read_text())
+        pivot_x, pivot_y, pivot_z = rig['pivot']
+        # The largest head pitch includes its nod and the largest roll includes its shiver.
+        head_displacement_per_radius = 2 * math.sin((.04 + .028 + .025) / 2)
+        feather_displacement_per_radius = 2 * math.sin(.43 / 2)
+        for lod in ('near', 'mid', 'far'):
+            vertices = []
+            groups = defaultdict(set)
+            group = ''
+            for line in (generator.ASSETS / 'models/mesh' / f'glaux_head_{lod}.obj').read_text().splitlines():
+                if line.startswith('v '):
+                    vertices.append(tuple(map(float, line.split()[1:4])))
+                elif line.startswith('o '):
+                    group = line[2:]
+                elif line.startswith('f '):
+                    groups[group].update(int(ref.split('/')[0]) - 1 for ref in line.split()[1:])
+            for group, indices in groups.items():
+                hinge = rig['hinges'][int(group[8:])] if group.startswith('feather_') else None
+                for index in indices:
+                    x, y, z = vertices[index]
+                    feather_displacement = 0
+                    if hinge is not None:
+                        dx, dy, dz = (value - root for value, root in zip((x, y, z), hinge['root']))
+                        ax, ay, az = hinge['axis']
+                        axis_distance = math.hypot(dy * az - dz * ay, dz * ax - dx * az, dx * ay - dy * ax)
+                        feather_displacement = axis_distance * feather_displacement_per_radius
+                    displacement = feather_displacement + (math.hypot(x, y, z) + feather_displacement) * head_displacement_per_radius
+                    # Yaw preserves horizontal radius. The four facings only swap or negate pivot X/Z.
+                    self.assertLessEqual(math.hypot(x, z) + displacement + max(abs(pivot_x), abs(pivot_z)), horizontal_radius)
+                    self.assertGreaterEqual(pivot_y + y - displacement, min_y)
+                    self.assertLessEqual(pivot_y + y + displacement, max_y)
     def test_authored_uvs_stay_inside_one_atlas_sprite(self):
         for stem in self.manifest['outputs']:
             for line in (generator.ASSETS/'models/mesh'/f'{stem}.obj').read_text().splitlines():
