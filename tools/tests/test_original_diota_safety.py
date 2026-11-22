@@ -7,6 +7,7 @@ vertices or assume that an enclosing rectangle covers an octagonal cross.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import hashlib
 import math
 import re
 import unittest
@@ -18,6 +19,11 @@ from daedalon_test_support import (
 
 
 EPSILON = 2e-8
+
+
+def authoring_source_sha256(path):
+    # The evidence records LF-normalized Git source. A Windows working copy can still have CRLF.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def triangles(path):
@@ -408,14 +414,15 @@ class OriginalDiotaSafetyTests(unittest.TestCase):
         self.assertEqual(["diota"], evidence["scope"])
         model = evidence["models"][0]
         self.assertFalse(model["source_geometry_loaded"])
-        self.assertEqual(sha256(REPO_ROOT / model["tool"]), model["tool_sha256"])
+        tool = REPO_ROOT / model["tool"]
+        self.assertEqual(authoring_source_sha256(tool), model["tool_sha256"])
         self.assertEqual(sha256(MESH_ROOT / "urn_diota.obj"), model["runtime_obj_sha256"])
         self.assertEqual(sha256(MESH_ROOT / "urn_diota.mtl"), model["mtl_sha256"])
         self.assertEqual(len(self.triangles), model["runtime_triangles"])
         self.assertEqual(Counter(model["material_triangles"]),
                          Counter(material for material, _, _ in self.triangles))
         for name, digest in model["design_source_sha256"].items():
-            self.assertEqual(digest, sha256((REPO_ROOT / model["tool"]).with_name(name)))
+            self.assertEqual(digest, authoring_source_sha256(tool.with_name(name)))
         for name, digest in model["texture_sha256"].items():
             self.assertEqual(digest, sha256(MESH_ROOT.parents[1] / "textures/block" / name))
         self.assertIn("procedural", evidence["creation_provenance"])
