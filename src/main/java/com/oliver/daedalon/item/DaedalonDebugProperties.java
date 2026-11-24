@@ -38,7 +38,8 @@ public final class DaedalonDebugProperties {
         if (state.getBlock() instanceof CapitalPartBlock || state.getBlock() instanceof FountainBasinPartBlock
                 || state.getBlock() instanceof MonopterosPartBlock || state.getBlock() instanceof ObeliskPartBlock
                 || state.getBlock() instanceof LanternPartBlock || state.getBlock() instanceof LanternChainBlock) return List.of();
-        boolean manual = state.getBlock() instanceof FriezeBlock && state.get(FriezeBlock.MANUAL_CORNER);
+        boolean manual = state.getBlock() instanceof FriezeBlock
+                && state.get(FriezeBlock.MANUAL_CORNER) != FriezeBlock.CornerMode.AUTOMATIC;
         boolean repeating = !(state.getBlock() instanceof FriezeBlock frieze) || frieze.style().sections() > 1;
         List<Property<?>> controls=new ArrayList<>(state.getBlock().getStateManager().getProperties().stream()
                 .filter(property -> property != FriezeBlock.JOIN || manual)

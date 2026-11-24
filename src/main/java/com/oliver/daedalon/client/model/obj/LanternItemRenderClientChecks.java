@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
@@ -180,21 +181,46 @@ final class LanternItemRenderClientChecks {
             var block = Registries.BLOCK.get(new Identifier(Daedalon.MOD_ID,
                     "striatus_aged_" + style.id() + "_frieze"));
             require(block instanceof FriezeBlock, "Missing actual aged frieze family: " + style);
-            for (var join : FriezeBlock.Join.values()) {
-                var state = block.getDefaultState().with(FriezeBlock.JOIN, join)
-                        .with(FriezeBlock.MANUAL_CORNER, true);
+            for (Direction facing : Direction.Type.HORIZONTAL) {
+                var straight = block.getDefaultState().with(FriezeBlock.FACING, facing)
+                        .with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER);
+                var state = straight;
                 ObjMeshBakedModel model = obj(client.getBlockRenderManager().getModel(state));
                 require(field(model, "friezeParts") != null,
                         "Loaded frieze lost selected-component routing: " + style);
-                MeshCapture capture = new MeshCapture();
-                model.emitBlockQuads(empty, state, new BlockPos(4880, 96, 4848), () -> Random.create(0), capture.context);
-                capture.flush();
-                require(capture.quads > 0 && capture.quads < 50_000,
-                        "Frieze emitted every saved shape instead of selected components: " + style + "/" + join);
-                cases++;
+                for (var join : FriezeBlock.Join.values()) {
+                    state = straight.with(FriezeBlock.JOIN, join);
+                    MeshCapture full = captureFrieze(model, empty, state);
+                    require(full.quads > 0, "Frieze emitted no components: " + state);
+                    cases++;
+                    if (join == FriezeBlock.Join.STRAIGHT) continue;
+                    MeshCapture first = captureFrieze(model, empty, state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.FIRST_FACE));
+                    MeshCapture second = captureFrieze(model, empty, state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.SECOND_FACE));
+                    require(first.quads > 0 && second.quads > 0 && first.positionHash != second.positionHash,
+                            "Frieze manual faces must emit different visible geometry: " + state);
+                    if (join == FriezeBlock.Join.INNER_LEFT || join == FriezeBlock.Join.INNER_RIGHT) {
+                        MeshCapture flat = captureFrieze(model, empty, straight);
+                        MeshCapture perpendicular = captureFrieze(model, empty, straight.with(FriezeBlock.FACING,
+                                FriezeBlock.secondaryFacing(state)));
+                        require(first.quads == flat.quads && first.positionHash == flat.positionHash
+                                        && second.quads == perpendicular.quads && second.positionHash == perpendicular.positionHash,
+                                "Single inside faces must match the corresponding flat panels: " + state);
+                    } else {
+                        require(full.quads == first.quads + second.quads,
+                                "Each single outside face must emit just its arm and end cap: " + state);
+                    }
+                    cases += 2;
+                }
             }
         }
         return cases;
+    }
+
+    private static MeshCapture captureFrieze(ObjMeshBakedModel model, BlockRenderView world, BlockState state) {
+        MeshCapture capture = new MeshCapture();
+        model.emitBlockQuads(world, state, new BlockPos(4880, 96, 4848), () -> Random.create(0), capture.context);
+        capture.flush();
+        return capture;
     }
 
     private static ObjMeshBakedModel obj(BakedModel model) {
@@ -261,6 +287,7 @@ final class LanternItemRenderClientChecks {
         MeshBuilder pending = Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer()).meshBuilder();
         final QuadEmitter scratch = RendererAccess.INSTANCE.getRenderer().meshBuilder().getEmitter();
         int quads;
+        long positionHash;
         final RenderContext context = (RenderContext) Proxy.newProxyInstance(RenderContext.class.getClassLoader(),
                 new Class<?>[]{RenderContext.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "getEmitter" -> pending.getEmitter();
@@ -275,6 +302,11 @@ final class LanternItemRenderClientChecks {
                 scratch.copyFrom(quad);
                 for (var transform : transforms) if (!transform.transform(scratch)) return;
                 if (++quads > 50_000) throw new AssertionError("A selected component emitted the complete multi-shape source");
+                for (int vertex = 0; vertex < 4; vertex++) {
+                    positionHash = 31 * positionHash + Float.floatToIntBits(scratch.x(vertex));
+                    positionHash = 31 * positionHash + Float.floatToIntBits(scratch.y(vertex));
+                    positionHash = 31 * positionHash + Float.floatToIntBits(scratch.z(vertex));
+                }
             });
         }
     }

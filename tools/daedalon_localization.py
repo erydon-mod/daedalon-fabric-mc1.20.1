@@ -120,6 +120,12 @@ MATERIALS.update({"Bronze": ("bronze", "青銅"), "Silver": ("argent", "銀"), "
 # Complete phrases, rather than word substitution, for player-facing prose.
 PHRASES = {
     "Contents": ("Contenu", "中身"),
+    "Manual Corner": ("Angle manuel", "手動コーナー"),
+    "Automatic": ("Automatique", "自動"),
+    "First face": ("Première face", "1面目"),
+    "Second face": ("Deuxième face", "2面目"),
+    "Corner": ("Angle", "コーナー"),
+    "Locked": ("Verrouillé", "固定"),
     "Empty": ("Vide", "空"),
     "Earth": ("Terre", "土"),
     "Water": ("Eau", "水"),

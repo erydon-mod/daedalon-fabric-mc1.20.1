@@ -80,7 +80,7 @@ final class DaedalonDebugPropertiesTest {
                 FACING, BooleanProperty.of("ceiling"), EnumProperty.of("join", FriezeBlock.Join.class),
                 IntProperty.of("pattern", 0, 2), size, BooleanProperty.of("offset"), BooleanProperty.of("raised_base"),
                 EnumProperty.of("diameter", Numbered.class), IntProperty.of("width", 2, 4),
-                BooleanProperty.of("manual_corner"), IntProperty.of("offset_x", 0, 1),
+                EnumProperty.of("manual_corner", FriezeBlock.CornerMode.class), IntProperty.of("offset_x", 0, 1),
                 BooleanProperty.of("capital_support"), DecorOrientation.PROPERTY));
         assertEquals(List.of("size", "width", "diameter", "raised_base", "offset", "ceiling", "facing", "pattern", "manual_corner", "join", "waterlogged"),
                 properties.stream().map(Property::getName).toList());
@@ -110,7 +110,7 @@ final class DaedalonDebugPropertiesTest {
         assertEquals(List.of(FountainBowlModel.TierCount.NONE, FountainBowlModel.TierCount.ONE,
                         FountainBowlModel.TierCount.TWO, FountainBowlModel.TierCount.THREE),
                 DaedalonDebugProperties.orderedValues(EnumProperty.of("tiers", FountainBowlModel.TierCount.class)));
-        for (String name : List.of("offset", "ceiling", "raised_base", "manual_corner", "waterlogged"))
+        for (String name : List.of("offset", "ceiling", "raised_base", "waterlogged"))
             assertEquals(List.of(false, true), DaedalonDebugProperties.orderedValues(BooleanProperty.of(name)));
     }
 

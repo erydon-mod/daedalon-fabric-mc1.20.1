@@ -5,8 +5,10 @@ import com.oliver.daedalon.item.DaedalonDebugProperties;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.OperatorEntry;
 import net.minecraft.test.GameTest;
@@ -16,6 +18,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.BlockView;
 import net.minecraft.world.GameMode;
 
 import java.util.HashSet;
@@ -53,7 +56,7 @@ public final class DebugControlGameTests {
                 expected = frieze.style().sections() > 1 ? List.of("facing", "pattern", "manual_corner") : List.of("facing", "manual_corner");
                 List<String> manual = frieze.style().sections() > 1
                         ? List.of("facing", "pattern", "manual_corner", "join") : List.of("facing", "manual_corner", "join");
-                context.assertTrue(controls(state.with(FriezeBlock.MANUAL_CORNER, true)).equals(manual),
+                context.assertTrue(controls(state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER)).equals(manual),
                         "Manual frieze joins must follow facing/pattern: " + Registries.BLOCK.getId(block));
             } else if (block instanceof FacingDecorBlock) expected = List.of("facing");
             else expected = List.of();
@@ -107,6 +110,114 @@ public final class DebugControlGameTests {
                 "Both current shared and legacy vanilla selections must remain readable");
         world.removeBlock(pos, false);
         context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
+    public void friezeManualCornerCyclesFacesWithTheDebugStick(TestContext context) {
+        var world = context.getWorld();
+        BlockPos pos = context.getAbsolutePos(new BlockPos(3, 2, 3));
+        var player = context.createMockCreativeServerPlayerInWorld();
+        world.getServer().getPlayerManager().getOpList().add(new OperatorEntry(player.getGameProfile(), 4, false));
+        player.changeGameMode(GameMode.CREATIVE);
+
+        for (FriezeBlock.Style style : FriezeBlock.Style.values()) {
+            Block block = Registries.BLOCK.stream()
+                    .filter(candidate -> candidate instanceof FriezeBlock frieze && frieze.style() == style)
+                    .findFirst().orElseThrow();
+            var stick = Items.DEBUG_STICK.getDefaultStack();
+            stick.getOrCreateSubNbt("DebugProperty").putString(
+                    Registries.BLOCK.getId(block).toString(), FriezeBlock.MANUAL_CORNER.getName());
+            player.setStackInHand(Hand.MAIN_HAND, stick);
+            var usage = new ItemUsageContext(player, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false));
+
+            BlockState straight = block.getDefaultState();
+            world.setBlockState(pos, straight, Block.NOTIFY_ALL);
+            Items.DEBUG_STICK.useOnBlock(usage);
+            context.assertTrue(world.getBlockState(pos) == straight.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER),
+                    "Manual Corner must still lock a straight frieze");
+            Items.DEBUG_STICK.useOnBlock(usage);
+            context.assertTrue(world.getBlockState(pos) == straight, "A straight frieze must unlock again");
+            world.removeBlock(pos, false);
+
+            for (Direction facing : Direction.Type.HORIZONTAL) {
+                for (FriezeBlock.Join join : FriezeBlock.Join.values()) {
+                    if (join == FriezeBlock.Join.STRAIGHT) continue;
+                    BlockState panel = block.getDefaultState().with(FriezeBlock.FACING, facing)
+                            .with(FriezeBlock.PATTERN, style.sections() - 1);
+                    BlockState corner = panel.with(FriezeBlock.JOIN, join);
+                    boolean inner = join == FriezeBlock.Join.INNER_LEFT || join == FriezeBlock.Join.INNER_RIGHT;
+                    Direction side = join.left ? facing.rotateYClockwise() : facing.rotateYCounterclockwise();
+                    BlockPos back = pos.offset(facing.getOpposite());
+                    BlockPos wall = inner ? pos.offset(side) : back.offset(side);
+                    if (inner) world.setBlockState(back, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+                    world.setBlockState(wall, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+                    world.setBlockState(pos, panel, Block.NOTIFY_ALL);
+
+                    for (int arm = 0; arm < 2; arm++) {
+                        BlockPos neighbor = pos.offset(FriezeBlock.armEdge(corner, arm));
+                        world.setBlockState(neighbor, panel.with(FriezeBlock.FACING, FriezeBlock.armFacing(corner, arm))
+                                .with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER), Block.NOTIFY_ALL);
+                    }
+
+                    for (FriezeBlock.CornerMode mode : List.of(FriezeBlock.CornerMode.FIRST_FACE,
+                            FriezeBlock.CornerMode.SECOND_FACE, FriezeBlock.CornerMode.CORNER)) {
+                        Items.DEBUG_STICK.useOnBlock(usage);
+                        BlockState placed = world.getBlockState(pos);
+                        context.assertTrue(placed == corner.with(FriezeBlock.MANUAL_CORNER, mode),
+                                style + " " + facing + " " + join + " did not select " + mode);
+                        var encoded = BlockState.CODEC.encodeStart(NbtOps.INSTANCE, placed).result().orElseThrow();
+                        context.assertTrue(BlockState.CODEC.parse(NbtOps.INSTANCE, encoded).result().orElseThrow() == placed,
+                                "The selected frieze face did not survive serialization");
+
+                        for (int arm = 0; arm < 2; arm++) {
+                            Direction edge = FriezeBlock.armEdge(corner, arm);
+                            BlockPos neighborPos = pos.offset(edge);
+                            BlockState neighbor = world.getBlockState(neighborPos);
+                            int neighborArm = FriezeBlock.armEdge(neighbor, 0) == edge.getOpposite() ? 0 : 1;
+                            boolean visible = arm == 0 ? mode != FriezeBlock.CornerMode.SECOND_FACE
+                                    : mode != FriezeBlock.CornerMode.FIRST_FACE;
+                            context.assertTrue(FriezeBlock.connected(world, neighborPos, neighbor, neighborArm) == visible,
+                                    "A neighboring frieze connected to the wrong face");
+                            if (!inner) {
+                                context.assertTrue(outsideArmCollides(world, pos, placed, arm, style.depth()) == visible,
+                                        "Outside collision did not follow the selected face: " + placed + " arm " + arm);
+                            }
+                        }
+
+                        if (inner && mode != FriezeBlock.CornerMode.CORNER) {
+                            Direction face = mode == FriezeBlock.CornerMode.FIRST_FACE
+                                    ? facing : FriezeBlock.secondaryFacing(corner);
+                            BlockState flat = panel.with(FriezeBlock.FACING, face)
+                                    .with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER);
+                            context.assertTrue(placed.getCollisionShape(world, pos) == flat.getCollisionShape(world, pos),
+                                    "An inside face kept the hidden arm's collision");
+                        }
+                    }
+
+                    player.setSneaking(true);
+                    Items.DEBUG_STICK.useOnBlock(usage);
+                    player.setSneaking(false);
+                    world.removeBlock(wall, false);
+                    context.assertTrue(world.getBlockState(pos) == corner.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.SECOND_FACE),
+                            "Reverse cycling or a neighbor edit lost the selected face");
+                    world.removeBlock(pos, false);
+                    world.removeBlock(back, false);
+                    for (int arm = 0; arm < 2; arm++) world.removeBlock(pos.offset(FriezeBlock.armEdge(corner, arm)), false);
+                }
+            }
+        }
+        context.complete();
+    }
+
+    private static boolean outsideArmCollides(BlockView world, BlockPos pos, BlockState state, int arm, double depth) {
+        // Sample well inside this half of the mitre and away from the dividing line.
+        Vec3d end = Vec3d.of(FriezeBlock.armEdge(state, arm).getVector());
+        Vec3d otherEnd = Vec3d.of(FriezeBlock.armEdge(state, 1 - arm).getVector());
+        Vec3d sample = new Vec3d(0.5, 0.5, 0.5)
+                .add(end.multiply(0.5 - depth * 0.2))
+                .add(otherEnd.multiply(0.5 - depth * 0.8));
+        return state.getCollisionShape(world, pos).getBoundingBoxes().stream().anyMatch(box -> box.contains(sample));
     }
 
     private static List<String> controls(BlockState state) {

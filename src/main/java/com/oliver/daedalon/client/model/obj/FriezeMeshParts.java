@@ -42,7 +42,7 @@ final class FriezeMeshParts {
     }
 
     void emit(BlockView world, BlockPos pos, BlockState state, RenderContext context) {
-        state=FriezeBlock.refresh(world,pos,state);
+        state = FriezeBlock.geometryState(world, pos, state);
         int join=state.get(FriezeBlock.JOIN).ordinal();
         Direction facing=state.get(FriezeBlock.FACING);
         int offset=state.get(FriezeBlock.PATTERN);
@@ -50,12 +50,12 @@ final class FriezeMeshParts {
         int returnPhase=join==0 ? mainPhase : style.section(pos,FriezeBlock.secondaryFacing(state),offset);
         context.pushTransform(FriezeWorldTransform.forBlock(FriezeBlock.rotationSteps(facing),pos));
         try {
-            primary[join][mainPhase].outputTo(context.getEmitter());
-            if (join != 0) {
-                secondary[join][returnPhase].outputTo(context.getEmitter());
-            }
-            if (!FriezeBlock.connected(world,pos,state,0)) firstCap[join][mainPhase].outputTo(context.getEmitter());
-            if (!FriezeBlock.connected(world,pos,state,1)) secondCap[join][returnPhase].outputTo(context.getEmitter());
+            boolean first = FriezeBlock.showsArm(state, 0);
+            boolean second = FriezeBlock.showsArm(state, 1);
+            if (first) primary[join][mainPhase].outputTo(context.getEmitter());
+            if (second && join != 0) secondary[join][returnPhase].outputTo(context.getEmitter());
+            if (first && !FriezeBlock.connected(world,pos,state,0)) firstCap[join][mainPhase].outputTo(context.getEmitter());
+            if (second && !FriezeBlock.connected(world,pos,state,1)) secondCap[join][returnPhase].outputTo(context.getEmitter());
         } finally { context.popTransform(); }
     }
 

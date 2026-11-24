@@ -9,6 +9,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemUsageContext;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -46,9 +47,9 @@ public final class FriezeGameTests {
         var pos = new BlockPos(1_000_000, 80, 1_000_000);
         var frieze = block();
         var states = frieze.getStateManager().getStates().stream()
-                .filter(state -> !state.get(FriezeBlock.MANUAL_CORNER)).toList();
+                .filter(state -> state.get(FriezeBlock.MANUAL_CORNER) == FriezeBlock.CornerMode.AUTOMATIC).toList();
         var expected = states.stream().map(state -> frieze.getOutlineShape(
-                state.with(FriezeBlock.MANUAL_CORNER, true), world, pos, ShapeContext.absent())).toList();
+                state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER), world, pos, ShapeContext.absent())).toList();
         boolean safe = CompletableFuture.supplyAsync(() -> {
             for (int i = 0; i < states.size(); i++) {
                 var state = states.get(i);
@@ -80,7 +81,7 @@ public final class FriezeGameTests {
             var hit=new BlockHitResult(Vec3d.ofCenter(support).add(Vec3d.of(wall.getVector()).multiply(.5)),wall,support,false);
             var placement=new ItemPlacementContext(new ItemUsageContext(player,Hand.MAIN_HAND,hit));
             BlockState corner=block().getPlacementState(placement);
-            context.assertTrue(corner.get(FriezeBlock.MANUAL_CORNER),"Angle did not select a corner");
+            context.assertTrue(corner.get(FriezeBlock.MANUAL_CORNER) == FriezeBlock.CornerMode.CORNER,"Angle did not select a corner");
             context.assertTrue(corner.get(FriezeBlock.FACING)==aimed && corner.get(FriezeBlock.PATTERN)==2,"Corner lost the placement direction or run offset");
             context.assertTrue(FriezeBlock.armFacing(corner,1)==wall,"Return did not match the wall run");
             world.setBlockState(pos,corner,Block.NOTIFY_ALL);
@@ -91,9 +92,16 @@ public final class FriezeGameTests {
             world.setBlockState(neighbor,Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL);
             world.setBlockState(support,Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL);
             context.assertTrue(FriezeBlock.refresh(world,pos,world.getBlockState(pos))==corner,"Wall or run edits erased the chosen corner");
-            var encoded=BlockState.CODEC.encodeStart(NbtOps.INSTANCE,corner).result().orElseThrow();
-            context.assertTrue(BlockState.CODEC.parse(NbtOps.INSTANCE,encoded).result().orElseThrow()==corner,"Corner choice did not survive serialization");
-            context.assertTrue(corner.rotate(BlockRotation.CLOCKWISE_90).get(FriezeBlock.MANUAL_CORNER),"Rotation lost manual choice");
+            var encoded = (NbtCompound) BlockState.CODEC.encodeStart(NbtOps.INSTANCE, corner).result().orElseThrow();
+            context.assertTrue(encoded.getCompound("Properties").getString("manual_corner").equals("true"),
+                    "Locked corners must keep their legacy saved value");
+            context.assertTrue(BlockState.CODEC.parse(NbtOps.INSTANCE, encoded).result().orElseThrow() == corner,
+                    "Corner choice did not survive serialization");
+            encoded.getCompound("Properties").putString("manual_corner", "false");
+            context.assertTrue(BlockState.CODEC.parse(NbtOps.INSTANCE, encoded).result().orElseThrow()
+                            == corner.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.AUTOMATIC),
+                    "Legacy automatic corners must decode with their saved join");
+            context.assertTrue(corner.rotate(BlockRotation.CLOCKWISE_90).get(FriezeBlock.MANUAL_CORNER) == FriezeBlock.CornerMode.CORNER,"Rotation lost manual choice");
             context.assertTrue(corner.mirror(BlockMirror.LEFT_RIGHT).get(FriezeBlock.JOIN)==corner.get(FriezeBlock.JOIN).mirrored(),"Mirror lost handedness");
             world.setBlockState(pos,Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL);
             for (int i=-1;i<=1;i++) world.setBlockState(support.offset(incoming,i),Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL);

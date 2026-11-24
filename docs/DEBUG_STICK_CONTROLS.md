@@ -3,8 +3,10 @@
 Daedalon orders model settings by their purpose: Size, Width or Diameter first,
 then Raised Base, Offset or Ceiling, Orientation/Facing, Pattern, Manual Corner,
 Join and finally Waterlogged, where each applies. Automatic support and helper
-offset states are not player controls. Frieze Manual Corner remains available;
-Join appears when it is enabled, and single-section friezes omit Pattern.
+offset states are not player controls. On a frieze corner, Manual Corner
+cycles First face, Second face and Corner. Sneaking reverses the cycle.
+On a straight frieze, Manual Corner toggles the automatic join lock.
+Join appears for locked friezes, and single-section friezes omit Pattern.
 
 A fresh stick's first left-click selects the first useful setting without
 changing the block. Later left-clicks cycle settings; right-clicks change the

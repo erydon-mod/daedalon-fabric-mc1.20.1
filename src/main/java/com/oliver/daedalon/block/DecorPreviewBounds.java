@@ -37,7 +37,10 @@ public final class DecorPreviewBounds {
             return LouterionBasinBlock.fullCollisionShape(state).getBoundingBox();
         }
         // A copied region already supplies the persisted join; no neighbour refresh is needed.
-        if (state.getBlock() instanceof FriezeBlock) state = state.with(FriezeBlock.MANUAL_CORNER, true);
+        if (state.getBlock() instanceof FriezeBlock
+                && state.get(FriezeBlock.MANUAL_CORNER) == FriezeBlock.CornerMode.AUTOMATIC) {
+            state = state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER);
+        }
         var shape = state.getBlock() instanceof FountainBasinBlock basin
                 ? FountainBasinBlock.collisionShape(basin.style(), state.get(FountainBasinBlock.SIZE))
                 : state.getBlock().getCollisionShape(state, EmptyBlockView.INSTANCE,

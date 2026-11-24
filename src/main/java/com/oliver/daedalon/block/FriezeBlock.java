@@ -7,7 +7,6 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.DirectionProperty;
-import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
@@ -27,7 +26,7 @@ public final class FriezeBlock extends Block {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final IntProperty PATTERN = IntProperty.of("pattern", 0, 2);
     public static final EnumProperty<Join> JOIN = EnumProperty.of("join", Join.class);
-    public static final BooleanProperty MANUAL_CORNER = BooleanProperty.of("manual_corner");
+    public static final EnumProperty<CornerMode> MANUAL_CORNER = EnumProperty.of("manual_corner", CornerMode.class);
     private final Style style;
 
     public FriezeBlock(Settings settings) {
@@ -38,7 +37,7 @@ public final class FriezeBlock extends Block {
         super(settings.dynamicBounds());
         this.style=style;
         setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.SOUTH)
-                .with(PATTERN, 0).with(JOIN, Join.STRAIGHT).with(MANUAL_CORNER, false));
+                .with(PATTERN, 0).with(JOIN, Join.STRAIGHT).with(MANUAL_CORNER, CornerMode.AUTOMATIC));
     }
 
     public Style style() { return style; }
@@ -66,8 +65,10 @@ public final class FriezeBlock extends Block {
         Direction side = context.getSide();
         Direction facing = side.getAxis().isHorizontal() ? side : context.getHorizontalPlayerFacing().getOpposite();
         BlockState clicked = context.getWorld().getBlockState(context.getBlockPos().offset(side.getOpposite()));
-        if (sameStyle(clicked,getDefaultState()) && side.getAxis().isHorizontal()
-                && side.getAxis() != clicked.get(FACING).getAxis()) facing = clicked.get(FACING);
+        if (sameStyle(clicked, getDefaultState()) && side.getAxis().isHorizontal()) {
+            Direction clickedFacing = runFacing(clicked);
+            if (side.getAxis() != clickedFacing.getAxis()) facing = clickedFacing;
+        }
         Direction wallFacing=facing;
         Direction aimedFacing=context.getHorizontalPlayerFacing().getOpposite();
         boolean angled=side.getAxis().isHorizontal() && aimedFacing.getAxis()!=wallFacing.getAxis()
@@ -76,12 +77,12 @@ public final class FriezeBlock extends Block {
         // short external return, rather than a full metre projecting off the wall.
         if (angled) facing=aimedFacing;
         BlockState state = getDefaultState().with(FACING, facing);
-        if (angled) state=state.with(MANUAL_CORNER,true).with(JOIN,
+        if (angled) state=state.with(MANUAL_CORNER, CornerMode.CORNER).with(JOIN,
                 facing.rotateYCounterclockwise()==wallFacing ? Join.OUTER_LEFT : Join.OUTER_RIGHT);
         // Extending a manually shifted run inherits its offset, without a run scan.
         for (Direction edge : new Direction[]{wallFacing.rotateYClockwise(), wallFacing.rotateYCounterclockwise()}) {
             BlockState adjacent = context.getWorld().getBlockState(context.getBlockPos().offset(edge));
-            if (sameStyle(adjacent,state) && adjacent.get(FACING) == wallFacing) {
+            if (sameStyle(adjacent,state) && runFacing(adjacent) == wallFacing) {
                 state = state.with(PATTERN, adjacent.get(PATTERN));
                 break;
             }
@@ -89,8 +90,23 @@ public final class FriezeBlock extends Block {
         return refresh(context.getWorld(), context.getBlockPos(), state);
     }
 
+    public static BlockState cycleManualCorner(BlockView world, BlockPos pos, BlockState state, boolean backwards) {
+        state = refresh(world, pos, state);
+        CornerMode mode = state.get(MANUAL_CORNER);
+        if (state.get(JOIN) == Join.STRAIGHT) {
+            CornerMode next = mode == CornerMode.AUTOMATIC ? CornerMode.CORNER : CornerMode.AUTOMATIC;
+            return refresh(world, pos, state.with(MANUAL_CORNER, next));
+        }
+        CornerMode next = switch (mode) {
+            case AUTOMATIC, CORNER -> backwards ? CornerMode.SECOND_FACE : CornerMode.FIRST_FACE;
+            case FIRST_FACE -> backwards ? CornerMode.CORNER : CornerMode.SECOND_FACE;
+            case SECOND_FACE -> backwards ? CornerMode.FIRST_FACE : CornerMode.CORNER;
+        };
+        return state.with(MANUAL_CORNER, next);
+    }
+
     public static BlockState refresh(BlockView world, BlockPos pos, BlockState state) {
-        if (state.get(MANUAL_CORNER)) return state;
+        if (state.get(MANUAL_CORNER) != CornerMode.AUTOMATIC) return state;
         // Lighting workers also request dynamic outline/collision shapes. A
         // neighbour lookup here can wait for the very chunk being lit, leaving
         // both lighting and the server stuck. Use the persisted join and cached
@@ -122,7 +138,7 @@ public final class FriezeBlock extends Block {
         // run on the affected side takes precedence over an incidental T junction.
         BlockState front = world.getBlockState(pos.offset(facing));
         if (perpendicular(front, state)) {
-            boolean turnsLeft = front.get(FACING) == facing.rotateYCounterclockwise();
+            boolean turnsLeft = runFacing(front) == facing.rotateYCounterclockwise();
             Direction occupiedSide = turnsLeft ? facing.rotateYClockwise() : facing.rotateYCounterclockwise();
             if (!sameFacing(world.getBlockState(pos.offset(occupiedSide)), state)) {
                 return state.with(JOIN, turnsLeft ? Join.INNER_LEFT : Join.INNER_RIGHT);
@@ -130,7 +146,7 @@ public final class FriezeBlock extends Block {
         }
         BlockState back = world.getBlockState(pos.offset(facing.getOpposite()));
         if (perpendicular(back, state)) {
-            boolean turnsLeft = back.get(FACING) == facing.rotateYCounterclockwise();
+            boolean turnsLeft = runFacing(back) == facing.rotateYCounterclockwise();
             Direction occupiedSide = turnsLeft ? facing.rotateYCounterclockwise() : facing.rotateYClockwise();
             if (!sameFacing(world.getBlockState(pos.offset(occupiedSide)), state)) {
                 return state.with(JOIN, turnsLeft ? Join.OUTER_LEFT : Join.OUTER_RIGHT);
@@ -144,12 +160,17 @@ public final class FriezeBlock extends Block {
         return !(block.getBlock() instanceof FriezeBlock) && block.isSideSolidFullSquare(world,pos,face);
     }
 
+    private static Direction runFacing(BlockState state) {
+        return state.get(MANUAL_CORNER) == CornerMode.SECOND_FACE && state.get(JOIN) != Join.STRAIGHT
+                ? secondaryFacing(state) : state.get(FACING);
+    }
+
     private static boolean sameFacing(BlockState other, BlockState state) {
-        return sameStyle(other,state) && other.get(FACING) == state.get(FACING);
+        return sameStyle(other,state) && runFacing(other) == state.get(FACING);
     }
 
     private static boolean perpendicular(BlockState other, BlockState state) {
-        return sameStyle(other,state) && other.get(FACING).getAxis() != state.get(FACING).getAxis();
+        return sameStyle(other,state) && runFacing(other).getAxis() != state.get(FACING).getAxis();
     }
 
     @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction,
@@ -195,15 +216,35 @@ public final class FriezeBlock extends Block {
         return arm == 0 || state.get(JOIN) == Join.STRAIGHT ? state.get(FACING) : secondaryFacing(state);
     }
 
+    /** A single inside face uses the full straight panel against that wall. */
+    public static BlockState geometryState(BlockView world, BlockPos pos, BlockState state) {
+        CornerMode mode = state.get(MANUAL_CORNER);
+        if (mode == CornerMode.AUTOMATIC) return refresh(world, pos, state);
+        Join join = state.get(JOIN);
+        if ((join == Join.INNER_LEFT || join == Join.INNER_RIGHT)
+                && (mode == CornerMode.FIRST_FACE || mode == CornerMode.SECOND_FACE)) {
+            return state.with(FACING, runFacing(state)).with(JOIN, Join.STRAIGHT);
+        }
+        return state;
+    }
+
+    /** Straight panels have an end on each side. Outside corners may show just one arm. */
+    public static boolean showsArm(BlockState geometry, int arm) {
+        if (geometry.get(JOIN) == Join.STRAIGHT) return true;
+        CornerMode mode = geometry.get(MANUAL_CORNER);
+        return arm == 0 ? mode != CornerMode.SECOND_FACE : mode != CornerMode.FIRST_FACE;
+    }
+
     /** Ends connect across material changes, but never across incompatible orientations. */
     public static boolean connected(BlockView world, BlockPos pos, BlockState state, int arm) {
-        state=refresh(world,pos,state);
+        state = geometryState(world, pos, state);
+        if (!showsArm(state, arm)) return false;
         Direction edge = armEdge(state, arm);
         BlockState neighbor = world.getBlockState(pos.offset(edge));
         if (!sameStyle(neighbor,state)) return false;
-        neighbor=refresh(world,pos.offset(edge),neighbor);
+        neighbor = geometryState(world, pos.offset(edge), neighbor);
         for (int other = 0; other < 2; other++) {
-            if (armEdge(neighbor, other) == edge.getOpposite()
+            if (showsArm(neighbor, other) && armEdge(neighbor, other) == edge.getOpposite()
                     && armFacing(neighbor, other) == armFacing(state, arm)) return true;
         }
         return false;
@@ -225,8 +266,9 @@ public final class FriezeBlock extends Block {
     @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         // Diagonal support edits need not notify this cell. Resolve from the
         // current view for both rendering and dynamic collision/selection shapes.
-        state=refresh(world,pos,state);
-        return style.shapes[state.get(JOIN).ordinal()][DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        state = geometryState(world, pos, state);
+        return style.shapes[state.get(JOIN).ordinal()][state.get(MANUAL_CORNER).ordinal()]
+                [DecorShapeTransforms.horizontalIndex(state.get(FACING))];
     }
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
@@ -237,8 +279,8 @@ public final class FriezeBlock extends Block {
         return VoxelShapes.empty();
     }
 
-    private static VoxelShape[][] createShapes(double depth) {
-        VoxelShape[][] result = new VoxelShape[Join.values().length][4];
+    private static VoxelShape[][][] createShapes(double depth) {
+        VoxelShape[][][] result = new VoxelShape[Join.values().length][CornerMode.values().length][];
         VoxelShape front = VoxelShapes.cuboid(0,0,0,1,1,depth);
         for (Join join : Join.values()) {
             VoxelShape side = join.left ? VoxelShapes.cuboid(0,0,0,depth,1,1)
@@ -249,13 +291,38 @@ public final class FriezeBlock extends Block {
                 case OUTER_LEFT -> VoxelShapes.cuboid(0,0,0,depth,1,depth);
                 case OUTER_RIGHT -> VoxelShapes.cuboid(1-depth,0,0,1,1,depth);
             };
-            for (Direction facing : new Direction[]{Direction.SOUTH,Direction.WEST,Direction.NORTH,Direction.EAST}) {
-                result[join.ordinal()][DecorShapeTransforms.horizontalIndex(facing)] = shape;
-                final VoxelShape[] rotated = {VoxelShapes.empty()};
-                shape.forEachBox((x0,y0,z0,x1,y1,z1) -> rotated[0] = VoxelShapes.union(rotated[0],
-                        VoxelShapes.cuboid(1-z1,y0,x0,1-z0,y1,x1)));
-                shape = rotated[0].simplify();
+            VoxelShape[][] modes = result[join.ordinal()];
+            VoxelShape[] full = rotatedShapes(shape);
+            for (CornerMode mode : CornerMode.values()) modes[mode.ordinal()] = full;
+            if (join == Join.OUTER_LEFT || join == Join.OUTER_RIGHT) {
+                modes[CornerMode.FIRST_FACE.ordinal()] = rotatedShapes(outsideArm(depth, join.left, false));
+                modes[CornerMode.SECOND_FACE.ordinal()] = rotatedShapes(outsideArm(depth, join.left, true));
             }
+        }
+        return result;
+    }
+
+    /** Approximate one outside mitre with cached steps on its side of the diagonal. */
+    private static VoxelShape outsideArm(double depth, boolean left, boolean secondary) {
+        VoxelShape shape = VoxelShapes.empty();
+        int steps = 8;
+        for (int step = 0; step < steps; step++) {
+            double near = depth * step / steps;
+            double far = depth * (step + 1) / steps;
+            double x0 = secondary ? near : 0;
+            double z0 = secondary ? 0 : near;
+            shape = VoxelShapes.union(shape, VoxelShapes.cuboid(left ? x0 : 1 - far, 0, z0,
+                    left ? far : 1 - x0, 1, far));
+        }
+        return shape.simplify();
+    }
+
+    private static VoxelShape[] rotatedShapes(VoxelShape south) {
+        VoxelShape[] result = new VoxelShape[4];
+        VoxelShape shape = south;
+        for (Direction facing : new Direction[]{Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST}) {
+            result[DecorShapeTransforms.horizontalIndex(facing)] = shape;
+            shape = DecorShapeTransforms.rotateClockwise(shape).simplify();
         }
         return result;
     }
@@ -266,7 +333,7 @@ public final class FriezeBlock extends Block {
         private final String id;
         private final double depth;
         private final int sections;
-        private final VoxelShape[][] shapes;
+        private final VoxelShape[][][] shapes;
         Style(String id,double depth,int sections) { this.id=id; this.depth=depth; this.sections=sections; this.shapes=createShapes(depth); }
         public String id() { return id; }
         public double depth() { return depth; }
@@ -275,6 +342,17 @@ public final class FriezeBlock extends Block {
             return FriezeBlock.section(pos,facing,offset,sections);
         }
         public int displaySection() { return sections==1 ? 0 : 1; }
+    }
+
+    public enum CornerMode implements StringIdentifiable {
+        // Preserve the serialized values of the original manual_corner boolean.
+        AUTOMATIC("false"), CORNER("true"), FIRST_FACE("first_face"), SECOND_FACE("second_face");
+
+        private final String id;
+
+        CornerMode(String id) { this.id = id; }
+
+        @Override public String asString() { return id; }
     }
 
     public enum Join implements StringIdentifiable {

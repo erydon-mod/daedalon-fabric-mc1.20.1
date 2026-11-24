@@ -282,8 +282,12 @@ an outside turn needs a frieze placed in the corner cell. Rendering and dynamic
 collision/selection resolve the current local wall faces, including diagonal
 wall edits that do not send a direct blockstate neighbour notification.
 
-The debug stick exposes facing, pattern offset and `manual_corner`; join is
-editable when manual mode is enabled and otherwise calculated from neighbours.
+The debug stick exposes facing, pattern offset and Manual Corner. On a corner,
+Manual Corner cycles the first face, the perpendicular face and the full corner.
+Inside corners use a straight panel for each single face. Outside corners keep
+the short, mitred return. The choice is retained through neighbour edits.
+On a straight panel, Manual Corner toggles the join lock. Join is editable while
+locked and otherwise calculated from neighbours.
 Offset changes apply to the selected block, while newly extended
 pieces inherit it. The pattern is world-aligned, so moving or rotating a copied
 run can change which motif occupies a particular block. Breaking any section

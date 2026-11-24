@@ -116,7 +116,7 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
     }
 
     private static Set<BlockState> variants(BlockState initial) {
-        if (initial.contains(FriezeBlock.MANUAL_CORNER)) initial = initial.with(FriezeBlock.MANUAL_CORNER, true);
+        if (initial.contains(FriezeBlock.MANUAL_CORNER)) initial = initial.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER);
         Set<BlockState> sized = new LinkedHashSet<>();
         sized.add(initial);
         for (Property<?> property : initial.getProperties()) {

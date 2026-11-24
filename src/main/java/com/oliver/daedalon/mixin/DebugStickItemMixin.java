@@ -146,12 +146,16 @@ abstract class DebugStickItemMixin {
         rememberProperty(stack, targetState, state, selected.getName());
 
         if (update) {
-            BlockState updated = cycleState(
-                    targetState,
-                    selected,
-                    player.shouldCancelInteraction()
-            );
-            if (updated.getBlock() instanceof FriezeBlock) updated = FriezeBlock.refresh(world, targetPos, updated);
+            boolean backwards = player.shouldCancelInteraction();
+            BlockState updated;
+            if (selected == FriezeBlock.MANUAL_CORNER) {
+                updated = FriezeBlock.cycleManualCorner(world, targetPos, targetState, backwards);
+            } else {
+                updated = cycleState(targetState, selected, backwards);
+                if (updated.getBlock() instanceof FriezeBlock) {
+                    updated = FriezeBlock.refresh(world, targetPos, updated);
+                }
+            }
             if (targetState.getBlock() instanceof LanternBlock && !LanternBlock.canOccupy(world,targetPos,updated)) {
                 sendMessage(player,Text.translatable(selected==LanternBlock.MOUNT
                         ? "message.daedalon.lantern_mount_blocked" : "message.daedalon.lantern_size_blocked"));
@@ -387,6 +391,7 @@ abstract class DebugStickItemMixin {
     private static Object displayPropertyName(BlockState state, Property<?> property) {
         if (state.getBlock() instanceof AnthophorosBlock && property == AnthophorosBlock.CONTENTS)
             return Text.translatable("property.daedalon.planter_contents");
+        if (property == FriezeBlock.MANUAL_CORNER) return Text.translatable("property.daedalon.manual_corner");
         if(state.getBlock() instanceof LanternBlock && property==LanternBlock.LIGHT) return Text.translatable("property.daedalon.lantern_light");
         if(state.getBlock() instanceof LanternBlock && property==LanternBlock.MOUNT) return Text.translatable("property.daedalon.lantern_mount");
         if(state.getBlock() instanceof HedraBlock && property==HedraBlock.ORIENTATION) return Text.translatable("property.daedalon.orientation");
@@ -403,6 +408,19 @@ abstract class DebugStickItemMixin {
     private static Object displayValueName(BlockState state, Property<?> property) {
         if (state.getBlock() instanceof AnthophorosBlock && property == AnthophorosBlock.CONTENTS)
             return Text.translatable("option.daedalon.planter.contents." + valueName(state, property));
+        if (property == FriezeBlock.MANUAL_CORNER) {
+            FriezeBlock.CornerMode mode = state.get(FriezeBlock.MANUAL_CORNER);
+            String option = switch (mode) {
+                case AUTOMATIC -> "automatic";
+                case FIRST_FACE -> "first_face";
+                case SECOND_FACE -> "second_face";
+                case CORNER -> "corner";
+            };
+            if (mode != FriezeBlock.CornerMode.AUTOMATIC && state.get(FriezeBlock.JOIN) == FriezeBlock.Join.STRAIGHT) {
+                option = "locked";
+            }
+            return Text.translatable("option.daedalon.manual_corner." + option);
+        }
         if(state.getBlock() instanceof LanternBlock && property==LanternBlock.LIGHT) return Text.translatable("option.daedalon.lantern.light."+LanternBlock.light(state).asString());
         if(state.getBlock() instanceof LanternBlock && property==LanternBlock.MOUNT) return Text.translatable("option.daedalon.lantern.mount."+state.get(LanternBlock.MOUNT).asString());
         if(state.getBlock() instanceof HedraBlock && property==HedraBlock.ORIENTATION) return Text.translatable("option.daedalon.hedra.orientation."+valueName(state,property));

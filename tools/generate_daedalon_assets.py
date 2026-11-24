@@ -1391,6 +1391,12 @@ def generate_languages(
         language_index = ("en_us", "de_de", "es_es").index(language)
         for key, labels in {
             "property.daedalon.planter_contents": ("Contents", "Inhalt", "Contenido"),
+            "property.daedalon.manual_corner": ("Manual Corner", "Manuelle Ecke", "Esquina manual"),
+            "option.daedalon.manual_corner.automatic": ("Automatic", "Automatisch", "Automático"),
+            "option.daedalon.manual_corner.first_face": ("First face", "Erste Seite", "Primera cara"),
+            "option.daedalon.manual_corner.second_face": ("Second face", "Zweite Seite", "Segunda cara"),
+            "option.daedalon.manual_corner.corner": ("Corner", "Ecke", "Esquina"),
+            "option.daedalon.manual_corner.locked": ("Locked", "Gesperrt", "Bloqueado"),
             "option.daedalon.planter.contents.empty": ("Empty", "Leer", "Vacío"),
             "option.daedalon.planter.contents.earth": ("Earth", "Erde", "Tierra"),
             "option.daedalon.planter.contents.water": ("Water", "Wasser", "Agua"),

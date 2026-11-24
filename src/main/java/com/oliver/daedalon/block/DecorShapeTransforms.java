@@ -138,7 +138,7 @@ public final class DecorShapeTransforms {
         return rotated[0].simplify();
     }
 
-    private static VoxelShape rotateClockwise(VoxelShape shape) {
+    static VoxelShape rotateClockwise(VoxelShape shape) {
         final VoxelShape[] rotated = {VoxelShapes.empty()};
         shape.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
                 rotated[0] = VoxelShapes.union(
