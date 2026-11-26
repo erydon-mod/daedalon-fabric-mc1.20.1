@@ -21,7 +21,7 @@ sourceSets.each { set ->
 def devJar = tasks.register('benchmarkDevJar', Jar) {
     from sourceSets.benchmark.output
     archiveBaseName = 'daedalon-benchmark-client'
-    archiveVersion = '1.0.0'
+    archiveVersion = '1.0.1'
     archiveClassifier = 'dev'
     destinationDirectory = layout.buildDirectory.dir('benchmark-tools')
 }
@@ -33,7 +33,7 @@ tasks.register('benchmarkClientJar', remapType) {
     classpath.from(sourceSets.benchmark.compileClasspath)
     addNestedDependencies = false
     archiveBaseName = 'daedalon-benchmark-client'
-    archiveVersion = '1.0.0'
+    archiveVersion = '1.0.1'
     archiveClassifier = ''
     destinationDirectory = layout.buildDirectory.dir('benchmark-tools')
 }

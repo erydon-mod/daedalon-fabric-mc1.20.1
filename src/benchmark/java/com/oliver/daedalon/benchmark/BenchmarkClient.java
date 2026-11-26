@@ -2,6 +2,7 @@ package com.oliver.daedalon.benchmark;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -170,6 +171,14 @@ public final class BenchmarkClient implements ClientModInitializer {
             if (now - run.stableSince < 5 * SECOND) return;
             run.observe(client);
             if (!run.flight) {
+                if (run.subject != null) {
+                    var block = client.world.getBlockState(run.subject.position);
+                    run.subjectState = block.toString();
+                    if (!Registries.BLOCK.getId(block.getBlock()).equals(run.subject.block)) {
+                        finish(run, "INVALID", "The requested exhibit is missing at its saved position");
+                        return;
+                    }
+                }
                 screenshot(client, run);
                 finish(run, "COMPLETE", "Fixture and client camera verified");
                 return;
@@ -228,16 +237,31 @@ public final class BenchmarkClient implements ClientModInitializer {
                 client.scheduleStop();
                 return;
             }
+            if (action.equals("shaders")) {
+                if (client.getServer() == null || !expectedWorld.equals(client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize())) {
+                    throw new IllegalArgumentException("Shader comparisons require the disposable world");
+                }
+                boolean enabled = data.get("enabled").getAsBoolean();
+                if (!FabricLoader.getInstance().isModLoaded("iris")) throw new IllegalArgumentException("Iris is absent");
+                IrisState.apply(enabled);
+                boolean activePack = IrisState.active();
+                if (activePack != enabled) throw new IllegalArgumentException("Iris did not enter the requested mode");
+                publish(dir.resolve("status.json"), Map.of("id", id, "state", "COMPLETE", "shadersActive", activePack,
+                        "shaderPack", IrisState.packName()));
+                return;
+            }
             boolean flight = action.equals("flight");
             if (!flight && !action.equals("pose")) throw new IllegalArgumentException("Unknown action");
             String scene = flight ? "flight" : data.get("scene").getAsString();
+            Exhibit subject = "detail".equals(scene) ? Exhibit.read(data) : null;
             Pose pose = switch (scene) {
+                case "detail" -> subject.camera;
                 case "control" -> CONTROL;
                 case "heavy" -> HEAVY;
                 case "flight" -> FLIGHT;
                 default -> throw new IllegalArgumentException("Unknown scene");
             };
-            Run run = new Run(id, dir, pose, flight);
+            Run run = new Run(id, dir, pose, flight, subject);
             Files.copy(request, dir.resolve("request.json"));
             publish(dir.resolve("status.json"), run.status("WAITING", "Waiting for verified showcase, terrain and camera"));
             active = run;
@@ -305,11 +329,40 @@ public final class BenchmarkClient implements ClientModInitializer {
         Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 
+    private static final class IrisState {
+        static boolean active() { return net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse(); }
+        static String packName() { return net.irisshaders.iris.Iris.getCurrentPackName(); }
+        static void apply(boolean enabled) {
+            net.irisshaders.iris.api.v0.IrisApi.getInstance().getConfig().setShadersEnabledAndApply(enabled);
+        }
+    }
+
     private record Pose(double x, double y, double z, float yaw, float pitch) {
         boolean matches(ClientPlayerEntity player, double targetX) {
             return Math.abs(player.getX() - targetX) < 0.025 && Math.abs(player.getY() - y) < 0.025
                     && Math.abs(player.getZ() - z) < 0.025 && Math.abs(MathHelper.wrapDegrees(player.getYaw() - yaw)) < 0.1
                     && Math.abs(player.getPitch() - pitch) < 0.1;
+        }
+    }
+
+    /** A close-up in the disposable gallery, tied to an actual registered block and location. */
+    private record Exhibit(BlockPos position, Identifier block, Pose camera) {
+        static Exhibit read(JsonObject request) {
+            var position = request.getAsJsonArray("position");
+            var camera = request.getAsJsonArray("camera");
+            if (position.size() != 3 || camera.size() != 5) throw new IllegalArgumentException("Invalid exhibit coordinates");
+            var pos = new BlockPos(position.get(0).getAsInt(), position.get(1).getAsInt(), position.get(2).getAsInt());
+            var id = Identifier.tryParse(request.get("block").getAsString());
+            if (id == null || !id.getNamespace().equals("daedalon") || !Registries.BLOCK.containsId(id)) {
+                throw new IllegalArgumentException("Unknown Daedalon exhibit");
+            }
+            var pose = new Pose(camera.get(0).getAsDouble(), camera.get(1).getAsDouble(), camera.get(2).getAsDouble(),
+                    camera.get(3).getAsFloat(), camera.get(4).getAsFloat());
+            if (!(Math.abs(pose.x - pos.getX()) <= 16 && Math.abs(pose.y - pos.getY()) <= 16
+                    && Math.abs(pose.z - pos.getZ()) <= 16 && Float.isFinite(pose.yaw) && Math.abs(pose.pitch) <= 90)) {
+                throw new IllegalArgumentException("Camera must be near its exhibit");
+            }
+            return new Exhibit(pos, id, pose);
         }
     }
 
@@ -319,6 +372,8 @@ public final class BenchmarkClient implements ClientModInitializer {
         final Pose pose;
         final BlockPos marker;
         final boolean flight;
+        final Exhibit subject;
+        String subjectState = "";
         final long[] deltas;
         final long started = System.nanoTime();
         volatile MinecraftServer server;
@@ -332,7 +387,8 @@ public final class BenchmarkClient implements ClientModInitializer {
         long stableSince, previous, nextProgress;
         double lastX = FLIGHT.x;
 
-        Run(String id, Path directory, Pose pose, boolean flight) {
+        Run(String id, Path directory, Pose pose, boolean flight, Exhibit subject) {
+            this.subject = subject;
             this.id = id;
             this.directory = directory;
             this.pose = pose;
@@ -347,7 +403,7 @@ public final class BenchmarkClient implements ClientModInitializer {
                     Map.entry("runtime", observed), Map.entry("fixtureState", fixtureState),
                     Map.entry("routeTicks", sent), Map.entry("seenChunkColumns", Integer.bitCount(chunks)),
                     Map.entry("startPlayerPose", List.of(pose.x, pose.y, pose.z, pose.yaw, pose.pitch)),
-                    Map.entry("endX", flight ? lastX : pose.x));
+                    Map.entry("endX", flight ? lastX : pose.x), Map.entry("subjectState", subjectState));
         }
 
         void observe(MinecraftClient client) {
@@ -356,6 +412,8 @@ public final class BenchmarkClient implements ClientModInitializer {
                     Map.entry("framebuffer", List.of(client.getWindow().getFramebufferWidth(), client.getWindow().getFramebufferHeight())),
                     Map.entry("screen", client.currentScreen == null ? "" : client.currentScreen.getClass().getName()),
                     Map.entry("overlay", client.getOverlay() == null ? "" : client.getOverlay().getClass().getName()),
+                    Map.entry("shadersActive", FabricLoader.getInstance().isModLoaded("iris") && IrisState.active()),
+                    Map.entry("shaderPack", FabricLoader.getInstance().isModLoaded("iris") ? IrisState.packName() : ""),
                     Map.entry("world", client.world == null ? "" : client.world.getRegistryKey().getValue().toString()),
                     Map.entry("terrainComplete", client.world != null && client.worldRenderer.isTerrainRenderComplete()),
                     Map.entry("fixtureMarker", client.world != null && client.world.getBlockState(marker).isOf(Blocks.POLISHED_ANDESITE)),

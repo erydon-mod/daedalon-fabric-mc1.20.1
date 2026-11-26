@@ -16,7 +16,7 @@ Once the helper is installed, use `python tools/prepare_benchmark_client.py laun
 
 ## Measuring a prepared instance
 
-Install the ERYDON Frame Recorder 1.1.2 and this project's standalone benchmark helper in the disposable instance. Build the helper with `gradlew.bat -PdaedalonBenchmark=true benchmarkClientJar` and copy `build/benchmark-tools/daedalon-benchmark-client-1.0.0.jar` into the clone's `mods` directory. Normal Daedalon mod builds exclude the helper. Keep the active mod list, shaders, resource-pack order, hardware, Java heap, resolution and visual settings matched across builds. Run `python tools/prepare_benchmark_client.py uncap` with the disposable client closed to turn VSync off and select Unlimited FPS for both builds.
+Install the ERYDON Frame Recorder 1.1.2 and this project's standalone benchmark helper in the disposable instance. Build the helper with `gradlew.bat -PdaedalonBenchmark=true benchmarkClientJar` and copy `build/benchmark-tools/daedalon-benchmark-client-1.0.1.jar` into the clone's `mods` directory. Normal Daedalon mod builds exclude the helper. Keep the active mod list, shaders, resource-pack order, hardware, Java heap, resolution and visual settings matched across builds. Run `python tools/prepare_benchmark_client.py uncap` with the disposable client closed to turn VSync off and select Unlimited FPS for both builds.
 
 With the named test world open, run the following from the Daedalon project:
 
@@ -47,3 +47,9 @@ This verifier requires Python with `nbtlib`. It reports missing chunks, incorrec
 ## Comparing builds
 
 Keep the baseline save and route fixed. Alternate baseline and candidate builds for final measurements, using a new result ID each time. Compare the gallery and flight against their own baselines, check the control, and report the frame-time tail alongside FPS. A 2× claim requires both primary scenes to double and the separate visual and behaviour checks to pass.
+
+For close-up comparisons, run the following command against each packaged build. The helper records the actual block state at the catalogue position before capturing the sculpture, lit lantern, frieze, fountain, water and Glaux. Use a unique ID for each pass and repeat with the same shaders and camera settings.
+
+```powershell
+python tools/capture_benchmark_details.py --instance build/performance-benchmark/client --coverage build/performance-benchmark/fixture/coverage.csv --id detail-baseline-1
+```

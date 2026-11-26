@@ -9,12 +9,12 @@ import tempfile
 import time
 
 
-def publish_request(directory, identifier, action, scene=None):
+def publish_request(directory, identifier, action, scene=None, **parameters):
     if (directory / "results" / identifier).exists():
         raise ValueError(f"A result already exists for {identifier}")
     requests = directory / "requests"
     requests.mkdir(parents=True, exist_ok=True)
-    payload = {"id": identifier, "action": action}
+    payload = {**parameters, "id": identifier, "action": action}
     if scene is not None:
         payload["scene"] = scene
     descriptor, name = tempfile.mkstemp(dir=requests, prefix=".queue-", suffix=".tmp")
