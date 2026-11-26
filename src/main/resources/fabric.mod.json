@@ -32,6 +32,10 @@
   "mixins": [
     "daedalon.mixins.json",
     {
+      "config": "daedalon-packed-terrain.mixins.json",
+      "environment": "client"
+    },
+    {
       "config": "daedalon-texture-alias.mixins.json",
       "environment": "client"
     },

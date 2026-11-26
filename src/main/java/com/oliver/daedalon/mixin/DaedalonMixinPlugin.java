@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
+    private boolean reportedPackedTerrain;
     @Override
     public void onLoad(String mixinPackage) {
     }
@@ -21,6 +22,21 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         FabricLoader loader = FabricLoader.getInstance();
+        if (mixinClassName.startsWith("com.oliver.daedalon.client.compat.packed.mixin.")) {
+            // These mixins use Sodium's private 0.5.13 draw layout and the reviewed Iris 1.7.6 shader programs.
+            boolean supported = matches(loader, "sodium", "0.5.13+mc1.20.1")
+                    && matches(loader, "indium", "1.0.36+mc1.20.1")
+                    && matches(loader, "iris", "1.7.6+mc1.20.1")
+                    && getClass().getClassLoader().getResource(
+                            "com/llamalad7/mixinextras/injector/wrapmethod/WrapMethod.class") != null
+                    && !loader.isModLoaded("daedalon_packed_triangle_probe");
+            if (!reportedPackedTerrain && Boolean.getBoolean("daedalon.debug.packedTerrain")) {
+                reportedPackedTerrain = true;
+                org.slf4j.LoggerFactory.getLogger("Daedalon/PackedTerrain")
+                        .info("Packed terrain renderer compatibility matched: {}", supported);
+            }
+            return supported;
+        }
         if (mixinClassName.contains(".client.rei.")) {
             return loader.isModLoaded("roughlyenoughitems");
         }
@@ -47,6 +63,11 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
             return loader.isModLoaded("axiom");
         }
         return true;
+    }
+
+    private static boolean matches(FabricLoader loader, String id, String version) {
+        return loader.getModContainer(id).map(mod -> version.equals(mod.getMetadata()
+                .getVersion().getFriendlyString())).orElse(false);
     }
 
     @Override
