@@ -397,3 +397,7 @@ tasks.named('build') {
 }
 
 apply from: 'gradle/branding-validation.gradle'
+
+if (providers.gradleProperty('daedalonBenchmark').map { it.toBoolean() }.getOrElse(false)) {
+    apply from: 'gradle/daedalon-benchmark.gradle'
+}
