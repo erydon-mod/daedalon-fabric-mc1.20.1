@@ -4,6 +4,9 @@ sourceSets {
         compileClasspath += sourceSets.main.compileClasspath
         runtimeClasspath += compileClasspath
     }
+    benchmarkGpu {
+        compileClasspath += sourceSets.main.compileClasspath
+    }
 }
 configurations.benchmarkAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
 sourceSets.each { set ->
@@ -32,5 +35,14 @@ tasks.register('benchmarkClientJar', remapType) {
     archiveBaseName = 'daedalon-benchmark-client'
     archiveVersion = '1.0.0'
     archiveClassifier = ''
+    destinationDirectory = layout.buildDirectory.dir('benchmark-tools')
+}
+
+// All mixin targets in this separate observer are stable third-party names.
+// It references no Minecraft classes and needs no named-to-intermediary remapping.
+tasks.register('benchmarkGpuDetailsJar', Jar) {
+    group = 'verification'
+    from sourceSets.benchmarkGpu.output
+    archiveFileName = 'daedalon-gpu-details-1.0.1.jar'
     destinationDirectory = layout.buildDirectory.dir('benchmark-tools')
 }

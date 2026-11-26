@@ -28,16 +28,24 @@ def publish_request(directory, identifier, action, scene=None):
 
 def wait_for_result(directory, identifier, timeout):
     result = directory / "results" / identifier
+    path = result / "status.json"
+    previous_revision = None
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            status = json.loads((result / "status.json").read_text(encoding="utf-8"))
+            metadata = path.stat()
+            revision = (metadata.st_mtime_ns, metadata.st_size)
+            # On Windows, an open destination can briefly block an atomic replacement.
+            # Poll metadata and read each published revision once.
+            if revision != previous_revision:
+                status = json.loads(path.read_text(encoding="utf-8"))
+                previous_revision = revision
+                if status.get("state") == "COMPLETE":
+                    return result
+                if status.get("state") in {"INVALID", "TIMED_OUT", "FAILED"}:
+                    raise ValueError(f"{identifier}: {status}")
         except FileNotFoundError:
-            status = {}
-        if status.get("state") == "COMPLETE":
-            return result
-        if status.get("state") in {"INVALID", "TIMED_OUT", "FAILED"}:
-            raise ValueError(f"{identifier}: {status}")
+            pass
         time.sleep(1)
     raise TimeoutError(f"No complete result for {identifier} within {timeout}s. Inspect {result}")
 

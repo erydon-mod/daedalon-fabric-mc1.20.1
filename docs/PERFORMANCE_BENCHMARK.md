@@ -16,7 +16,7 @@ Once the helper is installed, use `python tools/prepare_benchmark_client.py laun
 
 ## Measuring a prepared instance
 
-Install the ERYDON Frame Recorder 1.1.1 and this project's standalone benchmark helper in the disposable instance. Build the helper with `gradlew.bat -PdaedalonBenchmark=true benchmarkClientJar` and copy `build/benchmark-tools/daedalon-benchmark-client-1.0.0.jar` into the clone's `mods` directory. Normal Daedalon mod builds exclude the helper. Keep the active mod list, shaders, resource-pack order, hardware, Java heap, resolution and visual settings matched across builds. Run `python tools/prepare_benchmark_client.py uncap` with the disposable client closed to turn VSync off and select Unlimited FPS for both builds.
+Install the ERYDON Frame Recorder 1.1.2 and this project's standalone benchmark helper in the disposable instance. Build the helper with `gradlew.bat -PdaedalonBenchmark=true benchmarkClientJar` and copy `build/benchmark-tools/daedalon-benchmark-client-1.0.0.jar` into the clone's `mods` directory. Normal Daedalon mod builds exclude the helper. Keep the active mod list, shaders, resource-pack order, hardware, Java heap, resolution and visual settings matched across builds. Run `python tools/prepare_benchmark_client.py uncap` with the disposable client closed to turn VSync off and select Unlimited FPS for both builds.
 
 With the named test world open, run the following from the Daedalon project:
 
@@ -27,6 +27,12 @@ python tools/run_benchmark_series.py --instance build/performance-benchmark/clie
 The script performs three repetitions. Each visits the gallery camera, measures a scripted flight, and visits the control camera. The original ERYDON recorder measures each stationary view. The helper drives and records the flight. A quick setup check can use `--runs 1 --seconds 5`. This shortens the stationary measurements only. Every run needs a fresh series ID.
 
 Results are under `client/daedalon-benchmark/series/<id>/summary.json`. Each successful capture reports total frames divided by elapsed time, as well as its 99th-percentile frame interval. The summary includes the median across repetitions for each scene. Only completed captures are usable. A focus change, menu, resize or invalid route can invalidate a run. Keep the Minecraft window visible and focused during measurement. If the physical display is switched off, confirm the same framebuffer dimensions, focus and frame output before accepting data. Wait for other local workloads to settle and collect intensive profiling diagnostics in a separate run.
+
+## Diagnosing shader program cost
+
+Build the separate observer with `gradlew.bat -PdaedalonBenchmark=true benchmarkGpuDetailsJar`. For a diagnostic session, place `build/benchmark-tools/daedalon-gpu-details-1.0.1.jar` in the disposable instance and add `-Ddaedalon.bench.gpuDetails=true` to its Java arguments. The observer supports Frame Recorder 1.1.1 and 1.1.2 with Sodium 0.5.13 and Iris 1.7.6.
+
+Position the camera at the heavy gallery or control, wait for the pose result to complete, then issue an ordinary Frame Recorder request with `--gpu-stages`. Repeat at the other pose. In each result, `gpu-stages.json` contains `daedalonGpuDetails`. Check the sample count, errors and drops before comparing stage medians. Each sampled frame lists source-named fullscreen draws, compute dispatches, Sodium passes, shadow mipmaps and entity work. The start offsets and elapsed times are GPU command-timeline nanoseconds. Parent and child spans overlap. CPU submission can also leave gaps between GPU commands.
 
 ## Verifying the saved gallery
 
