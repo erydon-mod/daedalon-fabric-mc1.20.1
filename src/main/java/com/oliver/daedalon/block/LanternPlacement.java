@@ -1,5 +1,6 @@
 package com.oliver.daedalon.block;
 
+import com.oliver.daedalon.item.DaedalonBlockPick;
 import com.oliver.daedalon.registry.ModBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -28,7 +29,11 @@ public final class LanternPlacement {
         // Vanilla reapplies BlockStateTag after getPlacementState. Old picked
         // items must not override mounting selected by this new support click.
         var tag=original.getStack().getSubNbt("BlockStateTag");
-        if(tag!=null) { tag.remove("mount");tag.remove("facing");tag.remove("canopy"); }
+        if (tag != null && !DaedalonBlockPick.copied(original.getStack())) {
+            tag.remove("mount");
+            tag.remove("facing");
+            tag.remove("canopy");
+        }
         ItemUsageContext previous=ORIGINAL_USE.get();ORIGINAL_USE.set(original);
         try { return item.place(new OriginalPlacement(original)); }
         finally { if(previous==null) ORIGINAL_USE.remove();else ORIGINAL_USE.set(previous); }

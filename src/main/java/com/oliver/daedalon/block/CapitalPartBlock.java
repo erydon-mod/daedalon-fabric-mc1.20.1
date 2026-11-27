@@ -6,6 +6,8 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.BlockMirror;
+import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.item.ItemStack;
@@ -34,6 +36,24 @@ public final class CapitalPartBlock extends Block {
 
     public BlockState stateForOffset(int x, int y, int z) {
         return getDefaultState().with(X, x).with(Y, y).with(Z, z);
+    }
+
+    @Override public BlockState rotate(BlockState state, BlockRotation rotation) {
+        int x = state.get(X), z = state.get(Z);
+        return switch (rotation) {
+            case CLOCKWISE_90 -> state.with(X, 1 - z).with(Z, x);
+            case CLOCKWISE_180 -> state.with(X, 1 - x).with(Z, 1 - z);
+            case COUNTERCLOCKWISE_90 -> state.with(X, z).with(Z, 1 - x);
+            default -> state;
+        };
+    }
+
+    @Override public BlockState mirror(BlockState state, BlockMirror mirror) {
+        return switch (mirror) {
+            case LEFT_RIGHT -> state.with(Z, 1 - state.get(Z));
+            case FRONT_BACK -> state.with(X, 1 - state.get(X));
+            default -> state;
+        };
     }
 
     public static BlockPos anchorPos(BlockPos pos, BlockState state) {

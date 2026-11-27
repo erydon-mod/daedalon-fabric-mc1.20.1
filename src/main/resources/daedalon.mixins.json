@@ -16,6 +16,10 @@
     "ServerPlayNetworkHandlerMixin"
   ],
   "client": [
+    "client.PropertyPickInvoker",
+    "client.PropertyPickKeyboardMixin",
+    "client.PropertyPickMouseMixin",
+    "client.CreativePickMixin",
     "client.StoneFinishResourceManagerMixin",
     "client.BlockItemSearchMixin",
     "client.ItemSearchMixin",
@@ -34,6 +38,9 @@
     "client.emi.EmiCompiledQueryMixin",
     "client.emi.EmiDefaultQueryMixin",
     "client.axiom.AxiomPaletteStateAccessor",
+    "client.axiom.EditorBlockPickMixin",
+    "client.axiom.PropertyPickMixin",
+    "client.axiom.PickedAssemblyPlacementMixin",
     "client.axiom.BlockRenderCacheMixin",
     "client.axiom.AxiomWorldRenderContextAccessor",
     "client.axiom.ChunkedBlockRegionMixin",

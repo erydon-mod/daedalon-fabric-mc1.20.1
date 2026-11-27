@@ -3,6 +3,7 @@ package com.oliver.daedalon.client.compat;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.oliver.daedalon.block.DecorPreviewBounds;
+import com.oliver.daedalon.block.CapitalBlock;
 import com.oliver.daedalon.block.LanternBlock;
 import com.oliver.daedalon.block.LanternChainBlock;
 import com.oliver.daedalon.block.LanternGeometry;
@@ -27,6 +28,7 @@ import org.joml.Quaternionf;
 import org.lwjgl.opengl.GL30;
 
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Tracks decoration anchors as Axiom edits a region; never scans the world. */
@@ -36,6 +38,13 @@ public final class AxiomDecorBillboards {
     private final AxiomLanternChains chains = new AxiomLanternChains();
     private final AxiomLanternSupports supports = new AxiomLanternSupports();
     private VertexConsumerProvider.Immediate buffers;
+
+    public void forEachDoubleCapital(Consumer<BlockPos> action) {
+        entries.forEach((packed, entry) -> {
+            if (entry.state.getBlock() instanceof CapitalBlock && entry.state.get(CapitalBlock.SIZE) == CapitalBlock.Size.DOUBLE)
+                action.accept(BlockPos.fromLong(packed));
+        });
+    }
 
     public synchronized void update(int x, int y, int z, BlockState state) {
         long key = BlockPos.asLong(x, y, z);
