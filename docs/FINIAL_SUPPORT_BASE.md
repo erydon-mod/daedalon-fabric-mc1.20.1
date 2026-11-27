@@ -32,9 +32,7 @@ diagonal wall, including the handed shallow wall profiles. Ordinary full blocks 
 the original freestanding finial. No ERYDON classes are required by Daedalon.
 
 Both Georgian and Grand Georgian coping retain their authored thickness.
-Their existing support fitting and collision clearance are verified against
-the actual coping collision geometry, including inclined and half-height fits.
-Occupied neighbouring cells still block an intersecting ornament.
+The support fit follows the coping geometry, including inclined and half-height supports. The ornament may extend into an occupied neighbour.
 
 A genuine coping overhang hit may lie farther from its owning block centre
 than vanilla's packet allowance. While the packet's hand holds a finial,
@@ -51,16 +49,14 @@ its fitted state rather than breaking.
 The existing Axiom billboard remains the item's simplified icon; its position
 and extent follow the fitted state, while the actual placed mesh and outline
 include the square stub. AIR overhangs and bases below the owner remain selectable
-through a sparse occupied-cell index, updated on both client and server state
-changes and rebuilt only for chunks whose palette contains finials.
+through the decoration overhang lookup on the client and server.
 The shared Daedalon break-particle hook emits at most 16 debris particles for the
 whole outline, including fitted bases. Detailed selection and collision remain
 available without multiplying debris by the number of outline boxes.
 
 The base follows the pedestal footprint. A Large Sphaira pedestal is wider than
 one block, so a base on a half-width steep piece can overhang that individual
-coping. Placement rejects an overhang if it intersects an occupied neighbouring
-cell; it does not replace that cell or silently shrink the ornament.
+coping. The finial keeps its selected size and any block beside the coping stays in place.
 
 The standalone GameTests use the real coping collision sampling rather than
 an empty support shape. An optional ERYDON runtime additionally checks 1,632

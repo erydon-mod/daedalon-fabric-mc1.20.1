@@ -407,12 +407,6 @@ public final class FountainBasinBlock extends Block implements Waterloggable, Bl
                     if (world.isOutOfHeightLimit(partPos)) {
                         return false;
                     }
-                    BlockState existing = world.getBlockState(partPos);
-                    if (!existing.isAir()
-                            && !existing.isReplaceable()
-                            && !FountainBasinPartBlock.isOwnedBy(existing, partPos, anchorPos)) {
-                        return false;
-                    }
                 }
             }
         }
@@ -487,10 +481,12 @@ public final class FountainBasinBlock extends Block implements Waterloggable, Bl
                                 releasedPartState(existing),
                                 Block.NOTIFY_ALL | Block.SKIP_DROPS
                         );
-                    } else if (required[index] && (owned || existing.isAir() || existing.isReplaceable())) {
+                    } else if (required[index]) {
                         boolean wet = anchorState.get(RAISED_BASE) && anchorState.get(WATERLOGGED)
                                 && FountainBasinGeometry.allowsSurroundingWater(styleOf(anchorState),
                                 anchorState.get(SIZE), offsetX, offsetY, offsetZ);
+                        if (!owned && !existing.isAir()
+                                && !(wet && existing.isOf(Blocks.WATER) && existing.getFluidState().isStill())) continue;
                         BlockState desired = partBlock.stateForOffset(offsetX, offsetY, offsetZ)
                                 .with(FountainBasinPartBlock.WATERLOGGED, wet);
                         if (existing != desired) world.setBlockState(partPos, desired, Block.NOTIFY_ALL | Block.SKIP_DROPS);

@@ -48,22 +48,33 @@ public final class MonopterosGameTests {
     public void ownerlessPartDoesNotBlockNewDomeShell(TestContext context) {
         var world=context.getWorld();
         BlockPos anchor=context.getAbsolutePos(new BlockPos(140,10,140));
-        BlockPos staleCell=anchor.add(0,2,3);
+        BlockPos staleCell=anchor.add(0,1,3);
         Block dome=Registries.BLOCK.get(new Identifier("daedalon","glacium_aged_monopteros_dome"));
         BlockState domeState=dome.getDefaultState().with(MonopterosBlock.DIAMETER,MonopterosBlock.Diameter.SIX);
 
+        // The distant fixture is outside the structure reset. A previous failed run can leave the owner here.
+        world.removeBlock(anchor, false);
         // This saved part points to a missing older owner one block lower and south.
-        world.setBlockState(staleCell,ModBlocks.monopterosPart().stateForOffset(new BlockPos(0,3,2)),Block.NOTIFY_ALL);
+        world.setBlockState(staleCell,ModBlocks.monopterosPart().stateForOffset(new BlockPos(0,2,2)),Block.NOTIFY_ALL);
         context.assertTrue(MonopterosPartBlock.resolveAnchorPos(world,staleCell,world.getBlockState(staleCell))==null,
                 "Fixture must be an ownerless saved interaction cell");
         context.assertTrue(MonopterosBlock.canOccupy(world,anchor,domeState),
                 "An ownerless interaction cell must not block a replacement dome");
 
-        world.setBlockState(anchor,domeState,Block.NOTIFY_ALL);
+        context.assertTrue(world.setBlockState(anchor,domeState,Block.NOTIFY_ALL),
+                "The new dome must actually be placed to repair an ownerless interaction cell");
         BlockState repaired=world.getBlockState(staleCell);
         context.assertTrue(anchor.equals(MonopterosPartBlock.resolveAnchorPos(world,staleCell,repaired)),
                 "Placement must replace the stale cell with the new dome's interaction shell");
-        context.assertTrue(parts(world,anchor).size()==125,"The 6m dome must create its complete interaction shell");
+        var actual = new java.util.HashSet<>(parts(world, anchor));
+        var required = new java.util.HashSet<BlockPos>();
+        for (var offset : BlockPos.iterate(-4, 0, -4, 4, 5, 4)) {
+            if (!offset.equals(BlockPos.ORIGIN) && !com.oliver.daedalon.block.DecorAssemblyShapes.part(
+                    world, anchor, domeState, offset.getX(), offset.getY(), offset.getZ(), true).isEmpty()) {
+                required.add(anchor.add(offset));
+            }
+        }
+        context.assertTrue(actual.equals(required), "The 6m dome must create each occupied interaction cell");
         world.removeBlock(anchor,false);
         context.assertTrue(parts(world,anchor).isEmpty(),"Removal must clear the repaired interaction shell");
         context.complete();
@@ -150,15 +161,16 @@ public final class MonopterosGameTests {
             var expected=new MonopterosBlock.Diameter[]{MonopterosBlock.Diameter.EIGHT,MonopterosBlock.Diameter.FOUR,MonopterosBlock.Diameter.SIX}[i%3];
             context.assertTrue(world.getBlockState(anchor).get(MonopterosBlock.DIAMETER)==expected,"Debug stick must cycle 4/6/8 from the remote rim");
         }
-        // A neighbouring build at the future 8m rim must prevent expansion atomically.
+        // The 8m rim may intersect a neighbouring build.
         BlockPos obstacle=anchor.add(4,1,0);
         world.setBlockState(obstacle,Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
-        context.assertTrue(!MonopterosBlock.canOccupy(world,anchor,block.getDefaultState().with(MonopterosBlock.DIAMETER,MonopterosBlock.Diameter.EIGHT)),"Expansion must not overwrite a neighbouring build");
+        context.assertTrue(MonopterosBlock.canOccupy(world,anchor,block.getDefaultState().with(MonopterosBlock.DIAMETER,MonopterosBlock.Diameter.EIGHT)),"Expansion must not overwrite a neighbouring build");
         BlockPos part=parts(world,anchor).get(0);
         stick.useOnBlock(new ItemUsageContext(player,Hand.MAIN_HAND,new BlockHitResult(Vec3d.ofCenter(part),Direction.UP,part,false)));
-        context.assertTrue(world.getBlockState(anchor).get(MonopterosBlock.DIAMETER)==MonopterosBlock.Diameter.SIX,"Blocked edit must retain the old size");
+        context.assertTrue(world.getBlockState(anchor).get(MonopterosBlock.DIAMETER)==MonopterosBlock.Diameter.EIGHT,"The diameter edit must grow around the occupied rim");
         context.assertTrue(world.getBlockState(obstacle).isOf(Blocks.STONE),"Obstacle must remain intact");
         world.removeBlock(obstacle,false);
+        part=parts(world,anchor).get(0);
         var partState=world.getBlockState(part);
         partState.getBlock().onBreak(world,part,partState,player);
         world.removeBlock(part,false);

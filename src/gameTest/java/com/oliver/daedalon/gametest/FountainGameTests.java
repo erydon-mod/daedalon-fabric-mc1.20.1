@@ -125,14 +125,15 @@ public final class FountainGameTests {
         world.setBlockState(anchor, small, Block.NOTIFY_ALL);
         BlockPos corner = upper.east().south();
         world.setBlockState(corner, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
-        context.assertTrue(basin.getPlacementState(placement) == null,
-                "A tagged tall Louterion needs a clear upper cell");
+        context.assertTrue(basin.getPlacementState(placement) != null,
+                "A tagged Large Louterion can share its decorative footprint with masonry");
         Items.DEBUG_STICK.useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND, lowerHit));
-        context.assertTrue(world.getBlockState(anchor) == small && world.getBlockState(corner).isOf(Blocks.STONE),
-                "A blocked resize must leave the basin, water and the obstructing rim cell untouched");
+        context.assertTrue(world.getBlockState(anchor) == large && world.getBlockState(corner).isOf(Blocks.STONE),
+                "Growth must preserve the contained water and the neighbouring rim block");
         context.assertTrue(!basin.canPlaceAt(large, world, anchor.withY(world.getTopY() - 1)),
                 "The tall basin cannot extend above the build limit");
 
+        Items.DEBUG_STICK.useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND, lowerHit));
         world.setBlockState(corner, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         BlockState placed = basin.getPlacementState(placement);
         context.assertTrue(placed != null && LouterionBasinBlock.isLarge(placed),

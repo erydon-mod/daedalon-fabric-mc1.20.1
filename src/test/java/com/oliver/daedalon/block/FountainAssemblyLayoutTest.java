@@ -1,5 +1,7 @@
 package com.oliver.daedalon.block;
 
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import org.junit.jupiter.api.Test;
@@ -8,8 +10,10 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class FountainAssemblyLayoutTest {
     private static final double EPSILON = 1.0E-6D;
@@ -139,7 +143,7 @@ final class FountainAssemblyLayoutTest {
     }
 
     @Test
-    void fourPieceStackKeepsEverySelectionCellToOneBox() {
+    void stackSelectionFollowsTheActualFootprintAtEachHeight() {
         VoxelShape[] parts = new VoxelShape[FountainBasinGeometry.PART_SHAPE_COUNT];
         Arrays.fill(parts, VoxelShapes.empty());
         List<VoxelShape> pieces = List.of(
@@ -149,19 +153,14 @@ final class FountainAssemblyLayoutTest {
                 VoxelShapes.cuboid(0.25D, 2.75D, 0.25D, 0.75D, 3.5D, 0.75D)
         );
         for (VoxelShape piece : pieces) {
-            FountainAssemblyLayout.mergeIntoParts(parts, piece, true);
+            FountainAssemblyLayout.mergeIntoParts(parts, piece);
         }
 
-        int occupiedParts = 0;
-        for (VoxelShape part : parts) {
-            if (part.isEmpty()) {
-                continue;
-            }
-            occupiedParts++;
-            int[] boxes = {0};
-            part.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) -> boxes[0]++);
-            assertEquals(1, boxes[0]);
-        }
-        assertTrue(occupiedParts >= pieces.size());
+        VoxelShape shoulder = parts[FountainBasinGeometry.partIndex(0, 2, 0)];
+        var start = new Vec3d(0.05, 0.9, -1);
+        var end = new Vec3d(0.05, 0.9, 2);
+        assertNull(shoulder.raycast(start, end, BlockPos.ORIGIN));
+        assertNotNull(shoulder.raycast(
+                start.add(0, -.4, 0), end.add(0, -.4, 0), BlockPos.ORIGIN));
     }
 }

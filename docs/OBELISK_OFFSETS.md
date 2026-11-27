@@ -8,15 +8,12 @@ scale. The ground contact stays at the owner's Y level. Fresh placement chooses
 the same offset direction as a plinth; item `BlockStateTag` values preserve the
 selected size, offset and facing. Rotation and mirroring carry that direction.
 
-The five-block Large size uses 45 interaction cells when centred and only its
-30 occupied cells when offset. Its visible mesh, local collision, selection,
+The five-block Large size occupies 13 collision cells when centred. An offset placement uses six at the base and one at the tip. Its tapered shaft can reach one additional cell beside the monument. Its visible mesh, local collision, selection,
 Axiom preview bounds and assembly selection follow the same displacement.
-Debug edits validate every new footprint before writing, including direction
-and offset changes. Occupied neighbouring construction blocks the edit.
-Successful edits remove only the old cells owned by that monument and restore
+Size, direction and offset changes leave neighbouring construction in place.
+Edits release only the cells owned by that monument and restore
 water from vacated waterlogged edges. Small and Medium retain their established
-owner-only interaction and collision behaviour, including the shared offset
-selection target.
+single owner block. Their interaction and collision follow the displaced model.
 
 Regression coverage lives in `ObeliskSizeGameTests` and `ObeliskSizeMeshTest`:
 all sizes and facings, saved properties, transforms, exact collision volume,

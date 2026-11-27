@@ -76,10 +76,10 @@ public final class HedraGameTests {
                         double selectionWidth = alongX ? selectionX : selectionZ;
                         double selectionDepth = alongX ? selectionZ : selectionX;
                         context.assertTrue(Math.abs(selectionWidth-width) < 1.0E-6
-                                && Math.abs(selectionDepth-1.0) < 1.0E-6
+                                && Math.abs(selectionDepth-expectedDepth) < 1.0E-6
                                 && Math.abs(selection.maxY-selection.minY-0.6) < 1.0E-6,
-                                "Selection must cover the complete width, 0.6m height and one-block depth");
-                        context.assertTrue(outline != shape, "Selection must remain separate from collision");
+                                "Selection must match the measured seat width, height and depth");
+                        context.assertTrue(outline == shape, "Selection and collision must follow the same sculpted bench");
                         if (sharedOutlines[width-2][f] == null) sharedOutlines[width-2][f] = outline;
                         context.assertTrue(sharedOutlines[width-2][f] == outline, "Materials must share cached selection shapes");
                     }
@@ -91,10 +91,10 @@ public final class HedraGameTests {
         Vec3d throughGapStart = Vec3d.of(anchor).add(0.5, 0.24, 2.0);
         Vec3d throughGapEnd = Vec3d.of(anchor).add(0.5, 0.24, -1.0);
         BlockState defaultState = block.getDefaultState();
-        context.assertTrue(defaultState.getOutlineShape(world, anchor).raycast(throughGapStart, throughGapEnd, anchor) != null,
-                "The space below the seat must be easy to select");
+        context.assertTrue(defaultState.getOutlineShape(world, anchor).raycast(throughGapStart, throughGapEnd, anchor) == null,
+                "Selection must pass below the seat");
         context.assertTrue(defaultState.getCollisionShape(world, anchor).raycast(throughGapStart, throughGapEnd, anchor) == null,
-                "The larger selection must not block the space beneath the seat");
+                "Movement must pass between the bench legs");
         BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(anchor), Direction.UP, anchor, false);
         // A remembered control absent on this furniture must select width first.
         stick.getOrCreateNbt().putString(DaedalonDebugProperties.REMEMBERED_PROPERTY_NBT, "offset");
@@ -148,7 +148,13 @@ public final class HedraGameTests {
                 boolean diagonal = (orientation.eighthTurns & 1) != 0;
                 double spanX = orientation == HedraOrientation.STRAIGHT ? width : HedraBlock.DEPTH;
                 double spanZ = orientation == HedraOrientation.STRAIGHT_90 ? width : HedraBlock.DEPTH;
-                if (diagonal) spanX = spanZ = (width + HedraBlock.DEPTH) / Math.sqrt(2);
+                if (diagonal) {
+                    // Extrema of the rounded seat ends in the 45-degree source frame.
+                    double longSide = 1.7762713262 + (width - 2) / Math.sqrt(2);
+                    double shortSide = 1.7761058632 + (width - 2) / Math.sqrt(2);
+                    spanX = orientation.eighthTurns == 1 ? shortSide : longSide;
+                    spanZ = orientation.eighthTurns == 1 ? longSide : shortSide;
+                }
                 context.assertTrue(Math.abs(collision.getXLength() - spanX) < 2e-6
                                 && Math.abs(collision.getZLength() - spanZ) < 2e-6,
                         "Every selectable axis must rotate the measured collision with the mesh");

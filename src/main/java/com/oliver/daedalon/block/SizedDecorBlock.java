@@ -6,9 +6,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import com.oliver.daedalon.registry.ModBlocks;
-import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.Items;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.DirectionProperty;
@@ -49,10 +47,7 @@ public final class SizedDecorBlock extends Block {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        VoxelShape shape = collisionShape(state);
-        if (!state.get(OFFSET)) return shape;
-        return VoxelShapes.union(shape, context.isHolding(Items.DEBUG_STICK)
-                ? DecorShapeTransforms.DEBUG_EDIT_TARGET : DecorShapeTransforms.TARGET_POST).simplify();
+        return collisionShape(state);
     }
 
     @Override
@@ -93,17 +88,12 @@ public final class SizedDecorBlock extends Block {
         return rotate(state, mirror.getRotation(state.get(FACING)));
     }
 
-    /** Small and Medium retain their owner-only behaviour; the five-block model reserves its actual cells. */
+    /** Small and Medium have one owner cell. Check the five-block model against the world limits. */
     public static boolean canChangeSize(WorldAccess world, BlockPos anchor, BlockState state) {
         if (state.get(SIZE) != Size.LARGE) return true;
         for (BlockPos offset : ObeliskPartsGeometry.offsets(state)) {
             BlockPos part = anchor.add(offset);
             if (world.isOutOfHeightLimit(part) || !world.getWorldBorder().contains(part)) return false;
-            if (part.equals(anchor)) continue;
-            BlockState existing = world.getBlockState(part);
-            if (!existing.isAir() && !existing.isReplaceable()
-                    && !ObeliskPartBlock.isOwnedBy(existing, part, anchor)
-                    && !ObeliskPartBlock.isOrphaned(world, part, existing)) return false;
         }
         return true;
     }
@@ -147,8 +137,8 @@ public final class SizedDecorBlock extends Block {
                 }
                 continue;
             }
-            boolean wet = allowsWater
-                    && world.getFluidState(pos).isIn(FluidTags.WATER);
+            boolean wet = allowsWater && existing.isOf(Blocks.WATER) && existing.getFluidState().isStill();
+            if (!existing.isAir() && !wet && !ObeliskPartBlock.isOrphaned(world, pos, existing)) continue;
             world.setBlockState(pos, ModBlocks.obeliskosPart().stateForOffset(offset)
                     .with(ObeliskPartBlock.WATERLOGGED, wet), Block.NOTIFY_ALL);
         }
@@ -191,11 +181,9 @@ public final class SizedDecorBlock extends Block {
     private static VoxelShape[] createShapes() {
         VoxelShape[] result = new VoxelShape[Size.values().length];
         for (Size size : Size.values()) {
-            double width = 0.758984466 * size.scale();
-            result[size.ordinal()] = VoxelShapes.cuboid(
-                    0.5 - width * 0.5, 0.0, 0.5 - width * 0.5,
-                    0.5 + width * 0.5, size == Size.LARGE ? 5.0 : 3.0 * size.scale(), 0.5 + width * 0.5
-            );
+            double scale = size == Size.LARGE ? 5.0 / 3.0 : size == Size.SMALL ? 2.0 / 3.0 : 1.0;
+            result[size.ordinal()] = MeshVoxelShapes.pose("monument_obeliskos", 0,
+                    scale, scale, scale, .5, 0, .5);
         }
         return result;
     }

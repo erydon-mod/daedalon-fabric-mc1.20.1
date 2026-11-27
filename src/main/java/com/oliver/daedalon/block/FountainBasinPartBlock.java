@@ -10,6 +10,7 @@ import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.BooleanProperty;
@@ -264,6 +265,11 @@ public final class FountainBasinPartBlock extends Block implements Waterloggable
         return anchor == null ? null : anchor.pos();
     }
 
+    @Override public boolean canReplace(BlockState state, ItemPlacementContext context) {
+        return TallDecorPlacement.placingIntoHelper(context)
+                || resolveAnchorPos(context.getWorld(), context.getBlockPos(), state) == null;
+    }
+
     public static boolean isOwnedBy(BlockState partState,
                                     BlockPos partPos,
                                     BlockPos expectedAnchorPos) {
@@ -279,12 +285,14 @@ public final class FountainBasinPartBlock extends Block implements Waterloggable
         }
         BlockPos anchorPos = anchorPos(partPos, partState);
         boolean louterionPart = partState.get(LOUTERION);
-        if (louterionPart && world instanceof WorldView view && !view.isChunkLoaded(anchorPos)) return null;
+        if (world instanceof WorldView view && !view.isChunkLoaded(anchorPos)) return null;
         BlockState anchorState = world.getBlockState(anchorPos);
         boolean valid = louterionPart
                 ? LouterionBasinBlock.isLarge(anchorState)
                     && !LouterionBasinGeometry.part(true, offsetX(partState), partState.get(OFFSET_Y), offsetZ(partState)).isEmpty()
-                : anchorState.getBlock() instanceof FountainBasinBlock;
+                : anchorState.getBlock() instanceof FountainBasinBlock
+                    && !FountainBasinBlock.outlinePartShape(world, anchorPos, anchorState,
+                    offsetX(partState), partState.get(OFFSET_Y), offsetZ(partState)).isEmpty();
         return valid ? new Anchor(anchorPos, anchorState) : null;
     }
 

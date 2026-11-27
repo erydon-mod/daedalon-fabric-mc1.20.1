@@ -58,19 +58,7 @@ final class CapitalTransitionMesh {
 
     /** Keep the square world-aligned while the capital carving turns independently above it. */
     static double[][][] rings(CapitalTransition transition, CapitalBlock.Size size) {
-        double scale = size == CapitalBlock.Size.DOUBLE ? 2 : 1;
-        double centre = scale * 0.5;
-        double radius = CapitalTransition.JOIN_DIAMETER * scale * 0.5;
-        var profile = transition.profile(size);
-        double[][][] rings = new double[3][profile.size()][3];
-        for (int i = 0; i < profile.size(); i++) {
-            double angle = profile.angle(i);
-            double x = Math.cos(angle), z = Math.sin(angle);
-            rings[0][i] = new double[]{profile.x(i) * scale, 0, profile.z(i) * scale};
-            rings[1][i] = new double[]{profile.x(i) * scale, scale / 32, profile.z(i) * scale};
-            rings[2][i] = new double[]{centre + x * radius, CapitalTransition.HEIGHT * scale, centre + z * radius};
-        }
-        return rings;
+        return transition.rings(size);
     }
 
     private static void face(net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder[] builders, int width,

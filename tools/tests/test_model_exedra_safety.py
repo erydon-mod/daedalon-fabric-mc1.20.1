@@ -72,17 +72,12 @@ class ExedraSafetyTests(unittest.TestCase):
                 self.assertEqual(['#daedalon:exedra'], load_json(DAEDALON_DATA / f'tags/{kind}/{synonym}.json')['values'])
 
     def test_curved_collision_profile_is_reproducible_and_keeps_front_open(self):
-        path = REPO_ROOT / 'tools/generate_exedra_shape.py'
-        spec = importlib.util.spec_from_file_location('exedra_shape',path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertEqual(module.content(), (JAVA_ROOT / 'block/ExedraShape.java').read_text(encoding='utf-8'))
-        boxes = module.boxes()
-        self.assertEqual(36, len(boxes))
-        # X/Z are fractions of width. Check inside the footprint, in the
-        # central opening, rather than trivially beyond the front edge.
-        self.assertGreater(max(box[5] for box in boxes), 0.2)
-        self.assertFalse(any(x0 <= 0 <= x1 and z0 <= 0.2 <= z1 for x0,y0,z0,x1,y1,z1 in boxes))
+        from decor_collision_data import grids
+        for width in (2, 3, 4):
+            grid = grids()[f'exedra_{width}m', 0]
+            self.assertGreater(grid.high[2], width*.2)
+            self.assertFalse(grid.contains((0, .5, width*.2)))
+            self.assertIn((f'exedra_{width}m', 1), grids())
 
     def test_prepared_widths_use_shared_geometry_without_tick_or_controller(self):
         block = (JAVA_ROOT / 'block/BenchBlock.java').read_text(encoding='utf-8')

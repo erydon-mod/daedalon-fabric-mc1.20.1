@@ -28,7 +28,8 @@ public final class DecorAssemblySelection {
             cells.add(anchor.toImmutable());
             for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
                 BlockPos pos = anchor.add(offset);
-                if (FountainBasinPartBlock.isOwnedBy(world.getBlockState(pos), pos, anchor)) cells.add(pos);
+                var part=world.getBlockState(pos);
+                if (isVisibleHelper(world,anchor,owner,pos,part)) cells.add(pos);
             }
             return List.copyOf(cells);
         }
@@ -45,14 +46,16 @@ public final class DecorAssemblySelection {
                 for (int x = -radius; x <= radius; x++) {
                     BlockPos pos = anchor.add(x, y, z);
                     BlockState part = world.getBlockState(pos);
-                    if (dome ? MonopterosPartBlock.isOwnedBy(part, pos, anchor)
-                            : obelisk ? ObeliskPartBlock.isOwnedBy(part, pos, anchor)
-                            : FountainBasinPartBlock.isOwnedBy(part, pos, anchor)) {
+                    if (isVisibleHelper(world,anchor,owner,pos,part)) {
                         cells.add(pos);
                     }
                 }
             }
         }
         return List.copyOf(cells);
+    }
+
+    private static boolean isVisibleHelper(BlockView world,BlockPos anchor,BlockState owner,BlockPos pos,BlockState part) {
+        return DecorAssemblyShapes.isOwnedHelper(part,pos,anchor,owner) && !part.getOutlineShape(world,pos).isEmpty();
     }
 }

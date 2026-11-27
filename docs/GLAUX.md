@@ -5,6 +5,9 @@ Glaux is one bronze ornament, two blocks (2 m) high, registered as
 original Meshy owl and confirmed public distribution; the source hash and
 measured rig are recorded in `evidence/glaux-source.json`.
 
+Place Glaux on a solid top face. A block can share the upper metre of the owl
+in either placement order. Removing the owl keeps that block and its contents.
+
 ## Speaking to Glaux
 
 Look at a nearby owl to reveal a small hint. Right-click or press the remappable
@@ -59,10 +62,9 @@ a cooldown; the body remains chunk-baked. Mid/far head meshes, cached poses and
 frustum culling reduce work when Glaux occupies fewer screen pixels. Head meshes
 and the body survive resource reloads through their normal resource lifecycle.
 
-Collision and selection use a measured layered silhouette, cached in all four
-facings, instead of two oversized boxes. Its head envelope allows every yaw
-without changing physics as the client animates. Regenerate it after authoring
-changes with `python tools/generate_glaux_shape.py`.
+Collision and selection use the authored body halves and neutral head in all four facings.
+Each player's local head animation shares that server-side shape. Regenerate the collision
+profiles after mesh changes with `python tools/generate_decor_collision.py`.
 
 The entry field uses flat dark text, a clear caret and a clipped selection on
 the pale background; vanilla text editing and shortcuts are retained.

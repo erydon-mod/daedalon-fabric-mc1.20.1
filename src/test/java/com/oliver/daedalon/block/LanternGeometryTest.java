@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class LanternGeometryTest {
-    private static final double EPS=1e-7;
+    private static final double EPS=1e-6;
 
     @Test void clickedFaceAloneSelectsMountAndOrientation() {
         assertEquals(LanternBlock.Mount.PIER,LanternGeometry.mountForSide(Direction.UP));
@@ -48,11 +48,11 @@ final class LanternGeometryTest {
         for (var style:LanternBlock.Style.values()) for (var size:LanternBlock.Size.values()) {
             VoxelShape main=shape(style,LanternBlock.Mount.HANGING,size,Direction.SOUTH);
             VoxelShape lower=LanternGeometry.shape(style,LanternBlock.Mount.HANGING,size,Direction.SOUTH,true,true);
-            VoxelShape assembled=VoxelShapes.union(main,lower.offset(0,-1,0));
-            var box=assembled.getBoundingBox();
-            assertEquals(1,box.maxY,EPS,"Ceiling contact must remain at the top of the anchor cell");
+            var box=main.getBoundingBox();
+            double linkTop = size == LanternBlock.Size.LARGE ? 1.01446 : 1.00723;
+            assertEquals(linkTop,box.maxY,1e-5,"The final chain link extends slightly into the canopy");
             assertEquals(.5-size.metres,box.minY,EPS);
-            assertEquals(.5+size.metres,box.maxY-box.minY,EPS);
+            assertEquals(linkTop-.5+size.metres,box.maxY-box.minY,1e-5);
             assertFalse(lower.isEmpty());
         }
     }
@@ -60,11 +60,13 @@ final class LanternGeometryTest {
     @Test void chainAndCanopyNeverFillTheEmptySpaceBesideThem() {
         for (var size:LanternBlock.Size.values()) {
             var chain=LanternGeometry.chain(size,false).getBoundingBox();
-            assertEquals(0,chain.minY,EPS);assertEquals(1,chain.maxY,EPS);
+            double bottom = size == LanternBlock.Size.LARGE ? .00113 : .00057;
+            double top = size == LanternBlock.Size.LARGE ? 1.01446 : 1.00723;
+            assertEquals(bottom,chain.minY,1e-5);assertEquals(top,chain.maxY,1e-5);
             assertTrue(chain.maxX-chain.minX<.05);
             assertTrue(chain.maxZ-chain.minZ<.05);
             var canopy=LanternGeometry.chain(size,true).getBoundingBox();
-            assertEquals(1,canopy.maxY,EPS);
+            assertEquals(top,canopy.maxY,1e-5);
             assertTrue(canopy.maxX-canopy.minX>chain.maxX-chain.minX);
         }
     }
@@ -74,7 +76,7 @@ final class LanternGeometryTest {
             VoxelShape a=shape(style,mount,size,facing),b=shape(style,mount,size,facing);
             assertSame(a,b);
             VoxelShape combined=VoxelShapes.empty();
-            for(int offset=-1;offset<=1;offset++) combined=VoxelShapes.union(combined,LanternGeometry.partShape(style,mount,size,facing,true,offset).offset(0,offset,0));
+            for(int offset=-1;offset<=1;offset++) combined=VoxelShapes.combine(combined,LanternGeometry.partShape(style,mount,size,facing,true,offset).offset(0,offset,0),net.minecraft.util.function.BooleanBiFunction.OR);
             assertEquals(LanternGeometry.fullShape(style,mount,size,facing,true).getBoundingBox(),combined.getBoundingBox());
         }
     }

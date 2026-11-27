@@ -41,8 +41,7 @@ class OlympianSelectorSafetyTests(unittest.TestCase):
         for locale in ("en_us", "de_de", "es_es"):
             lang = load_json(DAEDALON_ASSETS / f"lang/{locale}.json")
             for key in ("catalogue.daedalon.design.olympian_god_statue",
-                        "tooltip.daedalon.olympian_god.cycle", "tooltip.daedalon.olympian_god.next",
-                        "message.daedalon.obelisk_size_blocked"):
+                        "tooltip.daedalon.olympian_god.cycle", "tooltip.daedalon.olympian_god.next"):
                 self.assertTrue(lang[key].strip(), (locale, key))
             self.assertIn("%s", lang["tooltip.daedalon.olympian_god.next"])
 

@@ -20,12 +20,12 @@ public class FixedDecorBlock extends Block {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return style.shape;
+        return MeshVoxelShapes.shape(style.resourceStem());
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return style.shape;
+        return MeshVoxelShapes.shape(style.resourceStem());
     }
 
     @Override
@@ -54,7 +54,6 @@ public class FixedDecorBlock extends Block {
         private final String idSuffix;
         private final String resourceStem;
         private final String displayName;
-        private final VoxelShape shape;
         private final TwoSizeDecorBlock.Profile twoSizeProfile;
         private final double width,depth;
 
@@ -63,10 +62,6 @@ public class FixedDecorBlock extends Block {
             this.resourceStem = resourceStem;
             this.displayName = displayName;
             this.width=width; this.depth=depth;
-            this.shape = VoxelShapes.cuboid(
-                    0.5 - width * 0.5, 0.0, 0.5 - depth * 0.5,
-                    0.5 + width * 0.5, height, 0.5 + depth * 0.5
-            );
             this.twoSizeProfile = idSuffix.endsWith("_finial")
                     ? TwoSizeDecorBlock.createProfile(width, height, depth)
                     : null;

@@ -100,7 +100,7 @@ public final class LanternPlacement {
         if (player!=null && (!player.getAbilities().allowModifyWorld || !world.canPlayerModifyAt(player,owner) || !world.canPlayerModifyAt(player,target)
                 || LanternBlock.needsLowerPart(lowered) && !world.canPlayerModifyAt(player,target.down()))) return ActionResult.FAIL;
         if (world.isClient) return ActionResult.SUCCESS;
-        // All cells are validated above, and no intervening world tick runs in this edit.
+        // Transfer the owner into its new cell before syncing any available interaction cells.
         BlockState chain=ModBlocks.lanternChain().getDefaultState().with(LanternBlock.SIZE,old.get(LanternBlock.SIZE)).with(LanternBlock.CANOPY,old.get(LanternBlock.CANOPY));
         world.setBlockState(owner,chain,Block.NOTIFY_ALL);
         world.setBlockState(target,lowered,Block.NOTIFY_ALL);

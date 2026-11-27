@@ -46,11 +46,10 @@ final class TallDecorPlacementTest {
                 0,
                 0
         );
-        Vec3d hit = new Vec3d(
-                partPos.getX() + midpoint(partOutline, Direction.Axis.X),
-                partPos.getY() + midpoint(partOutline, Direction.Axis.Y),
-                partPos.getZ() + midpoint(partOutline, Direction.Axis.Z)
-        );
+        Vec3d start = Vec3d.of(partPos).add(2, .6, .5);
+        var actual = partOutline.raycast(start, start.add(-3, 0, 0), partPos);
+        org.junit.jupiter.api.Assertions.assertNotNull(actual);
+        Vec3d hit = actual.getPos();
 
         assertTrue(TallDecorPlacement.containsHit(partOutline, partPos, hit));
         assertFalse(TallDecorPlacement.containsHit(partOutline, anchorPos, hit));

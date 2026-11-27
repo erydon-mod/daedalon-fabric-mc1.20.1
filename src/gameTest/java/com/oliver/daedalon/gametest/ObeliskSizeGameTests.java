@@ -64,12 +64,17 @@ public final class ObeliskSizeGameTests {
             world.setBlockState(anchor, xl, Block.NOTIFY_ALL);
             context.assertTrue(SizedDecorBlock.fullShape(SizedDecorBlock.Size.LARGE).getMax(Direction.Axis.Y) == 5,
                     "Large must be exactly five blocks high");
-            context.assertTrue(DecorAssemblySelection.cells(world, anchor).size() == 45,
-                    "Axiom assembly selection must include the owner and all44 real interaction cells");
+            context.assertTrue(DecorAssemblySelection.cells(world, anchor).size() == 13,
+                    "Axiom assembly selection must include the owner and the twelve physical helpers");
             double volume = 0;
             for (BlockPos offset : ObeliskPartsGeometry.offsets()) {
                 BlockPos pos = anchor.add(offset);
                 BlockState state = world.getBlockState(pos);
+                // The authored foot occupies a 3x3 base. The taper stays inside its central cell at every higher level.
+                if (offset.getY() > 0 && (offset.getX() != 0 || offset.getZ() != 0)) {
+                    context.assertTrue(state.isAir(), "The taper must leave neighbouring cells available");
+                    continue;
+                }
                 context.assertTrue(pos.equals(anchor) || ObeliskPartBlock.isOwnedBy(state, pos, anchor),
                         "The five-block model must own each occupied cell");
                 var collision = state.getCollisionShape(world, pos, ShapeContext.absent());
@@ -78,17 +83,16 @@ public final class ObeliskSizeGameTests {
                 context.assertTrue(state.getOutlineShape(world, pos) == collision,
                         "Large outline rays must stay in the same local cell as physical collision");
                 var bounds = collision.getBoundingBox();
-                context.assertTrue(bounds.minX >= 0 && bounds.maxX <= 1 && bounds.minY == 0 && bounds.maxY == 1
+                context.assertTrue(bounds.minX >= 0 && bounds.maxX <= 1 && bounds.minY >= 0 && bounds.maxY <= 1
                                 && bounds.minZ >= 0 && bounds.maxZ <= 1,
                         "Each physical collision cell must stay within its own block");
-                volume += bounds.getXLength() * bounds.getYLength() * bounds.getZLength();
+                volume += volume(collision);
                 if (!pos.equals(anchor)) context.assertTrue(!state.hasBlockBreakParticles()
                                 && state.getOpacity(null, pos) == 0 && state.isTransparent(null, pos),
                         "Invisible cells must be debris-free and safe for asynchronous lighting");
             }
-            double width = SizedDecorBlock.fullShape(SizedDecorBlock.Size.LARGE).getBoundingBox().getXLength();
-            context.assertTrue(Math.abs(volume - width * width * 5) < 1e-9,
-                    "The 45 cells must cover the complete scaled profile without duplicated collision volume");
+            context.assertTrue(Math.abs(volume - volume(SizedDecorBlock.fullShape(xl))) < 1e-8,
+                    "Clipping the authored profile into world cells must preserve its volume");
             variants++;
         }
         context.assertTrue(variants == 55, "Cover all 27 stone materials, aged forms and Bronze");
@@ -104,19 +108,21 @@ public final class ObeliskSizeGameTests {
         var block = requireObelisk("aganite_obeliskos_monument");
         BlockState medium = block.getDefaultState().with(SizedDecorBlock.SIZE, SizedDecorBlock.Size.MEDIUM);
         world.setBlockState(anchor, medium, Block.NOTIFY_ALL);
-        BlockPos obstruction = anchor.add(1, 4, 0);
+        BlockPos obstruction = anchor.up(4);
         world.setBlockState(obstruction, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
         ServerPlayerEntity player = operator(context);
         player.setStackInHand(Hand.MAIN_HAND, Items.DEBUG_STICK.getDefaultStack());
         editSize(player, anchor);
-        context.assertTrue(world.getBlockState(anchor) == medium && world.getBlockState(obstruction).isOf(Blocks.STONE),
-                "Blocked enlargement must retain the original size and preserve neighbouring blocks");
+        context.assertTrue(world.getBlockState(anchor).get(SizedDecorBlock.SIZE) == SizedDecorBlock.Size.LARGE
+                        && world.getBlockState(obstruction).isOf(Blocks.STONE),
+                "Growth must preserve neighbouring blocks");
+        world.setBlockState(anchor, medium, Block.NOTIFY_ALL);
         world.setBlockState(obstruction, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         editSize(player, anchor);
         context.assertTrue(world.getBlockState(anchor).get(SizedDecorBlock.SIZE) == SizedDecorBlock.Size.LARGE,
                 "A clear enlargement must reach the five-block Large size");
-        BlockPos rim = anchor.add(1, 4, 0);
-        context.assertTrue(DecorAssemblySelection.cells(world, rim).size() == 45,
+        BlockPos rim = anchor.up(4);
+        context.assertTrue(DecorAssemblySelection.cells(world, rim).size() == 13,
                 "Selection from an upper overhanging cell must resolve the complete assembly");
         for (int[] direction : new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
             Vec3d centre = Vec3d.ofBottomCenter(anchor).add(0, 4.5, 0);
@@ -161,8 +167,8 @@ public final class ObeliskSizeGameTests {
         BlockState second = requireObelisk("glacium_aged_obeliskos_monument").getDefaultState()
                 .with(SizedDecorBlock.SIZE, SizedDecorBlock.Size.LARGE);
         world.setBlockState(anchor, second, Block.NOTIFY_ALL);
-        context.assertTrue(world.getBlockState(anchor) == second && DecorAssemblySelection.cells(world, anchor).size() == 45,
-                "A material/finish swap must retain its new owner and all 45 cells");
+        context.assertTrue(world.getBlockState(anchor) == second && DecorAssemblySelection.cells(world, anchor).size() == 13,
+                "A material/finish swap must retain its new owner and all 13 occupied cells");
         context.assertTrue(world.getFluidState(wet).getFluid() == Fluids.WATER, "A material swap must not erase edge water");
         context.assertTrue(world.getBlockState(wet).getBlock().getPickStack(world, wet, world.getBlockState(wet)).isOf(second.getBlock().asItem()),
                 "Picking an upper/rim cell must return the correct owner's material");
@@ -186,19 +192,23 @@ public final class ObeliskSizeGameTests {
         ItemStack stack = requireObelisk("aganite_obeliskos_monument").asItem().getDefaultStack();
         stack.getOrCreateSubNbt("BlockStateTag").putString("size", "large");
         player.setStackInHand(Hand.MAIN_HAND, stack);
-        BlockPos obstruction = anchor.add(1, 4, 0);
+        BlockPos obstruction = anchor.up(4);
         world.setBlockState(obstruction, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
         ItemUsageContext use = new ItemUsageContext(player, Hand.MAIN_HAND, new BlockHitResult(
                 Vec3d.ofCenter(anchor.down()).add(0, .5, 0), Direction.UP, anchor.down(), false));
-        context.assertTrue(!stack.getItem().useOnBlock(use).isAccepted() && world.getBlockState(anchor).isAir(),
-                "Blocked NBT placement must fail before writing an owner");
-        stack.getOrCreateSubNbt("BlockStateTag").putString("size", "extra_large");
-        context.assertTrue(!stack.getItem().useOnBlock(use).isAccepted() && world.getBlockState(anchor).isAir(),
-                "The unpublished size alias must obey the same blocked-placement check");
+        for (String name : new String[]{"large", "extra_large"}) {
+            stack.getOrCreateSubNbt("BlockStateTag").putString("size", name);
+            context.assertTrue(stack.getItem().useOnBlock(use).isAccepted()
+                            && world.getBlockState(anchor).get(SizedDecorBlock.SIZE) == SizedDecorBlock.Size.LARGE
+                            && world.getBlockState(obstruction).isOf(Blocks.STONE),
+                    "Tagged Large size and its prior alias must preserve masonry");
+            world.removeBlock(anchor, false);
+            context.assertTrue(world.getBlockState(obstruction).isOf(Blocks.STONE), "Removal changed the occupied rim cell");
+        }
         world.setBlockState(obstruction, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         context.assertTrue(stack.getItem().useOnBlock(use).isAccepted(), "A clear NBT-selected five-block obelisk must place");
         context.assertTrue(world.getBlockState(anchor).get(SizedDecorBlock.SIZE) == SizedDecorBlock.Size.LARGE
-                        && DecorAssemblySelection.cells(world, anchor).size() == 45,
+                        && DecorAssemblySelection.cells(world, anchor).size() == 13,
                 "NBT placement must build the complete selected-size assembly");
         player.setStackInHand(Hand.MAIN_HAND, Items.STONE.getDefaultStack());
         BlockPos crown = anchor.up(4);
@@ -237,8 +247,20 @@ public final class ObeliskSizeGameTests {
             clear(world, anchor);
             world.setBlockState(anchor, state, Block.NOTIFY_ALL);
             if (size != SizedDecorBlock.Size.LARGE) continue;
-            context.assertTrue(DecorAssemblySelection.cells(world, anchor).size() == 30,
-                    "Large alcove placement must reserve only its thirty occupied cells");
+            var selected = new java.util.HashSet<>(DecorAssemblySelection.cells(world, anchor));
+            var expected = new java.util.HashSet<BlockPos>();
+            for (int side = -1; side <= 1; side++) {
+                var foot = anchor.offset(facing.rotateYClockwise(), side);
+                expected.add(foot);
+                expected.add(foot.offset(facing));
+            }
+            for (int y = 1; y <= 4; y++) {
+                expected.add(anchor.up(y).offset(facing));
+                if (y <= 2) expected.add(anchor.up(y));
+            }
+            // A conservative voxel can graze the inner cell at the third height.
+            if (!ObeliskPartsGeometry.collision(state, 0, 3, 0).isEmpty()) expected.add(anchor.up(3));
+            context.assertTrue(selected.equals(expected), "The actual base, taper and crown must own only their model cells");
             double volume = 0;
             for (BlockPos offset : ObeliskPartsGeometry.offsets()) {
                 BlockPos pos = anchor.add(offset);
@@ -255,9 +277,9 @@ public final class ObeliskSizeGameTests {
                 var box = collision.getBoundingBox();
                 context.assertTrue(box.minX >= 0 && box.maxX <= 1 && box.minZ >= 0 && box.maxZ <= 1,
                         "Displaced collision must stay local to its actual helper cell");
-                volume += box.getXLength() * box.getYLength() * box.getZLength();
+                volume += volume(collision);
             }
-            context.assertTrue(Math.abs(volume - moved.getXLength() * moved.getZLength() * 5) < 1e-9,
+            context.assertTrue(Math.abs(volume - volume(SizedDecorBlock.fullShape(state))) < 1e-8,
                     "The shifted helper cells must cover the whole mesh footprint exactly once");
         }
         clear(world, anchor);
@@ -277,17 +299,19 @@ public final class ObeliskSizeGameTests {
         world.setBlockState(anchor, north, Block.NOTIFY_ALL);
         ServerPlayerEntity player = operator(context);
         player.setStackInHand(Hand.MAIN_HAND, Items.DEBUG_STICK.getDefaultStack());
-        BlockPos obstruction = anchor.add(0, 4, 1);
+        BlockPos obstruction = anchor.up(4).east();
         world.setBlockState(obstruction, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
         editControl(player, anchor, "facing");
-        context.assertTrue(world.getBlockState(anchor) == north && world.getBlockState(obstruction).isOf(Blocks.STONE),
-                "A blocked direction edit must preserve the old state and all neighbouring construction");
+        context.assertTrue(world.getBlockState(anchor).get(SizedDecorBlock.FACING)==Direction.EAST && world.getBlockState(obstruction).isOf(Blocks.STONE),
+                "Turning the alcove model must preserve neighbouring construction");
+        world.setBlockState(anchor, north, Block.NOTIFY_ALL);
         world.setBlockState(obstruction, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         editControl(player, anchor, "facing");
         BlockState east = world.getBlockState(anchor);
         context.assertTrue(east.isOf(north.getBlock()) && east.get(SizedDecorBlock.FACING) == Direction.EAST
-                        && east.get(SizedDecorBlock.OFFSET) && DecorAssemblySelection.cells(world, anchor).size() == 30,
-                "A clear direction edit must move the complete thirty-cell assembly without breaking its owner");
+                        && east.get(SizedDecorBlock.OFFSET)
+                        && DecorAssemblySelection.cells(world, anchor).size() == ObeliskPartsGeometry.offsets(east).size(),
+                "A clear direction edit must move the complete tapered assembly without breaking its owner");
         context.assertTrue(world.getBlockState(wet).isOf(Blocks.WATER), "Vacated wet edge cells must restore their water");
         for (BlockPos offset : ObeliskPartsGeometry.offsets()) {
             if (ObeliskPartsGeometry.contains(east, offset)) continue;
@@ -296,7 +320,7 @@ public final class ObeliskSizeGameTests {
         }
         editControl(player, anchor, "offset");
         context.assertTrue(!world.getBlockState(anchor).get(SizedDecorBlock.OFFSET)
-                        && DecorAssemblySelection.cells(world, anchor).size() == 45,
+                        && DecorAssemblySelection.cells(world, anchor).size() == 13,
                 "Turning offset off must rebuild the complete centred footprint");
         editSize(player, anchor);
         context.assertTrue(world.getBlockState(anchor).get(SizedDecorBlock.SIZE) == SizedDecorBlock.Size.SMALL,
@@ -331,18 +355,20 @@ public final class ObeliskSizeGameTests {
             context.assertTrue(world.getBlockState(anchor) == offset.with(SizedDecorBlock.OFFSET, false),
                     "Water normalization must not break or alter the centred monument");
             context.assertTrue(ObeliskPartBlock.isOwnedBy(world.getBlockState(central), central, anchor)
-                            && !world.getBlockState(central).get(ObeliskPartBlock.WATERLOGGED)
-                            && world.getFluidState(central).isEmpty(),
-                    "A retained helper that becomes completely solid must lose its water");
-            context.assertTrue(ObeliskPartBlock.isOwnedBy(world.getBlockState(edge), edge, anchor)
-                            && world.getBlockState(edge).get(ObeliskPartBlock.WATERLOGGED),
-                    "A retained partial edge must keep its surrounding water");
+                            && world.getBlockState(central).get(ObeliskPartBlock.WATERLOGGED),
+                    "The centred tapered shaft must retain water in its partial cell");
+            context.assertTrue(world.getBlockState(edge).isOf(Blocks.WATER),
+                    "Moving the tapered shaft must release water from its old edge");
             world.breakBlock(anchor, false);
-            context.assertTrue(world.getBlockState(central).isAir() && world.getBlockState(edge).isOf(Blocks.WATER),
-                    "Removal must restore retained edge water without creating water in the solid column");
+            context.assertTrue(world.getBlockState(central).isOf(Blocks.WATER) && world.getBlockState(edge).isOf(Blocks.WATER),
+                    "Removal must restore both source cells");
         }
         clear(world, anchor);
         context.complete();
+    }
+
+    private static double volume(net.minecraft.util.shape.VoxelShape shape) {
+        return shape.getBoundingBoxes().stream().mapToDouble(box -> box.getXLength() * box.getYLength() * box.getZLength()).sum();
     }
 
     private static SizedDecorBlock requireObelisk(String path) {

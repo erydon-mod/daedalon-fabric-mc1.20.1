@@ -5,11 +5,23 @@ mesh; the cached game profile rounds the shell outwards to quarter-block cells.
 """
 from pathlib import Path
 import math, argparse
-from generate_exedra_shape import clip
 
 ROOT = Path(__file__).resolve().parents[1]
 MESH = ROOT/'src/main/resources/assets/daedalon/models/mesh/monopteros_8m.obj'
 TARGET = ROOT/'src/main/java/com/oliver/daedalon/block/MonopterosProfile.java'
+
+def clip(points, axis, boundary, greater):
+    result = []
+    for start, end in zip(points, points[1:] + points[:1]):
+        a = start[axis] >= boundary if greater else start[axis] <= boundary
+        b = end[axis] >= boundary if greater else end[axis] <= boundary
+        if a:
+            result.append(start)
+        if a != b:
+            t = (boundary - start[axis]) / (end[axis] - start[axis])
+            result.append(tuple(start[i] + t * (end[i] - start[i]) for i in range(3)))
+    return result
+
 
 def profile():
     vertices, triangles = [], []

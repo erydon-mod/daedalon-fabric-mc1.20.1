@@ -237,6 +237,8 @@ public final class FriezeBlock extends Block {
 
     /** Ends connect across material changes, but never across incompatible orientations. */
     public static boolean connected(BlockView world, BlockPos pos, BlockState state, int arm) {
+        // Lighting workers must not synchronously request adjacent server chunks to resolve a decorative end cap.
+        if (world instanceof ServerWorld server && !server.getServer().isOnThread()) return false;
         state = geometryState(world, pos, state);
         if (!showsArm(state, arm)) return false;
         Direction edge = armEdge(state, arm);
@@ -264,11 +266,17 @@ public final class FriezeBlock extends Block {
     }
 
     @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        // Diagonal support edits need not notify this cell. Resolve from the
-        // current view for both rendering and dynamic collision/selection shapes.
-        state = geometryState(world, pos, state);
-        return style.shapes[state.get(JOIN).ordinal()][state.get(MANUAL_CORNER).ordinal()]
-                [DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        BlockState geometry = geometryState(world, pos, state);
+        Join join = geometry.get(JOIN);
+        Direction facing = geometry.get(FACING);
+        int offset = geometry.get(PATTERN);
+        int main = style.section(pos, facing, offset);
+        int side = join == Join.STRAIGHT ? main : style.section(pos, secondaryFacing(geometry), offset);
+        boolean first = showsArm(geometry, 0), second = showsArm(geometry, 1);
+        int mask = (first ? 1 : 0) | (second ? 2 : 0)
+                | (first && !connected(world, pos, geometry, 0) ? 4 : 0)
+                | (second && !connected(world, pos, geometry, 1) ? 8 : 0);
+        return style.shapes.computeIfAbsent(new ShapeKey(join, rotationSteps(facing), main, side, mask), style::assemble);
     }
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
@@ -279,52 +287,21 @@ public final class FriezeBlock extends Block {
         return VoxelShapes.empty();
     }
 
-    private static VoxelShape[][][] createShapes(double depth) {
-        VoxelShape[][][] result = new VoxelShape[Join.values().length][CornerMode.values().length][];
-        VoxelShape front = VoxelShapes.cuboid(0,0,0,1,1,depth);
-        for (Join join : Join.values()) {
-            VoxelShape side = join.left ? VoxelShapes.cuboid(0,0,0,depth,1,1)
-                    : VoxelShapes.cuboid(1-depth,0,0,1,1,1);
-            VoxelShape shape = switch (join) {
-                case STRAIGHT -> front;
-                case INNER_LEFT, INNER_RIGHT -> VoxelShapes.union(front, side).simplify();
-                case OUTER_LEFT -> VoxelShapes.cuboid(0,0,0,depth,1,depth);
-                case OUTER_RIGHT -> VoxelShapes.cuboid(1-depth,0,0,1,1,depth);
-            };
-            VoxelShape[][] modes = result[join.ordinal()];
-            VoxelShape[] full = rotatedShapes(shape);
-            for (CornerMode mode : CornerMode.values()) modes[mode.ordinal()] = full;
-            if (join == Join.OUTER_LEFT || join == Join.OUTER_RIGHT) {
-                modes[CornerMode.FIRST_FACE.ordinal()] = rotatedShapes(outsideArm(depth, join.left, false));
-                modes[CornerMode.SECOND_FACE.ordinal()] = rotatedShapes(outsideArm(depth, join.left, true));
-            }
-        }
-        return result;
-    }
+    private record ShapeKey(Join join, int turns, int main, int side, int mask) {}
 
-    /** Approximate one outside mitre with cached steps on its side of the diagonal. */
-    private static VoxelShape outsideArm(double depth, boolean left, boolean secondary) {
-        VoxelShape shape = VoxelShapes.empty();
-        int steps = 8;
-        for (int step = 0; step < steps; step++) {
-            double near = depth * step / steps;
-            double far = depth * (step + 1) / steps;
-            double x0 = secondary ? near : 0;
-            double z0 = secondary ? 0 : near;
-            shape = VoxelShapes.union(shape, VoxelShapes.cuboid(left ? x0 : 1 - far, 0, z0,
-                    left ? far : 1 - x0, 1, far));
-        }
-        return shape.simplify();
-    }
+    private static final String[] FIRST_CAP = {"cap_left", "cap_right", "cap_left", "cap_left", "cap_right"};
+    private static final String[] SECOND_CAP = {"cap_right", "cap_east_low", "cap_west_high", "cap_east_high", "cap_west_low"};
 
-    private static VoxelShape[] rotatedShapes(VoxelShape south) {
-        VoxelShape[] result = new VoxelShape[4];
-        VoxelShape shape = south;
-        for (Direction facing : new Direction[]{Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST}) {
-            result[DecorShapeTransforms.horizontalIndex(facing)] = shape;
-            shape = DecorShapeTransforms.rotateClockwise(shape).simplify();
-        }
-        return result;
+    /** Both the renderer and physics resolve the same named groups from the authored OBJ. */
+    public static String component(Join join, int slot, int phase) {
+        String name = switch (slot) {
+            case 0 -> join == Join.STRAIGHT ? "straight" : join.asString() + "_primary";
+            case 1 -> join.asString() + "_secondary";
+            case 2 -> FIRST_CAP[join.ordinal()];
+            case 3 -> SECOND_CAP[join.ordinal()];
+            default -> throw new IllegalArgumentException("Invalid frieze component " + slot);
+        };
+        return name + "_" + phase;
     }
 
     public enum Style {
@@ -333,8 +310,19 @@ public final class FriezeBlock extends Block {
         private final String id;
         private final double depth;
         private final int sections;
-        private final VoxelShape[][][] shapes;
-        Style(String id,double depth,int sections) { this.id=id; this.depth=depth; this.sections=sections; this.shapes=createShapes(depth); }
+        private final java.util.Map<ShapeKey,VoxelShape> shapes = new java.util.concurrent.ConcurrentHashMap<>();
+        Style(String id,double depth,int sections) { this.id=id; this.depth=depth; this.sections=sections; }
+        private VoxelShape assemble(ShapeKey key) {
+            VoxelShape shape = VoxelShapes.empty();
+            for (int slot = 0; slot < 4; slot++) {
+                if ((key.mask & (1 << slot)) == 0 || slot == 1 && key.join == Join.STRAIGHT) continue;
+                int phase = (slot & 1) == 0 ? key.main : key.side;
+                String mesh = id + "_frieze_" + component(key.join, slot, phase);
+                VoxelShape piece = MeshVoxelShapes.pose(mesh, key.turns * 2, 1, 1, 1, .5, 0, .5);
+                shape = shape.isEmpty() ? piece : VoxelShapes.combine(shape, piece, net.minecraft.util.function.BooleanBiFunction.OR);
+            }
+            return shape;
+        }
         public String id() { return id; }
         public double depth() { return depth; }
         public int sections() { return sections; }

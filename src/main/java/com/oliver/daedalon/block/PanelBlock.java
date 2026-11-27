@@ -45,21 +45,6 @@ public final class PanelBlock extends Block {
     }
     public Style style() { return style; }
 
-    private static VoxelShape[][][] shapes(double depth) {
-        VoxelShape[][][] shapes=new VoxelShape[2][3][4];
-        for (int ceiling=0;ceiling<2;ceiling++) for (Size size:Size.values()) for (Direction facing:Direction.Type.HORIZONTAL) {
-            int index=DecorShapeTransforms.horizontalIndex(facing);
-            Transform transform=TRANSFORMS[ceiling][size.ordinal()][index];
-            double x0=Double.POSITIVE_INFINITY,y0=x0,z0=x0,x1=-x0,y1=-x0,z1=-x0;
-            for (float x:new float[]{0,1}) for (float y:new float[]{0,1}) for (float z:new float[]{0,(float)depth}) {
-                x0=Math.min(x0,transform.x(x,y,z));x1=Math.max(x1,transform.x(x,y,z));
-                y0=Math.min(y0,transform.y(x,y,z));y1=Math.max(y1,transform.y(x,y,z));
-                z0=Math.min(z0,transform.z(x,y,z));z1=Math.max(z1,transform.z(x,y,z));
-            }
-            shapes[ceiling][size.ordinal()][index]=VoxelShapes.cuboid(x0,y0,z0,x1,y1,z1);
-        }
-        return shapes;
-    }
     @Override protected void appendProperties(StateManager.Builder<Block,BlockState> builder) { builder.add(SIZE,FACING,CEILING); }
     @Override public BlockState getPlacementState(ItemPlacementContext context) {
         Direction facing=context.getSide().getAxis().isHorizontal()
@@ -70,7 +55,9 @@ public final class PanelBlock extends Block {
     @Override public BlockState mirror(BlockState state,BlockMirror mirror) { return rotate(state,mirror.getRotation(state.get(FACING))); }
     public Transform transform(BlockState state) { return TRANSFORMS[state.get(CEILING)?1:0][state.get(SIZE).ordinal()][DecorShapeTransforms.horizontalIndex(state.get(FACING))]; }
     @Override public VoxelShape getOutlineShape(BlockState state,BlockView world,BlockPos pos,ShapeContext context) {
-        return style.shapes[state.get(CEILING)?1:0][state.get(SIZE).ordinal()][DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        Transform t = transform(state);
+        return MeshVoxelShapes.pose(style.meshName(), t.steps() * 2, t.ceiling(), t.size(), t.size(), t.size(),
+                t.x(.5F, 0, .5F), t.y(.5F, 0, .5F), t.z(.5F, 0, .5F));
     }
     @Override public VoxelShape getCollisionShape(BlockState state,BlockView world,BlockPos pos,ShapeContext context) { return getOutlineShape(state,world,pos,context); }
     @Override public VoxelShape getCullingShape(BlockState state,BlockView world,BlockPos pos) { return VoxelShapes.empty(); }
@@ -85,9 +72,8 @@ public final class PanelBlock extends Block {
 
         private final String id,meshName;
         private final double depth;
-        private final VoxelShape[][][] shapes;
         Style(String id,String meshName,double depth) {
-            this.id=id;this.meshName=meshName;this.depth=depth;this.shapes=PanelBlock.shapes(depth);
+            this.id=id;this.meshName=meshName;this.depth=depth;
         }
         public String id() { return id; }
         public String meshName() { return meshName; }

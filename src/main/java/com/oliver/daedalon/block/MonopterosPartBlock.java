@@ -33,7 +33,10 @@ public final class MonopterosPartBlock extends Block {
     public static BlockPos anchorPos(BlockPos pos,BlockState state) { return pos.add(4-state.get(X),-state.get(Y),4-state.get(Z)); }
     public static BlockPos resolveAnchorPos(BlockView world,BlockPos pos,BlockState state) {
         BlockPos anchor=anchorPos(pos,state);
-        return world.getBlockState(anchor).getBlock() instanceof MonopterosBlock ? anchor : null;
+        BlockState owner = world.getBlockState(anchor);
+        return owner.getBlock() instanceof MonopterosBlock
+                && !MonopterosGeometry.part(owner.get(MonopterosBlock.DIAMETER),
+                state.get(X) - 4, state.get(Y), state.get(Z) - 4).isEmpty() ? anchor : null;
     }
     public static boolean isOwnedBy(BlockState state,BlockPos pos,BlockPos anchor) {
         return state.getBlock() instanceof MonopterosPartBlock && anchorPos(pos,state).equals(anchor);
@@ -49,7 +52,8 @@ public final class MonopterosPartBlock extends Block {
     @Override public boolean canReplace(BlockState state,ItemPlacementContext context) {
         // Saved ornament cells have no shape after the crown edit; allow a finial
         // to replace them directly, without requiring a world migration.
-        return getOutlineShape(state,context.getWorld(),context.getBlockPos(),ShapeContext.absent()).isEmpty();
+        return TallDecorPlacement.placingIntoHelper(context)
+                || getOutlineShape(state,context.getWorld(),context.getBlockPos(),ShapeContext.absent()).isEmpty();
     }
     @Override public VoxelShape getCollisionShape(BlockState state,BlockView world,BlockPos pos,ShapeContext context) {
         return getOutlineShape(state,world,pos,context);

@@ -1,5 +1,6 @@
 package com.oliver.daedalon.glaux;
 
+import com.oliver.daedalon.block.TallDecorPlacement;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockRenderType;
@@ -30,7 +31,7 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.WorldAccess;
 import org.jetbrains.annotations.Nullable;
 
-/** One fixed two-metre bronze ornament; vanilla two-half placement/drop semantics. */
+/** The lower cell owns this two-metre ornament. A free upper cell holds its second half. */
 public final class GlauxBlock extends TallPlantBlock implements BlockEntityProvider {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public GlauxBlock(Settings settings) {
@@ -41,8 +42,8 @@ public final class GlauxBlock extends TallPlantBlock implements BlockEntityProvi
         super.appendProperties(builder); builder.add(FACING);
     }
     @Override public @Nullable BlockState getPlacementState(ItemPlacementContext context) {
-        BlockState state = super.getPlacementState(context);
-        return state == null ? null : state.with(FACING, context.getHorizontalPlayerFacing().getOpposite());
+        return context.getWorld().isOutOfHeightLimit(context.getBlockPos().up()) ? null
+                : getDefaultState().with(FACING, context.getHorizontalPlayerFacing().getOpposite());
     }
     @Override public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
         if (state.get(HALF) == DoubleBlockHalf.UPPER) {
@@ -52,12 +53,32 @@ public final class GlauxBlock extends TallPlantBlock implements BlockEntityProvi
         return world.getBlockState(pos.down()).isSideSolidFullSquare(world, pos.down(), Direction.UP);
     }
     @Override public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
-        world.setBlockState(pos.up(), state.with(HALF, DoubleBlockHalf.UPPER), Block.NOTIFY_ALL);
+        if (world.getBlockState(pos.up()).isAir()) {
+            world.setBlockState(pos.up(), state.with(HALF, DoubleBlockHalf.UPPER), Block.NOTIFY_ALL);
+        }
+    }
+    @Override public boolean canReplace(BlockState state, ItemPlacementContext context) {
+        if (state.get(HALF) == DoubleBlockHalf.UPPER) {
+            return TallDecorPlacement.placingIntoHelper(context)
+                    || !canPlaceAt(state, context.getWorld(), context.getBlockPos());
+        }
+        return super.canReplace(state, context);
+    }
+    @Override public void onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
+        if (!world.isClient && !player.isCreative() && state.get(HALF) == DoubleBlockHalf.UPPER) {
+            BlockPos owner = pos.down();
+            BlockState lower = world.getBlockState(owner);
+            if (lower.isOf(this) && lower.get(HALF) == DoubleBlockHalf.LOWER) {
+                world.breakBlock(owner, true, player);
+            }
+        }
+        super.onBreak(world, pos, state, player);
     }
     @Override public BlockState getStateForNeighborUpdate(BlockState state,Direction direction,BlockState neighborState,WorldAccess world,BlockPos pos,BlockPos neighborPos) {
         boolean paired=state.get(HALF)==DoubleBlockHalf.LOWER?direction==Direction.UP:direction==Direction.DOWN;
         if(paired&&neighborState.isOf(this)&&neighborState.get(HALF)!=state.get(HALF))
             return state.with(FACING,neighborState.get(FACING));
+        if (state.get(HALF) == DoubleBlockHalf.LOWER && direction == Direction.UP) return state;
         return super.getStateForNeighborUpdate(state,direction,neighborState,world,pos,neighborPos);
     }
     @Override public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {

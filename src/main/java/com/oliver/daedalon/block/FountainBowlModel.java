@@ -84,44 +84,9 @@ public final class FountainBowlModel {
         VoxelShape[][] result = new VoxelShape[Style.values().length][Size.values().length];
         for (Style style : Style.values()) {
             for (Size size : Size.values()) {
-                double diameter = size.diameter();
-                double previousY = 0.0D;
-                VoxelShape outer = VoxelShapes.empty();
-                for (CollisionStage stage : style.geometry().collisionStages()) {
-                    VoxelShape band = FountainBasinGeometry.createOctagonalPrism(
-                            stage.halfWidth() * diameter,
-                            stage.straightHalfLength() * diameter,
-                            previousY * diameter,
-                            stage.maximumY() * diameter,
-                            false
-                    );
-                    outer = VoxelShapes.combine(outer, band, BooleanBiFunction.OR);
-                    previousY = stage.maximumY();
-                }
-                VoxelShape interior = FountainBasinGeometry.createOctagonalPrism(
-                        style.geometry().waterHalfWidth() * diameter,
-                        style.geometry().waterBevel() * diameter,
-                        style.waterFloorY(size),
-                        style.modelHeight(size) + 0.001D,
-                        true
-                );
-                VoxelShape shape = VoxelShapes.combine(
-                        outer,
-                        interior,
-                        BooleanBiFunction.ONLY_FIRST
-                );
-                GeometryProfile geometry = style.geometry();
-                if (geometry.coreMaximumY() > 0.0F) {
-                    VoxelShape core = FountainBasinGeometry.createOctagonalPrism(
-                            geometry.coreHalfWidth() * diameter,
-                            geometry.coreStraightHalfLength() * diameter,
-                            0.0D,
-                            geometry.coreMaximumY() * diameter,
-                            false
-                    );
-                    shape = VoxelShapes.combine(shape, core, BooleanBiFunction.OR);
-                }
-                result[style.ordinal()][size.ordinal()] = shape;
+                double scale = size.renderScale();
+                result[style.ordinal()][size.ordinal()] = MeshVoxelShapes.pose(style.resourceStem(), 0,
+                        scale, scale, scale, .5, 0, .5);
             }
         }
         return result;

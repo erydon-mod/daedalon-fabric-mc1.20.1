@@ -210,26 +210,19 @@ public final class FinialSupport {
     private static VoxelShape createShape(BlockState state,FixedDecorBlock.Style style) {
         Fit fit=fit(state,style);
         double scale=state.get(TwoSizeDecorBlock.SIZE)==TwoSizeDecorBlock.Size.SMALL ? 1 : 2;
-        double width=style.width()*scale,depth=style.depth()*scale;
-        double halfX=(Math.abs(Math.cos(fit.yaw))*width+Math.abs(Math.sin(fit.yaw))*depth)*.5;
-        double halfZ=(Math.abs(Math.sin(fit.yaw))*width+Math.abs(Math.cos(fit.yaw))*depth)*.5;
-        VoxelShape result=VoxelShapes.cuboid(fit.centreX-halfX,fit.bodyY,fit.centreZ-halfZ,
-                fit.centreX+halfX,fit.bodyY+scale,fit.centreZ+halfZ);
-        if(!fit.mounted) return result;
-        double half=fit.baseWidth*.5;
-        // Finial yaw follows the incline axis; a flat diagonal base has no gradient.
-        int slices=fit.gradientX==0 && fit.gradientZ==0 ? 1 : 32;
-        for(int i=0;i<slices;i++) {
-            double a=-half+fit.baseWidth*i/slices,b=-half+fit.baseWidth*(i+1)/slices;
-            double[] xs={fit.x(a,-half),fit.x(a,half),fit.x(b,-half),fit.x(b,half)};
-            double[] zs={fit.z(a,-half),fit.z(a,half),fit.z(b,-half),fit.z(b,half)};
-            double minX=java.util.Arrays.stream(xs).min().orElseThrow(),maxX=java.util.Arrays.stream(xs).max().orElseThrow();
-            double minZ=java.util.Arrays.stream(zs).min().orElseThrow(),maxZ=java.util.Arrays.stream(zs).max().orElseThrow();
-            double bottom=Double.POSITIVE_INFINITY;
-            for(int corner=0;corner<4;corner++) bottom=Math.min(bottom,fit.bottom(xs[corner],zs[corner]));
-            result=VoxelShapes.union(result,VoxelShapes.cuboid(minX,bottom,minZ,maxX,fit.bodyY,maxZ));
+        double bodyScale = scale * .5;
+        String mesh = style.resourceStem();
+        double yaw = fit.yaw();
+        Alignment alignment = state.get(FinialBlock.SUPPORT).alignment;
+        if (alignment != Alignment.AXIS && alignment != Alignment.DIAGONAL) {
+            mesh += alignment.yaw > 0 ? "_shallow_left" : "_shallow_right";
+            yaw -= alignment.yaw;
         }
-        return result.simplify();
+        int turns = (int)Math.round(yaw / (Math.PI / 4));
+        VoxelShape result = MeshVoxelShapes.pose(mesh, turns, bodyScale, bodyScale, bodyScale,
+                fit.centreX(), fit.bodyY(), fit.centreZ());
+        if(!fit.mounted) return result;
+        return VoxelShapes.combine(result, MeshVoxelShapes.finialBase(fit), net.minecraft.util.function.BooleanBiFunction.OR);
     }
 
     public static double quarterAngle(Direction facing) {

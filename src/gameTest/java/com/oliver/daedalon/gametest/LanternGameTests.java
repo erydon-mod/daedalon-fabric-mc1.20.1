@@ -231,27 +231,30 @@ public final class LanternGameTests {
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
-    public void blockedExtensionsAndLargePlacementNeverOverwriteBuilds(TestContext context) {
+    public void extensionsPreserveForeignBodiesAndRequireAFreeOwnerCell(TestContext context) {
         var world=context.getWorld();var player=context.createMockCreativeServerPlayerInWorld();
         BlockPos anchor=context.getAbsolutePos(new BlockPos(42,18,42));
         LanternBlock block=lantern(LanternBlock.Style.GOTHIC);
         BlockState state=block.getDefaultState().with(LanternBlock.MOUNT,LanternBlock.Mount.HANGING);
         world.setBlockState(anchor.down(),Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
-        context.assertTrue(!LanternBlock.canOccupy(world,anchor,state),"Large placement must reject an occupied lower body cell");
+        context.assertTrue(LanternBlock.canOccupy(world,anchor,state),"Large placement must allow an occupied lower body cell");
         world.removeBlock(anchor.down(),false);world.setBlockState(anchor,state,Block.NOTIFY_ALL);
         world.setBlockState(anchor.down(2),Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
         ItemStack stack=block.asItem().getDefaultStack();player.setStackInHand(Hand.MAIN_HAND,stack);
         var result=stack.useOnBlock(use(player,anchor.down(),Direction.DOWN));
-        context.assertTrue(!result.isAccepted(),"Blocked chain extension must fail");
-        context.assertTrue(world.getBlockState(anchor)==state,"Blocked edit moved its owner");
-        context.assertTrue(world.getBlockState(anchor.down()).getBlock() instanceof LanternPartBlock,"Blocked edit removed its original lower body");
-        context.assertTrue(world.getBlockState(anchor.down(2)).isOf(Blocks.STONE),"Blocked edit overwrote a neighbouring build");
+        context.assertTrue(result.isAccepted() && world.getBlockState(anchor).getBlock() instanceof LanternChainBlock
+                && world.getBlockState(anchor.down()).getBlock() == block, "Chain extension can lower its owner beside masonry");
+        context.assertTrue(world.getBlockState(anchor.down(2)).isOf(Blocks.STONE), "Extension overwrote a neighbouring build");
+        result=stack.useOnBlock(use(player,anchor.down(),Direction.DOWN));
+        context.assertTrue(!result.isAccepted() && world.getBlockState(anchor.down()).getBlock() == block
+                && world.getBlockState(anchor.down(2)).isOf(Blocks.STONE), "A new lantern owner must never overwrite a foreign block");
+        world.removeBlock(anchor.down(),false);
         world.removeBlock(anchor,false);world.removeBlock(anchor.down(2),false);
         context.complete();
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
-    public void debugStickTargetsOwnerFromChainAndRejectsBlockedExpansion(TestContext context) {
+    public void debugStickTargetsOwnerFromChainAndPreservesNeighbours(TestContext context) {
         var world=context.getWorld();var player=context.createMockCreativeServerPlayerInWorld();
         world.getServer().getPlayerManager().getOpList().add(new OperatorEntry(player.getGameProfile(),4,false));
         BlockPos top=context.getAbsolutePos(new BlockPos(52,18,52));
@@ -263,9 +266,10 @@ public final class LanternGameTests {
         world.setBlockState(obstacle,Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
         ItemStack stick=net.minecraft.item.Items.DEBUG_STICK.getDefaultStack();player.setStackInHand(Hand.MAIN_HAND,stick);
         stick.useOnBlock(use(player,top,Direction.DOWN));
-        context.assertTrue(world.getBlockState(owner).get(LanternBlock.SIZE)==LanternBlock.Size.SMALL,"Blocked resize must preserve its old size");
+        context.assertTrue(world.getBlockState(owner).get(LanternBlock.SIZE)==LanternBlock.Size.LARGE,"The lower neighbour must allow resizing the chain owner");
         context.assertTrue(world.getBlockState(obstacle).isOf(Blocks.STONE),"Debug resize overwrote the lower neighbour");
         world.removeBlock(obstacle,false);
+        stick.useOnBlock(use(player,top,Direction.DOWN));
         stick.useOnBlock(use(player,top,Direction.DOWN));
         context.assertTrue(world.getBlockState(owner).get(LanternBlock.SIZE)==LanternBlock.Size.LARGE,"Chain click must resize its actual lantern owner");
         context.assertTrue(world.getBlockState(obstacle).getBlock() instanceof LanternPartBlock,"Large resize must add its lower interaction cell");
@@ -410,13 +414,7 @@ public final class LanternGameTests {
                 BlockPos owner=BlockPos.ORIGIN.offset(face);
                 BlockState lamp=lantern(LanternBlock.Style.GOTHIC).getDefaultState().with(LanternBlock.MOUNT,LanternBlock.Mount.WALL)
                         .with(LanternBlock.FACING,face).with(LanternBlock.SIZE,LanternBlock.Size.SMALL);
-                net.minecraft.world.BlockView view=new net.minecraft.world.BlockView() {
-                    @Override public BlockState getBlockState(BlockPos pos) { return pos.equals(BlockPos.ORIGIN)?support:pos.equals(owner)?lamp:Blocks.AIR.getDefaultState(); }
-                    @Override public net.minecraft.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return null; }
-                    @Override public net.minecraft.fluid.FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
-                    @Override public int getHeight() { return 384; }
-                    @Override public int getBottomY() { return -64; }
-                };
+                var view=lanternCollisionView(context,wallRayFixture(owner,lamp,support));
                 var offset=LanternSupport.offset(view,owner,lamp);
                 var supportBox=support.getCollisionShape(view,BlockPos.ORIGIN).getBoundingBox();
                 var body=LanternGeometry.fullShape(LanternBlock.Style.GOTHIC,LanternBlock.Mount.WALL,LanternBlock.Size.SMALL,face,false)
@@ -427,12 +425,18 @@ public final class LanternGameTests {
                 context.assertTrue(Math.abs(rear-plane)<1e-7,"Wall body left the actual thin support plane");
                 Direction.Axis across=axis==Direction.Axis.X?Direction.Axis.Z:Direction.Axis.X;
                 context.assertTrue(Math.abs((body.getMin(across)+body.getMax(across))-(supportBox.getMin(across)+supportBox.getMax(across)))<1e-7,"Thin exposed edge did not centre its wall lantern");
-                Vec3d middle=body.getCenter(),normal=Vec3d.of(face.getVector());
-                for(double portion:new double[]{-.35,0,.35}) {
-                    double travel=(body.getMax(across)-body.getMin(across))*portion;
-                    Vec3d aim=middle.add(across==Direction.Axis.X?travel:0,0,across==Direction.Axis.Z?travel:0);
-                    var hit=view.raycast(new RaycastContext(aim.add(normal.multiply(2)),aim.subtract(normal.multiply(.1)),RaycastContext.ShapeType.OUTLINE,RaycastContext.FluidHandling.NONE,player));
-                    context.assertTrue(hit.getBlockPos().equals(owner),"Recessed or transverse wall geometry lost its real owner ray target");
+                var shape=LanternGeometry.fullShape(LanternBlock.Style.GOTHIC,LanternBlock.Mount.WALL,LanternBlock.Size.SMALL,face,false)
+                        .offset(offset.x,offset.y,offset.z);
+                var pieces=shape.getBoundingBoxes().stream().map(net.minecraft.util.math.Box::getCenter)
+                        .sorted(java.util.Comparator.comparingDouble(p -> p.getComponentAlongAxis(across))).toList();
+                Vec3d normal=Vec3d.of(face.getVector());
+                for(int index:new int[]{0,pieces.size()/2,pieces.size()-1}) {
+                    var aim=Vec3d.of(owner).add(pieces.get(index));
+                    var start=aim.add(normal.multiply(2));
+                    var expected=shape.raycast(start,aim,owner);
+                    var hit=view.raycast(new RaycastContext(start,aim,RaycastContext.ShapeType.OUTLINE,RaycastContext.FluidHandling.NONE,player));
+                    context.assertTrue(expected!=null && hit.getBlockPos().equals(owner) && hit.getPos().squaredDistanceTo(expected.getPos())<1e-10,
+                            "Recessed or transverse wall geometry lost a real piece of metal or glass");
                 }
             }
         context.complete();
@@ -442,10 +446,12 @@ public final class LanternGameTests {
     public void translatedOwnerAndHelperRaysCannotSkipAnOpaqueDdaCell(TestContext context) {
         var player=context.createMockCreativeServerPlayerInWorld();
         var fixture=LanternLayerFixture.SOLID;
-        BlockState support=fixture.getDefaultState().with(net.minecraft.state.property.Properties.HORIZONTAL_FACING,Direction.NORTH)
-                .with(net.minecraft.state.property.Properties.LAYERS,1);
         BlockPos owner=new BlockPos(1,0,0);
-        for(var style:LanternBlock.Style.values()) for(var size:LanternBlock.Size.values()) {
+        int owners=0, helpers=0;
+        for (Direction anchored:Direction.Type.HORIZONTAL)
+          for(var style:LanternBlock.Style.values()) for(var size:LanternBlock.Size.values()) {
+            BlockState support=fixture.getDefaultState().with(net.minecraft.state.property.Properties.HORIZONTAL_FACING,anchored)
+                    .with(net.minecraft.state.property.Properties.LAYERS,1);
             BlockState lamp=lantern(style).getDefaultState().with(LanternBlock.MOUNT,LanternBlock.Mount.WALL)
                     .with(LanternBlock.FACING,Direction.EAST).with(LanternBlock.SIZE,size);
             java.util.Map<BlockPos,BlockState> states=wallRayFixture(owner,lamp,support);
@@ -453,23 +459,41 @@ public final class LanternGameTests {
             for(int dy:new int[]{-1,0,1}) {
                 if(dy!=0 && !LanternBlock.needsPart(lamp,dy)) continue;
                 BlockPos cell=owner.up(dy);BlockState state=states.get(cell);
-                var bounds=state.getOutlineShape(view,cell).getBoundingBox().offset(cell);
-                context.assertTrue(bounds.minZ<0,"Negative control no longer overhangs its owner cell");
-                double y=(bounds.minY+bounds.maxY)/2;
-                Vec3d start=new Vec3d(bounds.maxX+.21,y,-5*bounds.minZ);
-                Vec3d end=new Vec3d(bounds.maxX-.01,y,bounds.minZ/2);
-                var raw=state.getOutlineShape(view,cell).raycast(start,end,cell);
-                context.assertTrue(raw!=null && raw.getPos().z<0,"Negative control does not reproduce vanilla's out-of-cell hit");
+                var offset=LanternSupport.offset(view,owner,lamp);
+                var shape=LanternGeometry.fullShape(style,LanternBlock.Mount.WALL,size,Direction.EAST,false)
+                        .offset(offset.x,offset.y-dy,offset.z);
+                Vec3d start=null,end=null;
+                for (var box:shape.getBoundingBoxes()) {
+                    double low=Math.max(0,box.minY), high=Math.min(1,box.maxY);
+                    if (high<=low) continue;
+                    var p=box.getCenter().withAxis(Direction.Axis.Y,(low+high)*.5);
+                    if (box.minZ<-.0001 || box.maxZ>1.0001) {
+                        double z=box.minZ<0 ? (box.minZ+Math.min(0,box.maxZ))/2 : (Math.max(1,box.minZ)+box.maxZ)/2;
+                        end=Vec3d.of(cell).add(p.x,p.y,z);
+                        start=end.add(3,0,0);
+                    } else if (box.minX<-.0001 || box.maxX>1.0001) {
+                        double x=box.minX<0 ? (box.minX+Math.min(0,box.maxX))/2 : (Math.max(1,box.minX)+box.maxX)/2;
+                        end=Vec3d.of(cell).add(x,p.y,p.z);
+                        start=end.add(0,0,3);
+                    }
+                    if (start!=null) break;
+                }
+                if (start==null) continue; // Some thin finials on the lantern do stay in their nominal cell.
+                var raw=shape.raycast(start,end,cell);
+                context.assertTrue(raw!=null && !BlockPos.ofFloored(raw.getPos()).equals(cell),"Expected real out-of-cell geometry");
+                if (dy==0) owners++; else helpers++;
                 context.assertTrue(LanternRaycast.closest(view,start,end,cell,state,raw)==null,
                         "Translated owner/helper ended ray traversal before its hit's DDA cell");
-                BlockPos opaque=cell.north();states.put(opaque,Blocks.STONE.getDefaultState());
+                BlockPos opaque=BlockPos.ofFloored(raw.getPos().lerp(end,.00001));
+                BlockState previous=states.put(opaque,Blocks.STONE.getDefaultState());
                 var hit=view.raycast(new RaycastContext(start,end,RaycastContext.ShapeType.OUTLINE,
                         RaycastContext.FluidHandling.NONE,player));
                 context.assertTrue(hit.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK && hit.getBlockPos().equals(opaque),
                         "Translated lantern outline tunnelled through the opaque intervening cell");
-                states.remove(opaque);
+                if (previous==null) states.remove(opaque); else states.put(opaque,previous);
             }
         }
+        context.assertTrue(owners>0 && helpers>0,"Check at least one actual translated owner and continuation: "+owners+"/"+helpers);
         context.complete();
     }
 
@@ -490,13 +514,27 @@ public final class LanternGameTests {
                             if(dy!=0 && !LanternBlock.needsPart(lamp,dy)) continue;
                             BlockPos cell=owner.up(dy);BlockState state=states.get(cell);
                             context.assertTrue(state.exceedsCube(),"Lantern owner/helper lost dynamic overhang bounds");
-                            var box=state.getCollisionShape(view,cell).getBoundingBox().offset(cell);
+                            var offset=LanternSupport.offset(view,owner,lamp);
+                            var full=LanternGeometry.fullShape(style,LanternBlock.Mount.WALL,size,face,false)
+                                    .offset(offset.x+owner.getX(),offset.y+owner.getY(),offset.z+owner.getZ());
+                            var shape=net.minecraft.util.shape.VoxelShapes.combine(full,net.minecraft.util.shape.VoxelShapes.cuboid(
+                                    cell.getX()-2,cell.getY(),cell.getZ()-2,cell.getX()+3,cell.getY()+1,cell.getZ()+3),
+                                    net.minecraft.util.function.BooleanBiFunction.AND);
+                            if (shape.isEmpty()) continue;
+                            var box=shape.getBoundingBox();
+                            var samples=new java.util.ArrayList<Vec3d>();
+                            samples.add(shape.getBoundingBoxes().get(0).getCenter());
                             for(double fx:new double[]{.1,.9}) for(double fz:new double[]{.1,.9}) {
                                 double x=box.minX+(box.maxX-box.minX)*fx,z=box.minZ+(box.maxZ-box.minZ)*fz,y=(box.minY+box.maxY)/2;
-                                var query=new net.minecraft.util.math.Box(x-.0001,y-.0001,z-.0001,x+.0001,y+.0001,z+.0001);
-                                var collisions=new net.minecraft.world.BlockCollisionSpliterator<BlockPos>(view,null,query,false,(pos,shape)->pos.toImmutable());
+                                samples.add(new Vec3d(x,y,z));
+                            }
+                            for (var sample:samples) {
+                                var query=net.minecraft.util.math.Box.of(sample,.0002,.0002,.0002);
+                                var collisions=new net.minecraft.world.BlockCollisionSpliterator<BlockPos>(view,null,query,false,(pos,foundShape)->pos.toImmutable());
                                 boolean found=false;while(collisions.hasNext()) found|=collisions.next().equals(cell);
-                                context.assertTrue(found,"Actual collision iterator skipped a translated lantern owner/helper: "+style+" "+size+" "+face+" "+count);
+                                boolean expected=net.minecraft.util.shape.VoxelShapes.matchesAnywhere(
+                                        net.minecraft.util.shape.VoxelShapes.cuboid(query),shape,net.minecraft.util.function.BooleanBiFunction.AND);
+                                context.assertTrue(found==expected,"Motion disagreed with the translated lantern surface: "+style+" "+size+" "+face+" "+count);
                             }
                         }
                     }
@@ -539,7 +577,7 @@ public final class LanternGameTests {
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
-    public void debugMountReplacesItsOwnSuspensionButRejectsOccupiedBodyCells(TestContext context) {
+    public void debugMountReleasesItsOwnSuspensionAndPreservesForeignBodyCells(TestContext context) {
         var world=context.getWorld();var player=context.createMockCreativeServerPlayerInWorld();
         world.getServer().getPlayerManager().getOpList().add(new OperatorEntry(player.getGameProfile(),4,false));
         BlockPos top=context.getAbsolutePos(new BlockPos(230,40,210));
@@ -560,11 +598,9 @@ public final class LanternGameTests {
                 "Changing away from hanging must release the chain and lower body while preserving the new upper body");
         world.setBlockState(owner.down(),Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
         stick.useOnBlock(use(player,owner,Direction.UP));
-        context.assertTrue(world.getBlockState(owner)==seated && world.getBlockState(owner.down()).isOf(Blocks.STONE),
-                "A blocked wall mount must preserve its original state and the neighbouring build");
+        context.assertTrue(world.getBlockState(owner).get(LanternBlock.MOUNT)==LanternBlock.Mount.WALL
+                && world.getBlockState(owner.down()).isOf(Blocks.STONE), "Wall mount must preserve the neighbouring build");
         world.removeBlock(owner.down(),false);
-        stick.useOnBlock(use(player,owner,Direction.UP));
-        context.assertTrue(world.getBlockState(owner).get(LanternBlock.MOUNT)==LanternBlock.Mount.WALL,"Unblocked wall mount did not apply");
         stick.useOnBlock(use(player,owner,Direction.UP));
         context.assertTrue(world.getBlockState(owner).get(LanternBlock.MOUNT)==LanternBlock.Mount.HANGING
                 && world.getBlockState(owner).get(LanternBlock.CANOPY),"A fresh manually selected suspension must restore its ceiling rosette");
@@ -581,9 +617,12 @@ public final class LanternGameTests {
     }
 
     private static net.minecraft.world.CollisionView lanternCollisionView(TestContext context,java.util.Map<BlockPos,BlockState> states) {
-        return (net.minecraft.world.CollisionView)java.lang.reflect.Proxy.newProxyInstance(
-                net.minecraft.world.CollisionView.class.getClassLoader(),new Class[]{net.minecraft.world.CollisionView.class},
+        var index=new com.oliver.daedalon.block.FinialRaycast.Index();
+        var view=(net.minecraft.world.CollisionView)java.lang.reflect.Proxy.newProxyInstance(
+                net.minecraft.world.CollisionView.class.getClassLoader(),new Class[]{net.minecraft.world.CollisionView.class,
+                    com.oliver.daedalon.block.FinialRaycast.IndexedWorld.class},
                 (proxy,method,args)->switch(method.getName()) {
+                    case "daedalon$index"->index;
                     case "getBlockState"->states.getOrDefault(args[0],Blocks.AIR.getDefaultState());
                     case "getFluidState"->states.getOrDefault(args[0],Blocks.AIR.getDefaultState()).getFluidState();
                     case "getBlockEntity"->null;
@@ -600,6 +639,8 @@ public final class LanternGameTests {
                         throw new UnsupportedOperationException(method.toString());
                     }
                 });
+        states.forEach((pos,state)->com.oliver.daedalon.block.FinialRaycast.update(view,pos,state));
+        return view;
     }
 
     private static LanternBlock lantern(LanternBlock.Style style) { return (LanternBlock)Registries.BLOCK.get(new Identifier("daedalon","aganite_"+style.id()+"_lantern")); }

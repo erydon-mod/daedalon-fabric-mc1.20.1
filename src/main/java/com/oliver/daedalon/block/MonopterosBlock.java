@@ -32,10 +32,6 @@ public final class MonopterosBlock extends Block {
         for (BlockPos offset:MonopterosGeometry.offsets(state.get(DIAMETER))) {
             BlockPos part=pos.add(offset);
             if (world.isOutOfHeightLimit(part) || !world.getWorldBorder().contains(part)) return false;
-            BlockState existing=world.getBlockState(part);
-            if (!existing.isAir()
-                    && !MonopterosPartBlock.isOwnedBy(existing,part,pos)
-                    && !MonopterosPartBlock.isOrphaned(world,part,existing)) return false;
         }
         return true;
     }
@@ -51,7 +47,6 @@ public final class MonopterosBlock extends Block {
         super.onStateReplaced(state,world,pos,next,moved);
     }
     private static void sync(World world,BlockPos pos,BlockState state) {
-        // Check once before any writes so a resize cannot overwrite neighbouring builds.
         if (!canOccupy(world,pos,state)) return;
         Diameter size=state.get(DIAMETER);
         // Include legacy cells from the removed ornament. This bounded cleanup only
@@ -62,7 +57,11 @@ public final class MonopterosBlock extends Block {
             if (MonopterosPartBlock.isOwnedBy(world.getBlockState(part),part,pos)) world.removeBlock(part,false);
         }
         for (BlockPos offset:MonopterosGeometry.offsets(size)) {
-            world.setBlockState(pos.add(offset),ModBlocks.monopterosPart().stateForOffset(offset),Block.NOTIFY_ALL);
+            BlockPos part = pos.add(offset);
+            BlockState existing = world.getBlockState(part);
+            if (existing.isAir() || MonopterosPartBlock.isOrphaned(world, part, existing)) {
+                world.setBlockState(part,ModBlocks.monopterosPart().stateForOffset(offset),Block.NOTIFY_ALL);
+            }
         }
     }
     private static void clear(World world,BlockPos pos) {

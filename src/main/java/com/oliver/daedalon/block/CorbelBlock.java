@@ -74,8 +74,12 @@ public final class CorbelBlock extends Block {
             BlockPos pos,
             ShapeContext context
     ) {
-        return ShapeCache.SHAPES[style.ordinal()][state.get(SIZE).ordinal()]
-                [horizontalIndex(state.get(FACING))];
+        CorbelSize size = state.get(SIZE);
+        int turns = rotationStepsFromSouth(state.get(FACING)) * 2;
+        float scale = style.modelScale(size), shift = style.wallAnchorShift(size);
+        return MeshVoxelShapes.pose(style.resourceStem(), turns, scale, scale, scale,
+                .5 + DecorOrientation.rotateX(0, shift, turns), TOP_ANCHOR_Y - SOURCE_TOP_Y * scale,
+                .5 + DecorOrientation.rotateZ(0, shift, turns));
     }
 
     @Override
@@ -116,58 +120,6 @@ public final class CorbelBlock extends Block {
                     "Corbel facing must be horizontal: " + direction
             );
         };
-    }
-
-    private static final class ShapeCache {
-        private static final VoxelShape[][][] SHAPES = createShapes();
-
-        private static VoxelShape[][][] createShapes() {
-            Style[] styles = Style.values();
-            CorbelSize[] sizes = CorbelSize.values();
-            VoxelShape[][][] shapes =
-                    new VoxelShape[styles.length][sizes.length][HORIZONTAL_DIRECTIONS.length];
-            for (Style style : styles) {
-                for (CorbelSize size : sizes) {
-                    double depth = style.scaledDepth(size);
-                    double halfWidth = style.scaledWidth(size) * 0.5;
-                    VoxelShape source = VoxelShapes.cuboid(
-                            0.5 - halfWidth,
-                            TOP_ANCHOR_Y - style.scaledHeight(size),
-                            0.0,
-                            0.5 + halfWidth,
-                            TOP_ANCHOR_Y,
-                            depth
-                    );
-                    for (Direction facing : HORIZONTAL_DIRECTIONS) {
-                        VoxelShape rotated = source;
-                        for (int step = 0; step < rotationStepsFromSouth(facing); step++) {
-                            rotated = rotateClockwise(rotated);
-                        }
-                        shapes[style.ordinal()][size.ordinal()][horizontalIndex(facing)] =
-                                rotated.simplify();
-                    }
-                }
-            }
-            return shapes;
-        }
-
-        private static VoxelShape rotateClockwise(VoxelShape shape) {
-            final VoxelShape[] rotated = {VoxelShapes.empty()};
-            shape.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
-                    rotated[0] = VoxelShapes.union(
-                            rotated[0],
-                            VoxelShapes.cuboid(
-                                    1.0 - maxZ,
-                                    minY,
-                                    minX,
-                                    1.0 - minZ,
-                                    maxY,
-                                    maxX
-                            )
-                    )
-            );
-            return rotated[0];
-        }
     }
 
     public enum Style {

@@ -3,8 +3,7 @@
 Gothic, Georgian and Greek fountain basins have a `raised_base` boolean state.
 It defaults to `false`, so existing fountains retain their original height.
 The Daedalon Debug Stick lists Raised Base immediately after Basin Size and
-keeps Waterlogged last. A change is rejected when the resulting fountain would
-overwrite a solid neighbouring block or exceed the supported world height.
+keeps Waterlogged last. The raised model can overlap neighbouring construction while each existing block and its contents stay in place. The fountain assembly must fit within the supported world height.
 
 When enabled, the existing basin, attached plinth, all attached bowls and their
 contained water move up exactly one block. The anchor block stays in place.

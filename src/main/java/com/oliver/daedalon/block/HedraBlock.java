@@ -18,12 +18,8 @@ public final class HedraBlock extends BenchBlock {
             EnumProperty.of("orientation", HedraOrientation.class);
     public static final double HEIGHT = 0.6;
     public static final double DEPTH = 0.517058;
-    private static final VoxelShape[][] SHAPES = createShapes(HedraShape.BOXES);
-    private static final VoxelShape[][] COLLISIONS = axes(SHAPES);
-    private static final VoxelShape[][] OUTLINES = axes(createShapes(outlineBoxes()));
-
     public HedraBlock(Settings settings) {
-        super(settings, SHAPES);
+        super(settings, "hedra");
         setDefaultState(getDefaultState().with(ORIENTATION, HedraOrientation.STRAIGHT));
     }
 
@@ -67,34 +63,7 @@ public final class HedraBlock extends BenchBlock {
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return OUTLINES[state.get(WIDTH) - 2][eighthTurns(state)];
-    }
-
-    @Override
-    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return COLLISIONS[state.get(WIDTH) - 2][eighthTurns(state)];
-    }
-
-    private static VoxelShape[][] axes(VoxelShape[][] cardinal) {
-        VoxelShape[][] result = new VoxelShape[3][4];
-        for (int width = 0; width < result.length; width++) {
-            result[width][0] = cardinal[width][DecorShapeTransforms.horizontalIndex(Direction.SOUTH)];
-            result[width][1] = DecorShapeTransforms.diagonal(result[width][0]);
-            result[width][2] = cardinal[width][DecorShapeTransforms.horizontalIndex(Direction.WEST)];
-            result[width][3] = DecorShapeTransforms.diagonal(result[width][2]);
-        }
-        return result;
-    }
-
-    private static double[][][] outlineBoxes() {
-        double[][][] widths = new double[3][1][6];
-        for (int width = 2; width <= 4; width++) {
-            // A whole-block-deep selection target includes the open space
-            // beneath the seat; collision retains the measured five-box mesh.
-            widths[width - 2][0] = new double[]{-width / 2.0, 0.0, -0.5,
-                    width / 2.0, HEIGHT, 0.5};
-        }
-        return widths;
+    protected int turns(BlockState state) {
+        return eighthTurns(state);
     }
 }

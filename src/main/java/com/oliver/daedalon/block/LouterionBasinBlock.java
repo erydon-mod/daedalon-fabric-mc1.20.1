@@ -63,9 +63,7 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
         if (!isLarge(state)) return true;
         for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
             BlockPos cell = pos.add(offset);
-            if (!canCheckPart(world, cell)) return false;
-            BlockState existing = world.getBlockState(cell);
-            if (!existing.isAir() && !FountainBasinPartBlock.isOwnedBy(existing, cell, pos)) return false;
+            if (world.isOutOfHeightLimit(cell) || !world.getWorldBorder().contains(cell)) return false;
         }
         return true;
     }
@@ -80,7 +78,7 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState next, boolean moved) {
         if (!world.isClient) {
             if (next.isOf(this) && isLarge(next)) {
-                // Also repairs older Large placements on their next edit, if the footprint is clear.
+                // Also repairs accessible cells of older Large placements on their next edit.
                 occupyParts(world, pos);
             } else if (isLarge(state) && !isLarge(next)) {
                 releaseParts(world, pos);

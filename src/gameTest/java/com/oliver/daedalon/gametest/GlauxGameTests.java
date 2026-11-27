@@ -6,13 +6,18 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.structure.StructurePlacementData;
+import net.minecraft.structure.StructureTemplate;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Hand;
@@ -61,19 +66,67 @@ public final class GlauxGameTests {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
-    public void blockedUpperCellDoesNotConsumeOrPartiallyPlaceGlaux(TestContext context) {
+    public void eitherPlacementOrderPreservesTheOwlAndChestThroughSaveAndRemoval(TestContext context) {
+        var world = context.getWorld();
         var player = survivalPlayer(context);
-        BlockPos support = context.getAbsolutePos(new BlockPos(2, 1, 2)), lower = support.up();
-        context.getWorld().setBlockState(support, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
-        context.getWorld().setBlockState(lower.up(), Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
-        ItemStack stack = new ItemStack(GlauxRegistry.ITEM, 2);
-        player.setStackInHand(Hand.MAIN_HAND, stack);
-        var hit = new BlockHitResult(Vec3d.ofCenter(support).add(0, .5, 0), Direction.UP, support, false);
-        var result = GlauxRegistry.ITEM.place(new ItemPlacementContext(new ItemUsageContext(player, Hand.MAIN_HAND, hit)));
-        context.assertTrue(!result.isAccepted() && stack.getCount() == 2, "Blocked placement must not consume the item");
-        context.assertTrue(context.getWorld().getBlockState(lower).isAir(), "Blocked placement left a lower half");
-        context.assertTrue(context.getWorld().getBlockState(lower.up()).isOf(Blocks.STONE), "Blocked placement replaced the obstruction");
+        for (boolean owlFirst : new boolean[]{false, true}) {
+            BlockPos base = context.getAbsolutePos(new BlockPos(15, 15, owlFirst ? 12 : 4));
+            BlockPos top = base.up();
+            BlockPos restoredBase = base.east(4);
+            world.setBlockState(base.down(), Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(top.east(), Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+            world.removeBlock(base, false);
+            world.removeBlock(top, false);
+            world.removeBlock(restoredBase, false);
+            world.removeBlock(restoredBase.up(), false);
+            if (owlFirst) {
+                placeOne(context, player, GlauxRegistry.ITEM, base.down(), Direction.UP);
+                context.assertTrue(world.getBlockState(top).isOf(GlauxRegistry.BLOCK), "Available space must receive the upper half");
+            }
+            placeOne(context, player, (BlockItem) Items.CHEST, top.east(), Direction.WEST);
+            var chest = (ChestBlockEntity) world.getBlockEntity(top);
+            chest.setStack(0, new ItemStack(Items.DIAMOND, 7));
+            if (!owlFirst) placeOne(context, player, GlauxRegistry.ITEM, base.down(), Direction.UP);
+            BlockState owl = world.getBlockState(base);
+            context.assertTrue(owl.isOf(GlauxRegistry.BLOCK) && owl.get(GlauxBlock.HALF) == DoubleBlockHalf.LOWER
+                    && world.getBlockEntity(base) != null, "The owl owner and its block entity must survive both orders");
+            context.assertTrue(world.getBlockEntity(top) == chest && chest.getStack(0).getCount() == 7,
+                    "Installing either block must retain the same chest and contents");
+
+            var snapshot = new StructureTemplate();
+            snapshot.saveFromWorld(world, base.down(), new BlockPos(1, 3, 1), false, null);
+            var restored = new StructureTemplate();
+            restored.readNbt(Registries.BLOCK.getReadOnlyWrapper(), snapshot.writeNbt(new NbtCompound()));
+            context.assertTrue(restored.place(world, restoredBase.down(), restoredBase.down(),
+                    new StructurePlacementData(), world.random, Block.NOTIFY_ALL), "The saved pair must load");
+            var savedChest = (ChestBlockEntity) world.getBlockEntity(restoredBase.up());
+            context.assertTrue(world.getBlockState(restoredBase) == owl && world.getBlockEntity(restoredBase) != null
+                    && savedChest != null && savedChest.getStack(0).isOf(Items.DIAMOND) && savedChest.getStack(0).getCount() == 7,
+                    "Saving must keep the owl's facing, owner and chest inventory");
+            player.setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+            if (owlFirst) world.removeBlock(restoredBase.down(), false);
+            else context.assertTrue(player.interactionManager.tryBreakBlock(restoredBase), "Mining the owner failed");
+            context.assertTrue(world.getBlockState(restoredBase).isAir() && world.getBlockEntity(restoredBase.up()) == savedChest
+                    && savedChest.getStack(0).getCount() == 7, "Mining the owl or losing its support must preserve the chest");
+            int drops = world.getEntitiesByClass(ItemEntity.class, new Box(restoredBase).expand(1.25),
+                    item -> item.getStack().isOf(GlauxRegistry.ITEM)).stream().mapToInt(item -> item.getStack().getCount()).sum();
+            context.assertTrue(drops == 1, "Removing the independent owl must drop exactly one item");
+            world.removeBlock(base, false);
+            world.removeBlock(top, false);
+            world.removeBlock(restoredBase.up(), false);
+        }
         context.complete();
+    }
+
+    private static void placeOne(TestContext context, net.minecraft.server.network.ServerPlayerEntity player,
+                                 BlockItem item, BlockPos surface, Direction side) {
+        var stack = new ItemStack(item, 2);
+        player.setStackInHand(Hand.MAIN_HAND, stack);
+        var hit = new BlockHitResult(Vec3d.ofCenter(surface).add(Vec3d.of(side.getVector()).multiply(.5)),
+                side, surface, false);
+        var placement = new ItemPlacementContext(new ItemUsageContext(player, Hand.MAIN_HAND, hit));
+        context.assertTrue(item.place(placement).isAccepted() && stack.getCount() == 1,
+                "Survival placement must install and consume one " + item);
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)

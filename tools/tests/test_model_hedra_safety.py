@@ -66,16 +66,14 @@ class HedraSafetyTests(unittest.TestCase):
 
     def test_measured_collision_contains_mesh_and_keeps_space_beneath_seat(self):
         sys.path.insert(0, str(REPO_ROOT/'tools'))
-        import generate_hedra_shape as shape
-        self.assertEqual(shape.content(), (JAVA_ROOT/'block/HedraShape.java').read_text())
+        from decor_collision_data import grids
         for width in (2, 3, 4):
-            boxes = shape.boxes(width)
-            self.assertEqual(5, len(boxes))
-            self.assertFalse(any(x0 <= 0 <= x1 and y0 <= 0.2 <= y1 and z0 <= 0 <= z1 for x0,y0,z0,x1,y1,z1 in boxes))
+            grid = grids()[f'hedra_{width}m', 0]
+            self.assertFalse(grid.contains((0, .2, 0)))
+            self.assertTrue(grid.contains((0, .5, 0)))
             for line in (MESH_ROOT/f'hedra_{width}m.obj').read_text().splitlines():
                 if line.startswith('v '):
-                    point = tuple(map(float, line.split()[1:]))
-                    self.assertTrue(any(all(box[i]-1e-7 <= point[i] <= box[i+3]+1e-7 for i in range(3)) for box in boxes), point)
+                    self.assertTrue(grid.contains(tuple(map(float, line.split()[1:]))))
 
     def test_item_budget_preserves_full_world_models_and_approved_source(self):
         actual = parse_obj(MESH_ROOT/'hedra_item.obj')

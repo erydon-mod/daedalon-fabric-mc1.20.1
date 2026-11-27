@@ -24,4 +24,21 @@ public enum CapitalTransition implements StringIdentifiable {
     public double baseWidth() { return baseWidth; }
     public CapitalTransitionProfile profile() { return CapitalTransitionProfile.forTransition(this); }
     public CapitalTransitionProfile profile(CapitalBlock.Size size) { return CapitalTransitionProfile.forTransition(this, size); }
+
+    /** Loft shared by the rendered collar and its physical sections. */
+    public double[][][] rings(CapitalBlock.Size size) {
+        double scale = size == CapitalBlock.Size.DOUBLE ? 2 : 1;
+        double centre = scale * 0.5;
+        double radius = CapitalTransition.JOIN_DIAMETER * scale * 0.5;
+        var profile = profile(size);
+        double[][][] rings = new double[3][profile.size()][3];
+        for (int i = 0; i < profile.size(); i++) {
+            double angle = profile.angle(i);
+            double x = Math.cos(angle), z = Math.sin(angle);
+            rings[0][i] = new double[]{profile.x(i) * scale, 0, profile.z(i) * scale};
+            rings[1][i] = new double[]{profile.x(i) * scale, scale / 32, profile.z(i) * scale};
+            rings[2][i] = new double[]{centre + x * radius, CapitalTransition.HEIGHT * scale, centre + z * radius};
+        }
+        return rings;
+    }
 }

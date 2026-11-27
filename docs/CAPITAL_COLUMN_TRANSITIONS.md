@@ -1,6 +1,6 @@
 # Capital and column transitions
 
-Daedalon capitals retain their original carving, orientation and standard/double size options. On a bare ERYDON square or Gothic shaft, each design now enlarges uniformly to fit the support beneath it. Its top stays at Y=1 for Standard or Y=2 for Large, and the additional rendered height extends down into the shaft. Standard still reserves one block; Large still reserves its existing 2×2×2 cells. Shaft geometry and the existing occupied collision/selection cells are unchanged.
+Daedalon capitals retain their original carving, orientation and standard/double size options. On a bare ERYDON square or Gothic shaft, each design now enlarges uniformly to fit the support beneath it. Its top stays at Y=1 for Standard or Y=2 for Large, and the additional rendered height extends down into the shaft. Standard uses one owner block. Large uses an owner and up to seven helpers across its 2×2×2 footprint. The carving may overlap nearby construction. Resizing and removing the capital preserve neighbouring blocks and their contents.
 
 The fit is specific to the carving, support and size. The bundled `geometry/capital_column_fits.json` table is measured from the actual shared OBJ triangles against the source-backed shaft outline, including all permitted straight/diagonal orientations and the four assembled supports under a Large capital. The original shallow collar remains as join protection inside the carving. Circular/unfitted capitals and the existing complete square/Gothic heads retain their previous dimensions and collar joins.
 

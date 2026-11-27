@@ -19,6 +19,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
@@ -31,10 +32,9 @@ public final class AnthophorosBlock extends BenchBlock implements Waterloggable 
     public static final double HEIGHT = 1.0;
     public static final double DEPTH = 1.188486;
     public static final double FLOOR_HEIGHT = 0.26;
-    private static final VoxelShape[][] SHAPES = createShapes(shellBoxes());
 
     public AnthophorosBlock(Settings settings) {
-        super(settings, SHAPES);
+        super(settings, "anthophoros");
         setDefaultState(getDefaultState().with(CONTENTS, Contents.EMPTY));
     }
 
@@ -112,21 +112,19 @@ public final class AnthophorosBlock extends BenchBlock implements Waterloggable 
         }
     }
 
-    private static double[][][] shellBoxes() {
-        double[][][] widths = new double[3][][];
-        for (int width = 2; width <= 4; width++) {
-            double half = width / 2.0;
-            double depth = DEPTH / 2.0;
-            // Five cached boxes cover the floor and walls, leaving the interior
-            // open. No mesh scans, controllers, neighbour updates or ticks.
-            widths[width - 2] = new double[][]{
-                    {-half, 0, -depth, half, FLOOR_HEIGHT, depth},
-                    {-half, FLOOR_HEIGHT, -depth, half, HEIGHT, -0.40},
-                    {-half, FLOOR_HEIGHT, 0.40, half, HEIGHT, depth},
-                    {-half, FLOOR_HEIGHT, -0.40, -half + 0.30, HEIGHT, 0.40},
-                    {half - 0.30, FLOOR_HEIGHT, -0.40, half, HEIGHT, 0.40}
-            };
-        }
-        return widths;
+    private static final java.util.Map<VoxelShape,VoxelShape> EARTH_SHAPES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    protected VoxelShape shape(BlockState state) {
+        VoxelShape shell = super.shape(state);
+        if (state.get(CONTENTS) != Contents.EARTH) return shell;
+        return EARTH_SHAPES.computeIfAbsent(shell, key -> {
+            AnthophorosFillProfile fill = AnthophorosFillProfile.forWidth(state.get(WIDTH));
+            boolean alongX = state.get(FACING).getAxis() == Direction.Axis.Z;
+            double x = alongX ? fill.halfWidth() : fill.halfDepth();
+            double z = alongX ? fill.halfDepth() : fill.halfWidth();
+            return net.minecraft.util.shape.VoxelShapes.combine(key, net.minecraft.util.shape.VoxelShapes.cuboid(
+                    .5 - x, FLOOR_HEIGHT, .5 - z, .5 + x, fill.surfaceY(), .5 + z), net.minecraft.util.function.BooleanBiFunction.OR);
+        });
     }
 }

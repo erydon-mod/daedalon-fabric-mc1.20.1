@@ -157,48 +157,38 @@ abstract class DebugStickItemMixin {
                 }
             }
             if (targetState.getBlock() instanceof LanternBlock && !LanternBlock.canOccupy(world,targetPos,updated)) {
-                sendMessage(player,Text.translatable(selected==LanternBlock.MOUNT
-                        ? "message.daedalon.lantern_mount_blocked" : "message.daedalon.lantern_size_blocked"));
                 callback.setReturnValue(true);
                 return;
             }
             if (targetState.getBlock() instanceof FinialBlock finial
                     && selected == FinialBlock.SIZE
                     && !finial.canPlaceAt(updated,world,targetPos)) {
-                sendMessage(player,Text.translatable("message.daedalon.finial_size_blocked"));
                 callback.setReturnValue(true);
                 return;
             }
             if (targetState.getBlock() instanceof CapitalBlock capital
                     && selected == CapitalBlock.SIZE
                     && !capital.canChangeSize(world,targetPos,updated)) {
-                sendMessage(player,Text.translatable("message.daedalon.capital_size_blocked"));
                 callback.setReturnValue(true);
                 return;
             }
             if (targetState.getBlock() instanceof FountainBasinBlock basin
                     && (selected == FountainBasinBlock.SIZE || selected == FountainBasinBlock.RAISED_BASE)
                     && !basin.canChangeSize(world, targetPos, updated)) {
-                sendMessage(player, Text.translatable(
-                        "message.daedalon.fountain_basin_size_blocked"
-                ));
                 callback.setReturnValue(true);
                 return;
             }
             if (targetState.getBlock() instanceof LouterionBasinBlock basin
                     && selected == LouterionBasinBlock.SIZE && !basin.canPlaceAt(updated, world, targetPos)) {
-                sendMessage(player, Text.translatable("message.daedalon.fountain_basin_size_blocked"));
                 callback.setReturnValue(true);
                 return;
             }
             if (targetState.getBlock() instanceof MonopterosBlock && !MonopterosBlock.canOccupy(world, targetPos, updated)) {
-                sendMessage(player, Text.translatable("message.daedalon.monopteros_size_blocked"));
                 callback.setReturnValue(true);
                 return;
             }
             if (targetState.getBlock() instanceof SizedDecorBlock
                     && !SizedDecorBlock.canChangeSize(world, targetPos, updated)) {
-                sendMessage(player, Text.translatable("message.daedalon.obelisk_size_blocked"));
                 callback.setReturnValue(true);
                 return;
             }
@@ -247,9 +237,6 @@ abstract class DebugStickItemMixin {
                             backwards
                     );
                     if (!basinBlock.canChangeSize(world, pos, updated)) {
-                        sendMessage(player, Text.translatable(
-                                "message.daedalon.fountain_basin_size_blocked"
-                        ));
                         callback.setReturnValue(true);
                         return;
                     }
@@ -296,9 +283,6 @@ abstract class DebugStickItemMixin {
                 }
             }
             if (!replaced) {
-                sendMessage(player, Text.translatable(
-                        "message.daedalon.fountain_assembly_blocked"
-                ));
                 callback.setReturnValue(true);
                 return;
             }

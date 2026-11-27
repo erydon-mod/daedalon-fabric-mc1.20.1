@@ -21,11 +21,31 @@ public class BenchBlock extends Block {
     public static final IntProperty WIDTH = IntProperty.of("width", 2, 4);
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final int DEFAULT_WIDTH = 3;
-    private final VoxelShape[][] shapes;
+    private final String[] meshByWidth;
+    private final VoxelShape[][] suppliedShapes;
 
+    protected int turns(BlockState state) {
+        return rotationStepsFromSouth(state.get(FACING)) * 2;
+    }
+
+    protected VoxelShape shape(BlockState state) {
+        if (suppliedShapes != null) return suppliedShapes[state.get(WIDTH)-2][DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        return MeshVoxelShapes.pose(meshByWidth[state.get(WIDTH) - 2], turns(state), 1, 1, 1, .5, 0, .5);
+    }
+
+    protected BenchBlock(Settings settings, String mesh) {
+        this(settings, new String[]{mesh + "_2m", mesh + "_3m", mesh + "_4m"}, null);
+    }
+
+    /** Retain the published constructor for furniture subclasses that supply their own geometry. */
     protected BenchBlock(Settings settings, VoxelShape[][] shapes) {
+        this(settings, null, shapes);
+    }
+
+    private BenchBlock(Settings settings, String[] meshes, VoxelShape[][] shapes) {
         super(settings);
-        this.shapes = shapes;
+        meshByWidth = meshes;
+        suppliedShapes = shapes;
         setDefaultState(getStateManager().getDefaultState()
                 .with(WIDTH, DEFAULT_WIDTH).with(FACING, Direction.SOUTH));
     }
@@ -52,12 +72,12 @@ public class BenchBlock extends Block {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return shapes[state.get(WIDTH) - 2][DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        return shape(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return shapes[state.get(WIDTH) - 2][DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        return shape(state);
     }
 
     @Override

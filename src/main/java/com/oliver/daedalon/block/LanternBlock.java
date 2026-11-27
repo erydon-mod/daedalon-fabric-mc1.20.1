@@ -85,19 +85,12 @@ public final class LanternBlock extends Block {
     public static boolean needsLowerPart(BlockState state) { return state.get(MOUNT)==Mount.HANGING || state.get(MOUNT)==Mount.WALL && state.get(SIZE)==Size.LARGE; }
     public static boolean needsUpperPart(BlockState state) { return state.get(MOUNT)!=Mount.HANGING && state.get(SIZE)==Size.LARGE; }
     public static boolean needsPart(BlockState state,int offset) { return offset<0?needsLowerPart(state):needsUpperPart(state); }
-    /** Validate every occupied helper cell before any placement or resize writes. */
+    /** A lantern's optional interaction cells must stay inside the world. */
     public static boolean canOccupy(WorldAccess world,BlockPos pos,BlockState state) {
         if (world.isOutOfHeightLimit(pos) || !world.getWorldBorder().contains(pos)) return false;
         for (int offset:new int[]{-1,1}) if(needsPart(state,offset)) {
             BlockPos part=pos.up(offset);
             if (world.isOutOfHeightLimit(part) || !world.getWorldBorder().contains(part)) return false;
-            BlockState found=world.getBlockState(part);
-            // A debug mount change can replace this lantern's own suspension
-            // with an upper body cell. Foreign chains remain obstructions.
-            boolean ownChain=state.get(MOUNT)!=Mount.HANGING
-                    && found.getBlock() instanceof LanternChainBlock
-                    && pos.equals(LanternPlacement.resolveOwner(world,part));
-            if (!found.isAir() && !ownChain && !LanternPartBlock.isOwnedBy(found,part,pos) && !LanternPartBlock.isOrphaned(world,part,found)) return false;
         }
         return true;
     }
@@ -125,8 +118,12 @@ public final class LanternBlock extends Block {
         if (!canOccupy(world,pos,state)) return;
         for(int offset:new int[]{-1,1}) {
             BlockPos part=pos.up(offset);
-            if(needsPart(state,offset)) world.setBlockState(part,LanternPartBlock.withCellYOffset(ModBlocks.lanternPart().getDefaultState(),offset),Block.NOTIFY_ALL);
-            else if(LanternPartBlock.isOwnedBy(world.getBlockState(part),part,pos)) world.removeBlock(part,false);
+            BlockState existing = world.getBlockState(part);
+            if (needsPart(state,offset)) {
+                if (existing.isAir() || LanternPartBlock.isOrphaned(world, part, existing)) {
+                    world.setBlockState(part,LanternPartBlock.withCellYOffset(ModBlocks.lanternPart().getDefaultState(),offset),Block.NOTIFY_ALL);
+                }
+            } else if (LanternPartBlock.isOwnedBy(existing,part,pos)) world.removeBlock(part,false);
         }
         if (state.get(MOUNT)==Mount.HANGING) LanternPlacement.syncChainSize(world,pos,state.get(SIZE));
     }

@@ -89,7 +89,7 @@ public final class CapitalPartBlock extends Block {
             if (x+y+z==0) continue;
             BlockPos pos=anchor.add(x,y,z);
             BlockState part=world.getBlockState(pos);
-            if (part.getBlock() instanceof CapitalPartBlock) {
+            if (part.getBlock() instanceof CapitalPartBlock && anchor.equals(resolveAnchorPos(world, pos, part))) {
                 BlockState corrected=part.with(X,x).with(Y,y).with(Z,z);
                 if (corrected!=part) world.setBlockState(pos,corrected,Block.NOTIFY_LISTENERS);
             }
@@ -115,11 +115,13 @@ public final class CapitalPartBlock extends Block {
     }
 
     @Override public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        return getOutlineShape(state, context.getWorld(), context.getBlockPos(), ShapeContext.absent()).isEmpty();
+        return TallDecorPlacement.placingIntoHelper(context)
+                || getOutlineShape(state, context.getWorld(), context.getBlockPos(), ShapeContext.absent()).isEmpty();
     }
 
     @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) { return VoxelShapes.empty(); }
     @Override public int getOpacity(BlockState state, BlockView world, BlockPos pos) { return 0; }
+    @Override public boolean isTransparent(BlockState state, BlockView world, BlockPos pos) { return true; }
     @Override public BlockRenderType getRenderType(BlockState state) { return BlockRenderType.INVISIBLE; }
 
     @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighbour,

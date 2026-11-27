@@ -22,7 +22,6 @@ public final class FacingDecorBlock extends Block {
     public static final float MODEL_SCALE = 2.0F;
     /** Fitted source-space shift that puts Krene's rear plane on the block boundary. */
     public static final float MODEL_REAR_SHIFT = -0.0540768F;
-    private static final VoxelShape[] SHAPES = createShapes();
 
     public FacingDecorBlock(Settings settings) {
         super(settings);
@@ -51,7 +50,8 @@ public final class FacingDecorBlock extends Block {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[horizontalIndex(state.get(FACING))];
+        return MeshVoxelShapes.pose("fountain_krene", rotationStepsFromSouth(state.get(FACING)) * 2,
+                MODEL_SCALE, MODEL_SCALE, MODEL_SCALE, .5, 0, .5);
     }
 
     @Override
@@ -67,30 +67,6 @@ public final class FacingDecorBlock extends Block {
 
     public static int rotationStepsFromSouth(Direction facing) {
         return Math.floorMod(horizontalIndex(facing) - horizontalIndex(Direction.SOUTH), 4);
-    }
-
-    private static VoxelShape[] createShapes() {
-        VoxelShape[] shapes = new VoxelShape[4];
-        VoxelShape south = VoxelShapes.cuboid(
-                0.5 + (0.2353437505 - 0.5) * MODEL_SCALE,
-                0.0,
-                0.0,
-                0.5 + (0.7646562495 - 0.5) * MODEL_SCALE,
-                MODEL_SCALE,
-                0.5 + (0.6959232125 - 0.5 + MODEL_REAR_SHIFT) * MODEL_SCALE
-        );
-        for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
-            VoxelShape rotated = south;
-            for (int step = 0; step < rotationStepsFromSouth(facing); step++) {
-                final VoxelShape[] next = {VoxelShapes.empty()};
-                rotated.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
-                        next[0] = VoxelShapes.union(next[0], VoxelShapes.cuboid(
-                                1.0 - maxZ, minY, minX, 1.0 - minZ, maxY, maxX)));
-                rotated = next[0];
-            }
-            shapes[horizontalIndex(facing)] = rotated.simplify();
-        }
-        return shapes;
     }
 
     private static int horizontalIndex(Direction direction) {

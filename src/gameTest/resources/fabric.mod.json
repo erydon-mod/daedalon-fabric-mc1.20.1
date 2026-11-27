@@ -11,6 +11,8 @@
       "com.oliver.daedalon.gametest.LanternLayerFixture"
     ],
     "fabric-gametest": [
+      "com.oliver.daedalon.gametest.DecorOverhangGameTests",
+      "com.oliver.daedalon.gametest.DecorCatalogueShapeGameTests",
       "com.oliver.daedalon.gametest.PropertyPickGameTests",
       "com.oliver.daedalon.gametest.GlauxGameTests",
       "com.oliver.daedalon.gametest.OlympianCompletionGameTests",

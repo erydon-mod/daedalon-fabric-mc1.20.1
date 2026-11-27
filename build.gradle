@@ -70,6 +70,7 @@ dependencies {
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
 
+
     // Optional item browsers: compile their search aliases without bundling them.
     modCompileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:12.1.785"
     modCompileOnly("mezz.jei:jei-1.20.1-fabric:15.16.2.73") {
@@ -116,8 +117,14 @@ loom {
             source sourceSets.gameTest
             vmArg '-Dfabric-api.gametest'
             def testReport = providers.gradleProperty('daedalonGlauxGameTests').map { it.toBoolean() }.getOrElse(false) ? 'glaux.xml' : 'fountains.xml'
+            def lithium = providers.gradleProperty('daedalonLithiumJar')
+            if (lithium.isPresent()) {
+                // Let Fabric remap the installed runtime, like an ordinary mod in the game directory.
+                vmArg "-Dfabric.addMods=${file(lithium.get()).absolutePath}"
+                testReport = 'lithium.xml'
+            }
             vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('reports/gametest/' + testReport).get().asFile}"
-            runDir 'build/gametest'
+            runDir lithium.isPresent() ? 'build/gametest-lithium' : 'build/gametest'
         }
     }
 }
@@ -275,6 +282,9 @@ tasks.register('verifyDaedalonAssets', Exec) {
                 include 'glaux_translations.py'
                 include 'daedalon_localization.py'
                 include 'generate_obj_display_models.py'
+                include 'generate_decor_collision.py'
+                include 'DecorCollisionCompiler.java'
+                include 'DecorCollisionAudit.java'
                 include 'author_coffered_panels.py'
                 include 'coffered_panel_*.py'
                 include 'generate_lantern_flame_texture.py'

@@ -22,20 +22,19 @@ final class FountainBasinGeometry {
     private static final double WATER_INTERSECTION_EPSILON = 1.0E-7D;
 
     private static final VoxelShape[][] COLLISION_SHAPES = createCollisionShapes();
-    private static final VoxelShape[][] DRY_OUTLINE_SHAPES = createDryOutlineShapes();
+    private static final VoxelShape[][] DRY_OUTLINE_SHAPES = COLLISION_SHAPES;
     private static final VoxelShape[][] WET_OUTLINE_SHAPES = createWetOutlineShapes();
     private static final VoxelShape[][][] COLLISION_PART_SHAPES =
             createPartShapes(COLLISION_SHAPES);
-    private static final VoxelShape[][][] DRY_OUTLINE_PART_SHAPES =
-            createOutlinePartShapes(DRY_OUTLINE_SHAPES);
+    private static final VoxelShape[][][] DRY_OUTLINE_PART_SHAPES = COLLISION_PART_SHAPES;
     private static final VoxelShape[][][] WET_OUTLINE_PART_SHAPES =
-            createOutlinePartShapes(WET_OUTLINE_SHAPES);
+            createPartShapes(WET_OUTLINE_SHAPES);
     private static final VoxelShape[][] RAISED_COLLISION_SHAPES = createRaisedShapes(COLLISION_SHAPES);
-    private static final VoxelShape[][] RAISED_DRY_OUTLINE_SHAPES = createRaisedShapes(DRY_OUTLINE_SHAPES);
+    private static final VoxelShape[][] RAISED_DRY_OUTLINE_SHAPES = RAISED_COLLISION_SHAPES;
     private static final VoxelShape[][] RAISED_WET_OUTLINE_SHAPES = createRaisedShapes(WET_OUTLINE_SHAPES);
     private static final VoxelShape[][][] BASE_PART_SHAPES = createBasePartShapes();
     private static final VoxelShape[][][] RAISED_COLLISION_PART_SHAPES = createRaisedPartShapes(COLLISION_PART_SHAPES);
-    private static final VoxelShape[][][] RAISED_DRY_OUTLINE_PART_SHAPES = createRaisedPartShapes(DRY_OUTLINE_PART_SHAPES);
+    private static final VoxelShape[][][] RAISED_DRY_OUTLINE_PART_SHAPES = RAISED_COLLISION_PART_SHAPES;
     private static final VoxelShape[][][] RAISED_WET_OUTLINE_PART_SHAPES = createRaisedPartShapes(WET_OUTLINE_PART_SHAPES);
     private static final boolean[][][] RAISED_WATER_PARTS = createRaisedWaterParts();
 
@@ -87,9 +86,9 @@ final class FountainBasinGeometry {
         VoxelShape[][] result = new VoxelShape[originals.length][FountainBasinBlock.Size.values().length];
         for (FountainBasinBlock.Style style : FountainBasinBlock.Style.values())
             for (FountainBasinBlock.Size size : FountainBasinBlock.Size.values())
-                result[style.ordinal()][size.ordinal()] = VoxelShapes.union(
+                result[style.ordinal()][size.ordinal()] = VoxelShapes.combine(
                         originals[style.ordinal()][size.ordinal()].offset(0, 1, 0),
-                        FountainRaisedBaseGeometry.collision(style, size));
+                        FountainRaisedBaseGeometry.collision(style, size), BooleanBiFunction.OR);
         return result;
     }
 
@@ -356,35 +355,9 @@ final class FountainBasinGeometry {
                 [FountainBasinBlock.Size.values().length];
         for (FountainBasinBlock.Style style : FountainBasinBlock.Style.values()) {
             for (FountainBasinBlock.Size size : FountainBasinBlock.Size.values()) {
-                double floorY = style.basinFloorY(size);
-                double height = style.modelHeight(size);
-                VoxelShape base = createOctagonalPrism(
-                        style.baseHalfWidth(size),
-                        style.baseStraightHalfLength(size),
-                        0.0D,
-                        floorY,
-                        false
-                );
-                VoxelShape rimOuter = createOctagonalPrism(
-                        style.rimHalfWidth(size),
-                        style.rimStraightHalfLength(size),
-                        floorY,
-                        height,
-                        false
-                );
-                VoxelShape interior = createWaterPrism(
-                        style, size,
-                        floorY,
-                        height,
-                        true
-                );
-                VoxelShape hollowRim = VoxelShapes.combine(
-                        rimOuter,
-                        interior,
-                        BooleanBiFunction.ONLY_FIRST
-                );
-                result[style.ordinal()][size.ordinal()] =
-                        VoxelShapes.combine(base, hollowRim, BooleanBiFunction.OR);
+                double scale = size.renderScale();
+                result[style.ordinal()][size.ordinal()] = MeshVoxelShapes.pose(style.resourceStem(), 0,
+                        scale, scale, scale, .5, 0, .5);
             }
         }
         return result;
@@ -407,45 +380,6 @@ final class FountainBasinGeometry {
                         waterSurface,
                         BooleanBiFunction.OR
                 );
-            }
-        }
-        return result;
-    }
-
-    private static VoxelShape[][] createDryOutlineShapes() {
-        VoxelShape[][] result = new VoxelShape[FountainBasinBlock.Style.values().length]
-                [FountainBasinBlock.Size.values().length];
-        for (FountainBasinBlock.Style style : FountainBasinBlock.Style.values()) {
-            for (FountainBasinBlock.Size size : FountainBasinBlock.Size.values()) {
-                double floorY = style.basinFloorY(size);
-                double height = style.modelHeight(size);
-                VoxelShape base = createOctagonalPrism(
-                        style.outlineBaseHalfWidth(size),
-                        style.outlineBaseStraightHalfLength(size),
-                        0.0D,
-                        floorY,
-                        false
-                );
-                VoxelShape rimOuter = createOctagonalPrism(
-                        style.outlineRimHalfWidth(size),
-                        style.outlineRimStraightHalfLength(size),
-                        floorY,
-                        height,
-                        false
-                );
-                VoxelShape interior = createWaterPrism(
-                        style, size,
-                        floorY,
-                        height,
-                        true
-                );
-                VoxelShape hollowRim = VoxelShapes.combine(
-                        rimOuter,
-                        interior,
-                        BooleanBiFunction.ONLY_FIRST
-                );
-                result[style.ordinal()][size.ordinal()] =
-                        VoxelShapes.combine(base, hollowRim, BooleanBiFunction.OR);
             }
         }
         return result;
@@ -510,29 +444,6 @@ final class FountainBasinGeometry {
                 result[style.ordinal()][size.ordinal()] = splitIntoParts(
                         fullShapes[style.ordinal()][size.ordinal()]
                 );
-            }
-        }
-        return result;
-    }
-
-    private static VoxelShape[][][] createOutlinePartShapes(VoxelShape[][] fullShapes) {
-        VoxelShape[][][] result = createPartShapes(fullShapes);
-        for (VoxelShape[][] styleParts : result) {
-            for (VoxelShape[] sizeParts : styleParts) {
-                for (int index = 0; index < sizeParts.length; index++) {
-                    VoxelShape part = sizeParts[index];
-                    if (part.isEmpty()) {
-                        continue;
-                    }
-                    sizeParts[index] = VoxelShapes.cuboid(
-                            part.getMin(net.minecraft.util.math.Direction.Axis.X),
-                            part.getMin(net.minecraft.util.math.Direction.Axis.Y),
-                            part.getMin(net.minecraft.util.math.Direction.Axis.Z),
-                            part.getMax(net.minecraft.util.math.Direction.Axis.X),
-                            part.getMax(net.minecraft.util.math.Direction.Axis.Y),
-                            part.getMax(net.minecraft.util.math.Direction.Axis.Z)
-                    );
-                }
             }
         }
         return result;

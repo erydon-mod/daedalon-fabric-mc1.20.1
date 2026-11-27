@@ -20,6 +20,16 @@ import net.minecraft.util.math.Vec3d;
 import java.util.EnumMap;
 
 public final class PanelGameTests {
+    private static double sourceDepth(PanelBlock.Style style) {
+        return switch(style) {
+            case GOTHIC -> .0902173;
+            case CORINTHIAN -> .0874;
+            case BYZANTINE -> .075;
+            case GEORGIAN -> .055;
+            case RENAISSANCE -> .0885;
+        };
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
     public void everyFinishHasThreeSquareSizesAndFlushBacking(TestContext context) {
         var panels=ModBlocks.blocks().stream().filter(b->b instanceof PanelBlock).toList();
@@ -47,7 +57,10 @@ public final class PanelGameTests {
             var normal=state.get(PanelBlock.CEILING)?Direction.DOWN:state.get(PanelBlock.FACING);
             context.assertTrue(panel.transform(state).direction(Direction.SOUTH)==normal,"Carving faces into its support");
             for (var axis:Direction.Axis.values()) {
-                double expected=axis==normal.getAxis()?panel.style().depth()*size:size;
+                Direction.Axis heightAxis = panel.transform(state).direction(Direction.UP).getAxis();
+                double original = axis == normal.getAxis() ? sourceDepth(panel.style())
+                        : axis == heightAxis && panel.style() == PanelBlock.Style.RENAISSANCE ? .9901066 : 1;
+                double expected=original*size;
                 context.assertTrue(Math.abs((bounds.getMax(axis)-bounds.getMin(axis))-expected)<1e-6,"Wrong panel dimensions");
                 if (axis!=normal.getAxis())
                     context.assertTrue(Math.abs((bounds.getMin(axis)+bounds.getMax(axis))/2-.5)<1e-6,"Resizing moved the panel centre");
@@ -84,7 +97,7 @@ public final class PanelGameTests {
                         context.assertTrue(stored.get(PanelBlock.CEILING),"Underside placement lost ceiling mount");
                         var bounds=stored.getOutlineShape(world,target).getBoundingBox();
                         context.assertTrue(Math.abs(bounds.maxY-1)<1e-6,"Ceiling back must meet its support");
-                        context.assertTrue(Math.abs(bounds.minY-(1-panel.style().depth()*size.metres))<1e-6,"Ceiling carving must project down");
+                        context.assertTrue(Math.abs(bounds.minY-(1-sourceDepth(panel.style())*size.metres))<1e-6,"Ceiling carving must project down");
                     }
                 }
             }

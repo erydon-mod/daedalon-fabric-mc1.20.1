@@ -16,34 +16,25 @@ the result. Weak source keys let the old cache expire when its baked resource
 models are released. Small and Medium use the established cached transform
 path at the previously approved two- and three-block scales.
 
-Only Large uses invisible `obeliskos_part` cells. Forty-five cached local
-collision and outline cells cover the existing box profile; the owner occupies
-the centre bottom cell and 44 helpers cover the remaining height and small
-overhangs. These are not item entries or rendered geometry and have no block
-entities or custom ticking. Lighting queries never resolve an owner. Small and
+Only Large uses invisible `obeliskos_part` cells. The centred model occupies nine cells at the foot and one at each of the next four heights. The owner sits at the centre of the foot. Up to 12 invisible helpers give the rest of the model local interaction and collision. Helpers have no block entity or custom tick. Lighting queries never resolve an owner. Small and
 Medium do not create helpers or scan for them during ordinary size changes.
 
-Growth checks the complete footprint and world height before the debug stick
-or an NBT-selected item can place Large. Blocked growth preserves nearby
-builds. Debugging, picking and breaking any helper act on its owner; normal
-top placement reaches the five-block crown, and Axiom assembly selection
-includes only owned cells. Material and finish swaps retain the shared cells.
+The debug stick and sized items can enlarge a monument beside existing construction within world bounds. If the model overlaps a neighbouring block, the block and its contents stay in place. Debugging, picking and mining a helper act on its owner. A block placed into a helper cell can occupy that slot. Axiom selects only owned cells. Material and finish swaps retain the shared cells.
 Partially occupied edge cells preserve native waterlogging and restore their
 water sources when removed. Full solid cells remain dry.
 
 The unpublished review value `extra_large` is accepted as an input alias for
 `large` when reading blockstates or item NBT, then saves canonically as `large`.
 It does not add a fourth enum value, debug choice or blockstate model selector.
-Existing five-block review objects therefore retain their geometry and helper
-cells. Older one-, two- and three-block selections now follow the approved
+Existing five-block review objects retain their size. Old helpers outside the tapered profile can be replaced directly and are cleared by a size or offset edit. Older one-, two- and three-block selections now follow the approved
 Small/Medium/Large heights of two, three and five blocks respectively; cycle
 an older three-block Large selection away from and back to Large to build its
 taller interaction cells.
 
 `ObeliskSizeMeshTest` checks the three choices, smaller cached transforms,
 triangle area, bounded repeat UVs, native/64x texel density and interpolated
-vertex data. The four `ObeliskSizeGameTests` cover all 55 material variants,
+vertex data. The `ObeliskSizeGameTests` cover all 55 material variants,
 three-choice state and legacy-alias decoding, local collision and selection,
-blocked edits, upper-cell targeting, material swaps, water cleanup, NBT
+overlapping construction, upper-cell targeting, material swaps, water cleanup, NBT
 placement and ordinary block placement above the crown. Visual shader
 acceptance remains separate from these source and runtime checks.

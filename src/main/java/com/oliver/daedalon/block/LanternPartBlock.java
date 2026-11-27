@@ -7,6 +7,7 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
@@ -37,6 +38,9 @@ public final class LanternPartBlock extends Block {
     }
     public static boolean isOwnedBy(BlockState state,BlockPos pos,BlockPos anchor) { return state.getBlock() instanceof LanternPartBlock && pos.up(-cellYOffset(state)).equals(anchor); }
     public static boolean isOrphaned(BlockView world,BlockPos pos,BlockState state) { return state.getBlock() instanceof LanternPartBlock && resolveAnchorPos(world,pos,state)==null; }
+    @Override public boolean canReplace(BlockState state, ItemPlacementContext context) {
+        return TallDecorPlacement.placingIntoHelper(context) || isOrphaned(context.getWorld(), context.getBlockPos(), state);
+    }
     @Override public VoxelShape getOutlineShape(BlockState state,BlockView world,BlockPos pos,ShapeContext context) {
         BlockPos anchor=resolveAnchorPos(world,pos,state);
         if (anchor==null) return VoxelShapes.empty();

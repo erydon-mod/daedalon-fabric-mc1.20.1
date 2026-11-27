@@ -22,6 +22,7 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         FabricLoader loader = FabricLoader.getInstance();
+        if (mixinClassName.contains(".compat.lithium.")) return loader.isModLoaded("lithium");
         if (mixinClassName.startsWith("com.oliver.daedalon.client.compat.packed.mixin.")) {
             // These mixins use Sodium's private 0.5.13 draw layout and the reviewed Iris 1.7.6 shader programs.
             boolean supported = matches(loader, "sodium", "0.5.13+mc1.20.1")

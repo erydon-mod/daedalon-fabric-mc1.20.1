@@ -22,7 +22,8 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
-import net.minecraft.text.Text;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import net.minecraft.util.function.BooleanBiFunction;
 
 /** A circular-shaft capital with standard and two-block-wide placement. */
 public class CapitalBlock extends Block {
@@ -168,8 +169,6 @@ public class CapitalBlock extends Block {
             if (x == 0 && y == 0 && z == 0) continue;
             BlockPos pos = anchor.add(x, y, z);
             if (world.isOutOfHeightLimit(pos) || !world.getWorldBorder().contains(pos)) return false;
-            BlockState found = world.getBlockState(pos);
-            if (!found.isAir() && !CapitalPartBlock.isOwnedBy(found, pos, anchor)) return false;
         }
         return true;
     }
@@ -182,10 +181,11 @@ public class CapitalBlock extends Block {
         for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
             if (x == 0 && y == 0 && z == 0) continue;
             BlockPos pos = anchor.add(x, y, z);
+            BlockState existing = world.getBlockState(pos);
             if (state.get(SIZE) == Size.DOUBLE) {
-                world.setBlockState(pos, com.oliver.daedalon.registry.ModBlocks.capitalPart()
+                if (existing.isAir()) world.setBlockState(pos, com.oliver.daedalon.registry.ModBlocks.capitalPart()
                         .stateForOffset(x, y, z), Block.NOTIFY_ALL);
-            } else if (CapitalPartBlock.isOwnedBy(world.getBlockState(pos), pos, anchor)) {
+            } else if (CapitalPartBlock.isOwnedBy(existing, pos, anchor)) {
                 world.removeBlock(pos, false);
             }
         }
@@ -200,7 +200,7 @@ public class CapitalBlock extends Block {
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState next, boolean moved) {
         if (!world.isClient && next.isOf(this) && next.get(SIZE) == Size.DOUBLE
                 && state.get(SIZE) != Size.DOUBLE && !canOccupy(world, pos)) {
-            // Debug-stick edits bypass onUse; never let a size edit replace neighbouring blocks.
+            // Direct edits at build limits cannot reserve cells outside the world.
             world.setBlockState(pos, state, Block.NOTIFY_ALL);
         } else if (!world.isClient && (!next.isOf(this) || next.get(SIZE) != state.get(SIZE))) {
             sync(world, pos, next.isOf(this) ? next : state.with(SIZE, Size.STANDARD));
@@ -214,7 +214,6 @@ public class CapitalBlock extends Block {
         if (!player.isSneaking() || !player.getStackInHand(hand).isEmpty()) return ActionResult.PASS;
         Size next = state.get(SIZE) == Size.STANDARD ? Size.DOUBLE : Size.STANDARD;
         if (next == Size.DOUBLE && !canOccupy(world, pos)) {
-            if (!world.isClient) player.sendMessage(Text.translatable("message.daedalon.capital_size_blocked"),true);
             return ActionResult.FAIL;
         }
         if (!world.isClient) {
@@ -234,27 +233,21 @@ public class CapitalBlock extends Block {
         private final String styleId;
         private final String displayName;
         private final String resourceStem;
-        private final VoxelShape[][][][] shapes;
+        private final int supports = CapitalTransition.values().length;
+        private final int sizes = Size.values().length;
+        private final AtomicReferenceArray<VoxelShape> shapes =
+                new AtomicReferenceArray<>(CapitalOrientation.values().length * supports * sizes);
         private final Box[][][] renderBounds;
 
         Style(String styleId, String displayName, double width, double depth) {
             this.styleId = styleId;
             this.displayName = displayName;
             this.resourceStem = "capital_" + styleId;
-            this.shapes = new VoxelShape[CapitalOrientation.values().length][CapitalTransition.values().length][Size.values().length][8];
             this.renderBounds = new Box[CapitalOrientation.values().length][CapitalTransition.values().length][Size.values().length];
             for (CapitalOrientation orientation : CapitalOrientation.values()) {
-                double halfX = (Math.abs(orientation.cosine) * width + Math.abs(orientation.sine) * depth) * 0.5;
-                double halfZ = (Math.abs(orientation.sine) * width + Math.abs(orientation.cosine) * depth) * 0.5;
-                VoxelShape capital = VoxelShapes.cuboid(
-                        0.5 - halfX, 0.0, 0.5 - halfZ,
-                        0.5 + halfX, 1.0, 0.5 + halfZ
-                );
                 for (CapitalTransition transition : CapitalTransition.values()) {
                     for (Size size : Size.values()) {
                         var profile = transition == CapitalTransition.NONE ? null : transition.profile(size);
-                        VoxelShape source = transition == CapitalTransition.NONE ? capital : VoxelShapes.union(capital,
-                                VoxelShapes.cuboid(profile.minX(), 0, profile.minZ(), profile.maxX(), CapitalTransition.HEIGHT, profile.maxZ()));
                         Box bounds = CapitalFit.bounds(width, depth, orientation, size, CapitalFit.scale(styleId, transition, size));
                         if (profile != null) {
                             double multiple = size == Size.DOUBLE ? 2 : 1;
@@ -262,16 +255,6 @@ public class CapitalBlock extends Block {
                                     profile.maxX() * multiple, CapitalTransition.HEIGHT * multiple, profile.maxZ() * multiple));
                         }
                         renderBounds[orientation.ordinal()][transition.ordinal()][size.ordinal()] = bounds;
-                        for (int y = 0; y < 2; y++)
-                        for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
-                            double scale = size == Size.DOUBLE ? 2 : 1;
-                            final int cellX = x, cellY = y, cellZ = z;
-                            shapes[orientation.ordinal()][transition.ordinal()][size.ordinal()][x + 2 * y + 4 * z] =
-                                    source.getBoundingBoxes().stream().map(box -> VoxelShapes.cuboid(
-                                            box.minX * scale - cellX, box.minY * scale - cellY, box.minZ * scale - cellZ,
-                                            box.maxX * scale - cellX, box.maxY * scale - cellY, box.maxZ * scale - cellZ))
-                                            .reduce(VoxelShapes.empty(), VoxelShapes::union);
-                        }
                     }
                 }
             }
@@ -290,7 +273,22 @@ public class CapitalBlock extends Block {
         }
 
         private VoxelShape shape(CapitalOrientation orientation, CapitalTransition transition, Size size, int x, int y, int z) {
-            return shapes[orientation.ordinal()][transition.ordinal()][size.ordinal()][x + 2 * y + 4 * z];
+            int index = (orientation.ordinal() * supports + transition.ordinal()) * sizes + size.ordinal();
+            VoxelShape shape = shapes.get(index);
+            if (shape == null) {
+                shapes.compareAndSet(index, null, buildShape(orientation, transition, size));
+                shape = shapes.get(index);
+            }
+            return DecorShapeCells.part(shape, x, y, z);
+        }
+
+        private VoxelShape buildShape(CapitalOrientation orientation, CapitalTransition support, Size size) {
+            double top = size == Size.DOUBLE ? 2 : 1;
+            double scale = top * CapitalFit.scale(styleId, support, size);
+            VoxelShape body = MeshVoxelShapes.pose(resourceStem, orientation.degrees / 45,
+                    scale, scale, scale, top * .5, top - scale, top * .5);
+            return support == CapitalTransition.NONE ? body : VoxelShapes.combine(
+                    body, CapitalCollarShapes.shape(support, size), BooleanBiFunction.OR);
         }
     }
 }

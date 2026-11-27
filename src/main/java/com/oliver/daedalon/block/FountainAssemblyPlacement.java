@@ -50,7 +50,6 @@ public final class FountainAssemblyPlacement {
                 return ActionResult.FAIL;
             }
             case BLOCKED -> {
-                message(player, "message.daedalon.fountain_assembly_blocked");
                 return ActionResult.FAIL;
             }
         }

@@ -1,5 +1,6 @@
 package com.oliver.daedalon.block;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -38,14 +39,9 @@ public final class ObeliskPartsGeometry {
             List<BlockPos> cells = new ArrayList<>();
             for (BlockPos offset : OFFSETS) {
                 int x = offset.getX(), y = offset.getY(), z = offset.getZ();
-                double minX = Math.max(x, whole.getMin(Direction.Axis.X)) - x;
-                double maxX = Math.min(x + 1, whole.getMax(Direction.Axis.X)) - x;
-                double minZ = Math.max(z, whole.getMin(Direction.Axis.Z)) - z;
-                double maxZ = Math.min(z + 1, whole.getMax(Direction.Axis.Z)) - z;
-                boolean intersects = maxX > minX && maxZ > minZ;
-                COLLISION[frame][index(x, y, z)] = intersects
-                        ? VoxelShapes.cuboid(minX, 0, minZ, maxX, 1, maxZ) : VoxelShapes.empty();
-                if (intersects) cells.add(offset);
+                VoxelShape piece = DecorShapeCells.part(whole, x, y, z);
+                COLLISION[frame][index(x, y, z)] = piece;
+                if (!piece.isEmpty()) cells.add(offset);
             }
             occupied.add(List.copyOf(cells));
         }
@@ -72,8 +68,7 @@ public final class ObeliskPartsGeometry {
     public static boolean allowsWater(BlockState owner, int x, int y, int z) {
         VoxelShape shape = collision(owner, x, y, z);
         if (shape.isEmpty()) return false;
-        var box = shape.getBoundingBox();
-        return box.getXLength() < 1 || box.getZLength() < 1;
+        return !Block.isShapeFullCube(shape);
     }
     private static int frame(BlockState owner) {
         return owner.get(SizedDecorBlock.OFFSET) ? 1 + DecorShapeTransforms.horizontalIndex(owner.get(SizedDecorBlock.FACING)) : 0;

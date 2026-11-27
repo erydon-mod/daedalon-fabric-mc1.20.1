@@ -460,8 +460,7 @@ Only 3m owns the inventory model and public block aliases. The other widths
 resolve internal model IDs; only a cached facing/orientation rotation runs during chunk
 meshing. One debug-stick Orientation control advances the saved facing/half-step
 pose through eight 45-degree positions without changing width, height, source
-meshes or texture density. `python tools/generate_exedra_shape.py --check` verifies the shared
-curved shape against triangle-clipped width strips and height bands.
+meshes or texture density. The shared collision compiler samples each authored seat width and diagonal pose.
 
 Exedra also opts into one shared `exedra_item` mesh for 3D item rendering.
 Prepare it from the same source with `--name exedra_item --width-meters 3
@@ -495,12 +494,10 @@ use the local inverse transpose of this piecewise stretch.
 
 Prepare `hedra_item` at 3m with the same dimensions/stretch and
 `--target-faces 2000`. The placed meshes retain all 13,012 source triangles;
-the 2,000-triangle 3D item is shared across all 54 materials. Run
-`python tools/generate_hedra_shape.py --check` to verify the five measured boxes
-per width, including the open space beneath the seat. Selection uses a separate
-0.6m-high, one-block-deep bounding box for each width, making the complete bench easy
-to target without filling its collision gap. Source provenance,
-preparation, geometry hashes and bounds are in `docs/evidence/hedra-source.json`.
+the 2,000-triangle 3D item is shared across all 54 materials. Run `python tools/generate_decor_collision.py` after changing placed meshes.
+Verify the packed server-side grids and compare hits from six directions with the OBJ triangles
+using `python tools/generate_decor_collision.py --audit`. Per-pose measurements are written to
+`build/reports/decor-collision.csv`. All finishes share their style's geometry.
 
 ### Width-selectable Anthophoros planter
 
@@ -629,8 +626,9 @@ adds a metre of chain without consuming another body; sneaking places a separate
 lantern. Static chain cells and upper/lower interaction cells provide collision,
 picking and breaking for the enlarged bodies without entities or ticking.
 Lanterns use ordinary Axiom box selection alongside other blocks; include the
-entire body and chain when copying or stacking. Chain edits are bounded,
-validate space first and preserve builds.
+entire body and chain when copying or stacking. Lowering a lantern requires a
+free cell for its owner. Its body may extend beside existing blocks. Placing
+a block into an interaction cell leaves the lantern and its chain intact.
 
 Opaque world surfaces are projected after size, facing, mounting and support
 translation at one tile per metre. Full two-dimensional ERYDON repeat phase

@@ -29,7 +29,8 @@ final class FountainBasinBlockTest {
         assertTrue(contains(collision, 0.5D, 0.15D, 0.5D));
         assertFalse(contains(collision, 0.5D, 0.60D, 0.5D));
         assertTrue(contains(collision, 2.25D, 0.60D, 0.5D));
-        assertTrue(contains(collision, 1.80D, 0.60D, 1.80D));
+        assertTrue(contains(collision, 1.75D, 0.60D, 1.75D));
+        assertFalse(contains(collision, 1.80D, 0.60D, 1.80D)); // Recess below the projecting lip.
         assertFalse(contains(collision, 1.30D, 0.60D, 1.30D));
         assertFalse(contains(collision, 2.60D, 0.60D, 0.5D));
     }

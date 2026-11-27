@@ -25,7 +25,7 @@ public final class DaedalonClient implements ClientModInitializer {
         ObjMeshModelLoadingPlugin.register();
         MonopterosRenderBounds.register();
         ClientChunkEvents.CHUNK_LOAD.register(FinialRaycast::loadChunk);
-        ClientChunkEvents.CHUNK_UNLOAD.register((world,chunk) -> FinialRaycast.forgetChunk(world,chunk.getPos().x,chunk.getPos().z));
+        ClientChunkEvents.CHUNK_UNLOAD.register(FinialRaycast::unloadChunk);
         ClientPlayConnectionEvents.DISCONNECT.register((handler,client) -> FinialRaycast.clearWorld(client.world));
         FountainParticles.register();
     }

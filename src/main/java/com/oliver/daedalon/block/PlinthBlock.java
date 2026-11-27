@@ -108,14 +108,7 @@ public final class PlinthBlock extends Block implements Waterloggable {
                                       BlockView world,
                                       BlockPos pos,
                                       ShapeContext context) {
-        VoxelShape outline = shape(state);
-        if (!state.get(OFFSET)) {
-            return outline;
-        }
-        VoxelShape target = context.isHolding(Items.DEBUG_STICK)
-                ? DecorShapeTransforms.DEBUG_EDIT_TARGET
-                : DecorShapeTransforms.TARGET_POST;
-        return VoxelShapes.union(outline, target).simplify();
+        return shape(state);
     }
 
     @Override
@@ -141,7 +134,9 @@ public final class PlinthBlock extends Block implements Waterloggable {
     }
 
     public VoxelShape assemblyCollisionShape(BlockState state) {
-        return style.profile.centredShapes[state.get(SIZE).ordinal()];
+        float scale = state.get(SIZE).renderScale();
+        return MeshVoxelShapes.pose(style.resourceStem(), DecorShapeTransforms.horizontalIndex(state.get(FACING)) * 2,
+                scale, scale, scale, .5, 0, .5);
     }
 
     public VoxelShape assemblyOutlineShape(BlockState state, boolean filled) {
@@ -164,8 +159,13 @@ public final class PlinthBlock extends Block implements Waterloggable {
     }
 
     private VoxelShape shape(BlockState state) {
-        return style.profile.shapes[state.get(SIZE).ordinal()][state.get(OFFSET) ? 1 : 0]
-                [DecorShapeTransforms.horizontalIndex(state.get(FACING))];
+        float scale = state.get(SIZE).renderScale();
+        Direction facing = state.get(FACING);
+        boolean offset = state.get(OFFSET);
+        return MeshVoxelShapes.pose(style.resourceStem(), DecorShapeTransforms.horizontalIndex(facing) * 2, scale, scale, scale,
+                .5 + (offset ? facing.getOffsetX() * DecorShapeTransforms.OFFSET_DISTANCE : 0),
+                offset ? DecorShapeTransforms.OFFSET_BASE_Y : 0,
+                .5 + (offset ? facing.getOffsetZ() * DecorShapeTransforms.OFFSET_DISTANCE : 0));
     }
 
     public enum Size implements StringIdentifiable {
@@ -202,43 +202,6 @@ public final class PlinthBlock extends Block implements Waterloggable {
         }
     }
 
-    private static final class Profile {
-        private final VoxelShape[] centredShapes = new VoxelShape[Size.values().length];
-        private final VoxelShape[][][] shapes = new VoxelShape[Size.values().length][2][4];
-
-        private Profile(double width, double height, double depth) {
-            if (!(width > 0.0D) || !(height > 0.0D) || !(depth > 0.0D)) {
-                throw new IllegalArgumentException("Plinth dimensions must be positive");
-            }
-            for (Size size : Size.values()) {
-                double sourceScale = size.height();
-                VoxelShape centred = VoxelShapes.cuboid(
-                        0.5D - width * sourceScale * 0.5D,
-                        0.0D,
-                        0.5D - depth * sourceScale * 0.5D,
-                        0.5D + width * sourceScale * 0.5D,
-                        height * sourceScale,
-                        0.5D + depth * sourceScale * 0.5D
-                );
-                centredShapes[size.ordinal()] = centred;
-                for (Direction facing : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
-                    int facingIndex = DecorShapeTransforms.horizontalIndex(facing);
-                    for (int offsetIndex = 0; offsetIndex < 2; offsetIndex++) {
-                        boolean offset = offsetIndex == 1;
-                        shapes[size.ordinal()][offsetIndex][facingIndex] =
-                                DecorShapeTransforms.transformFromNorth(
-                                        centred,
-                                        1.0D,
-                                        offset ? DecorShapeTransforms.OFFSET_DISTANCE : 0.0D,
-                                        offset ? DecorShapeTransforms.OFFSET_BASE_Y : 0.0D,
-                                        facing
-                                );
-                    }
-                }
-            }
-        }
-    }
-
     public enum Style {
         ASTRAGALOS("astragalos", "plinth_astragalos", "Astragalos", 0.603108658, 1.0, 0.602949901),
         BATHRON("bathron", "plinth_bathron", "Bathron", 0.811787311, 1.0, 0.812034223),
@@ -249,14 +212,12 @@ public final class PlinthBlock extends Block implements Waterloggable {
         private final String styleId;
         private final String resourceStem;
         private final String displayName;
-        private final Profile profile;
 
         Style(String styleId, String resourceStem, String displayName,
               double width, double height, double depth) {
             this.styleId = styleId;
             this.resourceStem = resourceStem;
             this.displayName = displayName;
-            this.profile = new Profile(width, height, depth);
         }
 
         public String styleId() {

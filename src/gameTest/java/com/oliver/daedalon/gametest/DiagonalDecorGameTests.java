@@ -127,8 +127,9 @@ public final class DiagonalDecorGameTests {
                     checkDiagonalBounds(context, straight, turned);
                     context.assertTrue(shape(context, diagonal) == turned, "Diagonal shapes must be cached");
                     var offset = shape(context, diagonal.with(StatueBlock.OFFSET, true)).getBoundingBox();
-                    var centre = (block instanceof SpartanStatueBlock
-                            ? quarterTurn(turned) : turned).getBoundingBox();
+                    var centre = turned.getBoundingBox();
+                    if (block instanceof SpartanStatueBlock) centre = new net.minecraft.util.math.Box(
+                            1-centre.maxZ, centre.minY, centre.minX, 1-centre.minZ, centre.maxY, centre.maxX);
                     double d = Math.sqrt(.5) * DecorShapeTransforms.OFFSET_DISTANCE;
                     double x = d * (facing.getOffsetX() - facing.getOffsetZ());
                     double z = d * (facing.getOffsetX() + facing.getOffsetZ());
@@ -234,35 +235,7 @@ public final class DiagonalDecorGameTests {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
     public void publishedSpartanRetainsCentredLegacyPosesAndCorrectsOnlyOffsetFronts(TestContext context) throws Exception {
-        // Frozen pre-correction collision fixture. The production Spartan
-        // profile and public helper deliberately retain their published EAST
-        // convention, although the inspected OBJ body front points south.
-        double[][] boxes = {
-                {-.16, 0, -.48, 1, .28, .24}, {-.12, .24, -.43, .80, .78, .30},
-                {-.06, .72, -.38, .74, 1.30, .41}, {-.12, 1.20, -.34, .88, 2.24, .40},
-                {-.08, 2.16, -.34, .94, 2.72, .36}, {.12, 2.66, -.26, .66, 2.96, .28},
-                {.45, 1.30, -.79, 1.16, 1.58, -.33}, {.34, 1.52, -.87, 1.21, 2.13, -.29},
-                {.28, 2.07, -.60, .87, 2.35, -.29}, {-.22, 1.55, .28, .27, 2.22, .96},
-                {-.10, .82, .31, .20, 1.24, .46}, {-.10, 1.16, .37, .20, 1.58, .60},
-                {-.10, 1.50, .49, .20, 1.92, .82}, {-.08, 1.84, .70, .22, 2.24, 1.08},
-                {0, 2.16, 1, .27, 2.51, 1.48}, {.08, 2.44, 1.36, .29, 2.77, 1.72},
-                {.15, 2.70, 1.64, .31, 3.02, 1.88}
-        };
-        VoxelShape source = VoxelShapes.empty();
-        for (double[] box : boxes) source = VoxelShapes.union(source,
-                VoxelShapes.cuboid(box[0], box[1], box[2], box[3], box[4], box[5]));
-        var constructor = StatueBlock.Profile.class.getDeclaredConstructor(Direction.class,
-                float.class, float.class, float.class, VoxelShape.class);
-        constructor.setAccessible(true);
-        var legacy = constructor.newInstance(Direction.EAST, .41134763F, .0625F, -.14984404F, source);
-        // The same frozen source boxes in their reviewed physical SOUTH frame.
-        // Correct the cardinal source frame before its diagonal approximation:
-        // rotating an already simplified diagonal AABB union can repartition
-        // its conservative boxes and is not an equivalent shape construction.
-        var inward = constructor.newInstance(Direction.SOUTH, .41134763F, .0625F, -.14984404F, source);
-        var collision = StatueBlock.Profile.class.getDeclaredMethod("collisionShapeFor",
-                StatueBlock.StatueSize.class, boolean.class, Direction.class, DecorOrientation.class);
-        collision.setAccessible(true);
+        // Freeze the published pose conventions independently of the model-derived collision geometry.
         int finishes = 0;
         int poses = 0;
         int[] legacyQuarterTurns = {3, 0, 1, 2};
@@ -279,10 +252,19 @@ public final class DiagonalDecorGameTests {
                                 && SpartanStatueBlock.rotationStepsFromEast(facing) == legacyQuarterTurns[index],
                         "Published Spartan renderer and public helper must retain their legacy turns");
                 boolean offset = state.get(StatueBlock.OFFSET);
-                VoxelShape expected = (VoxelShape) collision.invoke(offset ? inward : legacy,
-                        state.get(StatueBlock.SIZE), offset, facing, state.get(StatueBlock.ORIENTATION));
-                context.assertTrue(!VoxelShapes.matchesAnywhere(shape(context, state), expected, BooleanBiFunction.NOT_SAME),
-                        "Spartan collision must retain centred poses and follow its corrected offset front: " + state);
+                int orientation = state.get(StatueBlock.ORIENTATION).ordinal();
+                int turns = (offset ? index : legacyQuarterTurns[index]) * 2 + orientation;
+                float scale = state.get(StatueBlock.SIZE).scale();
+                float dx=(.5F-.41134763F)*scale, dz=(.5F+.14984404F)*scale;
+                double x=.5 + DecorOrientation.rotateX(dx,dz,turns);
+                double z=.5 + DecorOrientation.rotateZ(dx,dz,turns);
+                if (offset) {
+                    x += DecorOrientation.rotateX(facing.getOffsetX(),facing.getOffsetZ(),orientation) * DecorShapeTransforms.OFFSET_DISTANCE;
+                    z += DecorOrientation.rotateZ(facing.getOffsetX(),facing.getOffsetZ(),orientation) * DecorShapeTransforms.OFFSET_DISTANCE;
+                }
+                var expected = com.oliver.daedalon.block.MeshVoxelShapes.pose("statue_spartan_promachos", turns,
+                        scale, scale, scale, x, -.0625F * scale, z);
+                context.assertTrue(shape(context, state)==expected, "Spartan collision must follow its published pose: " + state);
                 assertRenderedFront(context, state);
                 poses++;
             }
@@ -316,13 +298,6 @@ public final class DiagonalDecorGameTests {
         return state.getCollisionShape(context.getWorld(), BlockPos.ORIGIN, ShapeContext.absent());
     }
 
-    private static VoxelShape quarterTurn(VoxelShape shape) {
-        VoxelShape[] result = {VoxelShapes.empty()};
-        shape.forEachBox((x0, y0, z0, x1, y1, z1) -> result[0] = VoxelShapes.union(result[0],
-                VoxelShapes.cuboid(1 - z1, y0, x0, 1 - z0, y1, x1)));
-        return result[0];
-    }
-
     private static void checkDiagonalBounds(TestContext context, VoxelShape straight, VoxelShape diagonal) {
         double[] extremes = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
         double d = Math.sqrt(.5);
@@ -333,10 +308,12 @@ public final class DiagonalDecorGameTests {
             extremes[3] = Math.max(extremes[3], .5 + d * (x1 + z1 - 1));
         });
         var box = diagonal.getBoundingBox();
-        near(context, extremes[0], box.minX, "Rotated collision minX");
-        near(context, extremes[1], box.minZ, "Rotated collision minZ");
-        near(context, extremes[2], box.maxX, "Rotated collision maxX");
-        near(context, extremes[3], box.maxZ, "Rotated collision maxZ");
+        // The diagonal is measured from triangles before voxelization. Rotating an already
+        // voxelized cardinal surface can overstate its horizontal extent by one source cell diagonal.
+        double tolerance = Math.sqrt(2) / 32 + 1e-5;
+        context.assertTrue(Math.abs(extremes[0]-box.minX)<=tolerance && Math.abs(extremes[1]-box.minZ)<=tolerance
+                && Math.abs(extremes[2]-box.maxX)<=tolerance && Math.abs(extremes[3]-box.maxZ)<=tolerance,
+                "Turned collision must follow the source surface within one cell diagonal");
         near(context, straight.getMin(Direction.Axis.Y), box.minY, "Rotation must preserve ground contact");
         near(context, straight.getMax(Direction.Axis.Y), box.maxY, "Rotation must preserve height");
     }

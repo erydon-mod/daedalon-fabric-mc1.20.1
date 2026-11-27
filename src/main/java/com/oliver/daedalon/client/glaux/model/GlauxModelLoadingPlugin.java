@@ -4,11 +4,13 @@ import com.oliver.daedalon.client.model.obj.DecorSurfaceLighting;
 import com.oliver.daedalon.client.model.obj.GlauxObjBridge;
 import com.oliver.daedalon.client.model.obj.MonopterosRenderBounds;
 import com.oliver.daedalon.glaux.GlauxBlock;
+import com.oliver.daedalon.glaux.GlauxShape;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.Baker;
@@ -35,6 +37,7 @@ import java.util.function.Supplier;
 
 public final class GlauxModelLoadingPlugin {
     private static final Identifier DISPLAY=new Identifier("daedalon","block/mesh/glaux_display");
+    private static final Identifier UPPER_BODY = new Identifier("daedalon", "block/glaux/glaux_body_upper");
     private GlauxModelLoadingPlugin() { }
     public static void register() {
         PreparableModelLoadingPlugin.register((manager,executor)->CompletableFuture.supplyAsync(()->{try{return GlauxObjBridge.prepare(manager);}catch(Exception e){throw new CompletionException(e);}},executor),(prepared,context)->{
@@ -46,23 +49,49 @@ public final class GlauxModelLoadingPlugin {
         });
     }
     private record Model(GlauxObjBridge.Prepared prepared,String kind) implements UnbakedModel {
-        @Override public Collection<Identifier> getModelDependencies(){return List.of(DISPLAY);}
+        @Override public Collection<Identifier> getModelDependencies(){return kind.equals("body_lower") ? List.of(DISPLAY, UPPER_BODY) : List.of(DISPLAY);}
         @Override public void setParents(Function<Identifier,UnbakedModel> loader) { }
         @Override public BakedModel bake(Baker baker,Function<SpriteIdentifier,Sprite> getter,ModelBakeSettings settings,Identifier modelId) {
             BakedModel metadata=baker.bake(DISPLAY,settings);
             GlauxHeadMeshes.current=prepared.heads(getter);
             BakedModel baked=prepared.staticModel(kind,metadata,getter,modelId);
-            return kind.equals("item")?baked:new Facing(baked);
+            if (kind.equals("item")) return baked;
+            BakedModel upper = kind.equals("body_lower") ? baker.bake(UPPER_BODY, settings) : null;
+            return new Facing(baked, upper);
         }
     }
     private static final class Facing implements BakedModel,FabricBakedModel {
         private final BakedModel delegate;
-        private Facing(BakedModel delegate){this.delegate=delegate;}
+        private final BakedModel upper;
+        private static final RenderContext.QuadTransform RAISE = quad -> {
+            for (int i = 0; i < 4; i++) quad.pos(i, quad.x(i), quad.y(i) + 1, quad.z(i));
+            return true;
+        };
+        private Facing(BakedModel delegate, BakedModel upper) {
+            this.delegate = delegate;
+            this.upper = upper;
+        }
         @Override public boolean isVanillaAdapter(){return false;}
         @Override public void emitBlockQuads(BlockRenderView world,BlockState state,BlockPos pos,Supplier<Random> random,RenderContext context){
-            // Reuse the established section-bounds path for the owl's slight
-            // horizontal overhang. This runs during chunk bake, never per frame.
-            MonopterosRenderBounds.mark(pos,state.getOutlineShape(world,pos).getBoundingBox());
+            BlockPos upperPos = upper != null && world != null ? pos.up() : null;
+            BlockState upperState = state.get(GlauxBlock.HALF) == DoubleBlockHalf.LOWER
+                    ? state.with(GlauxBlock.HALF, DoubleBlockHalf.UPPER) : state;
+            boolean sharedCell = upperPos != null && world.getBlockState(upperPos) != upperState;
+            MonopterosRenderBounds.mark(pos, sharedCell ? GlauxShape.bounds(state.get(GlauxBlock.FACING))
+                    : state.getOutlineShape(world, pos).getBoundingBox());
+            emitBody(world, state, pos, random, context);
+            if (sharedCell) {
+                context.pushTransform(RAISE);
+                try {
+                    if (upper instanceof Facing body) body.emitBody(world, upperState, upperPos, random, context);
+                    else ((FabricBakedModel) upper).emitBlockQuads(world, upperState, upperPos, random, context);
+                } finally {
+                    context.popTransform();
+                }
+            }
+        }
+        private void emitBody(BlockRenderView world, BlockState state, BlockPos pos, Supplier<Random> random,
+                              RenderContext context) {
             DecorSurfaceLighting.emit(world, pos, context, () -> {
                 context.pushTransform(Turn.CACHE[state.get(GlauxBlock.FACING).getHorizontal()]);
                 try {

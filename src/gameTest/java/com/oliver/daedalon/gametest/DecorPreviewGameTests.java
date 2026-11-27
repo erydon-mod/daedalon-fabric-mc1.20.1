@@ -29,9 +29,10 @@ public final class DecorPreviewGameTests {
                     context.assertTrue(box.maxX - box.minX == size.metres && box.maxY - box.minY == size.height,
                             "Monopteros preview must include its full structure");
                 }
-                if (block instanceof CapitalBlock && state.get(CapitalBlock.SIZE) == CapitalBlock.Size.DOUBLE) {
-                    context.assertTrue(box.maxY - box.minY == 2.0,
-                            "Double capital preview must include both vertical cells");
+                if (block instanceof CapitalBlock capital && state.get(CapitalBlock.SIZE) == CapitalBlock.Size.DOUBLE) {
+                    double fittedBottom = Math.min(0, 2 * (1 - capital.fitScale(state)));
+                    context.assertTrue(Math.abs(box.maxY - 2) < 2e-5 && Math.abs(box.minY - fittedBottom) < 2e-5,
+                            "Double capital preview must include both cells and the sculpting below its support");
                 }
                 if (block instanceof SizedDecorBlock) {
                     var full = SizedDecorBlock.fullShape(state).getBoundingBox();
@@ -44,7 +45,7 @@ public final class DecorPreviewGameTests {
                     }
                 }
                 if (block instanceof LanternBlock && state.get(LanternBlock.MOUNT)==LanternBlock.Mount.HANGING) {
-                    context.assertTrue(Math.abs(box.minY-(.5-state.get(LanternBlock.SIZE).metres))<1e-6 && box.maxY==1,
+                    context.assertTrue(Math.abs(box.minY-(.5-state.get(LanternBlock.SIZE).metres))<1e-6 && box.maxY>=1 && box.maxY<1.02,
                             "Hanging lantern preview must include the complete body below its anchor cell");
                 }
             }

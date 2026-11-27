@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.Sprite;
@@ -44,6 +45,39 @@ public final class GlauxRenderChecks {
         int near=inspectHeads(heads.near(),bronze),middle=inspectHeads(heads.middle(),bronze),far=inspectHeads(heads.far(),bronze);require(near>middle&&middle>far&&near<=20000&&middle<3500&&far<600,"Glaux cached LOD budgets/order failed");
         report.put("headQuads",Map.of("near",near,"middle",middle,"far",far));report.put("headCacheIdentity",System.identityHashCode(heads));report.put("headParts",Map.of("near",heads.near().size(),"middle",heads.middle().size(),"far",heads.far().size()));report.put("bodySeamAllFourFacings",true);report.put("materialPolicy","Fixed canonical bronze sprite; authored common-space UV; no Continuity requirement");return report;
     }
+    /** Live fixture: a normal owl and the same facing owl sharing its upper cell with a different block. */
+    public static int verifySharedUpperBody(MinecraftClient client, BlockPos normal, BlockPos shared) {
+        var world = Objects.requireNonNull(client.world);
+        BlockState lower = world.getBlockState(normal);
+        BlockState upper = world.getBlockState(normal.up());
+        require(lower.isOf(GlauxRegistry.BLOCK) && lower.get(GlauxBlock.HALF) == DoubleBlockHalf.LOWER
+                && upper == lower.with(GlauxBlock.HALF, DoubleBlockHalf.UPPER), "Expected a complete reference owl");
+        require(world.getBlockState(shared) == lower && !world.getBlockState(shared.up()).isOf(GlauxRegistry.BLOCK)
+                && !world.getBlockState(shared.up()).isAir(), "Expected a second owl sharing an occupied upper cell");
+        Sprite bronze = client.getSpriteAtlas(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE)
+                .apply(new Identifier("daedalon", "block/bronze"));
+        Capture base = captureAt(client, normal, bronze, 1);
+        Capture top = captureAt(client, normal.up(), bronze, 0);
+        Capture combined = captureAt(client, shared, bronze, 1);
+        require(combined.quads == base.quads + top.quads && base.quads > 0 && top.quads > 0,
+                "Sharing a block omitted or duplicated body geometry");
+        require(Math.abs(combined.minY - base.minY) < 1e-5 && Math.abs(combined.maxY - (1 + top.maxY)) < 1e-5,
+                "Shared upper body did not render at its normal height");
+        require(!base.seam.isEmpty() && base.seam.equals(top.seam) && base.seam.equals(combined.seam),
+                "Sharing a block changed the bronze mesh seam");
+        return combined.quads;
+    }
+
+    private static Capture captureAt(MinecraftClient client, BlockPos pos, Sprite bronze, int seamHeight) {
+        var state = client.world.getBlockState(pos);
+        var model = (FabricBakedModel) client.getBlockRenderManager().getModel(state);
+        Capture capture = new Capture(bronze, seamHeight);
+        model.emitBlockQuads(client.world, state, pos, () -> Random.create(0), capture.context);
+        capture.flush();
+        require(capture.transforms.isEmpty(), "Unbalanced transforms when rendering the owl");
+        return capture;
+    }
+
     private static int inspectHeads(java.util.List<GlauxHeadMeshes.Part> parts,Sprite bronze){int quads=0;for(var part:parts){float[] v=part.vertices();require(v.length%32==0,"Glaux head buffer is not complete quads");quads+=v.length/32;for(int i=0;i<v.length;i+=8){for(int j=0;j<8;j++)require(Float.isFinite(v[i+j]),"Non-finite Glaux head vertex");require(v[i+6]>=bronze.getMinU()-1e-6&&v[i+6]<=bronze.getMaxU()+1e-6&&v[i+7]>=bronze.getMinV()-1e-6&&v[i+7]<=bronze.getMaxV()+1e-6,"Glaux head UV escaped bronze sprite");double normal=v[i+3]*v[i+3]+v[i+4]*v[i+4]+v[i+5]*v[i+5];require(normal>.8&&normal<1.2,"Glaux head normal lost rigid surface orientation");}}return quads;}
     private static void require(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     private static final class Capture {

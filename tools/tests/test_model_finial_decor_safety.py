@@ -204,7 +204,7 @@ class FinialDecorSafetyTests(unittest.TestCase):
         self.assertIn("FacingDecorTransform.forState(state)", baked)
         self.assertIn("SizedDecorTransform.forState(state)", baked)
         self.assertIn("MODEL_REAR_SHIFT = -0.0540768F", facing)
-        self.assertIn("0.0,", facing)
+        self.assertIn('MeshVoxelShapes.pose("fountain_krene"', facing)
         definition = load_json(DAEDALON_ASSETS / "models/mesh/fountain_krene.json")
         self.assertEqual([0.0, 0.0, -0.0540768], definition["translate"])
         self.assertIn("GroundScaleTransform.forState(state)", baked)

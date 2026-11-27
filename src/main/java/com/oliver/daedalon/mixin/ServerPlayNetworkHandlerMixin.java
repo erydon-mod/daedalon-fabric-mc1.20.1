@@ -3,6 +3,8 @@ package com.oliver.daedalon.mixin;
 import com.oliver.daedalon.block.TallDecorPlacement;
 import com.oliver.daedalon.block.FinialBlock;
 import com.oliver.daedalon.block.FinialSupportPlacement;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.item.BlockItem;
 import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
@@ -17,6 +19,16 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 abstract class ServerPlayNetworkHandlerMixin {
     @Shadow
     public ServerPlayerEntity player;
+
+    @WrapOperation(method="onPlayerInteractBlock",at=@At(value="INVOKE",
+            target="Lnet/minecraft/util/math/Vec3d;squaredDistanceTo(Lnet/minecraft/util/math/Vec3d;)D",ordinal=0))
+    private double daedalon$reachToVisiblePiece(Vec3d eye,Vec3d centre,
+            Operation<Double> original,PlayerInteractBlockC2SPacket packet) {
+        double normal=original.call(eye,centre);
+        if (normal<=ServerPlayNetworkHandler.MAX_BREAK_SQUARED_DISTANCE) return normal;
+        var hit=packet.getBlockHitResult().getPos();
+        return TallDecorPlacement.hasVisibleRemoteSurface(player,eye,centre,hit) ? original.call(eye,hit) : normal;
+    }
 
     @Redirect(
             method = "onPlayerInteractBlock",

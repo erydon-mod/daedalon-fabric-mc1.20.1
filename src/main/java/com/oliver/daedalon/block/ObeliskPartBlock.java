@@ -69,7 +69,9 @@ public final class ObeliskPartBlock extends Block implements Waterloggable {
         return anchor == null ? VoxelShapes.empty() : ObeliskPartsGeometry.collision(world.getBlockState(anchor),
                 state.get(OFFSET_X) - 1, state.get(OFFSET_Y), state.get(OFFSET_Z) - 1);
     }
-    @Override public boolean canReplace(BlockState state, ItemPlacementContext context) { return isOrphaned(context.getWorld(), context.getBlockPos(), state); }
+    @Override public boolean canReplace(BlockState state, ItemPlacementContext context) {
+        return TallDecorPlacement.placingIntoHelper(context) || isOrphaned(context.getWorld(), context.getBlockPos(), state);
+    }
     @Override public VoxelShape getCullingShape(BlockState state, BlockView world, BlockPos pos) { return VoxelShapes.empty(); }
     // Lighting may run off-thread: these must never resolve an owner or ask for a dynamic outline.
     @Override public int getOpacity(BlockState state, BlockView world, BlockPos pos) { return 0; }
@@ -87,7 +89,8 @@ public final class ObeliskPartBlock extends Block implements Waterloggable {
         super.onBreak(world, pos, state, player);
     }
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState next, boolean moved) {
-        if (!world.isClient && !next.isOf(this)) {
+        // World.breakBlock leaves the previous fluid in the cell. Installing another block leaves the owner intact.
+        if (!world.isClient && next == state.getFluidState().getBlockState()) {
             BlockPos anchor = resolveAnchorPos(world, pos, state);
             if (anchor != null) world.breakBlock(anchor, true);
         }

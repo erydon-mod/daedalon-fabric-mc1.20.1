@@ -82,8 +82,8 @@ public final class FountainAssemblyLayout {
                 .offset(0.0D, baseY, 0.0D);
         VoxelShape plinthOutline = block.assemblyOutlineShape(plinthState, filled)
                 .offset(0.0D, baseY, 0.0D);
-        mergeIntoParts(collisionParts, plinthCollision, false);
-        mergeIntoParts(outlineParts, plinthOutline, true);
+        mergeIntoParts(collisionParts, plinthCollision);
+        mergeIntoParts(outlineParts, plinthOutline);
         maximumY = Math.max(maximumY, plinthOutline.getMax(Direction.Axis.Y));
         PlacedPlinth placedPlinth = new PlacedPlinth(plinthState, baseY, connectionY);
 
@@ -105,8 +105,8 @@ public final class FountainAssemblyLayout {
             VoxelShape bowlOutline = FountainBowlModel.outlineShape(bowlStyle, size, filled)
                     .offset(0.0D, baseY, 0.0D);
             bowls.add(new PlacedBowl(bowlStyle, size, baseY, connectionY));
-            mergeIntoParts(collisionParts, bowlCollision, false);
-            mergeIntoParts(outlineParts, bowlOutline, true);
+            mergeIntoParts(collisionParts, bowlCollision);
+            mergeIntoParts(outlineParts, bowlOutline);
             maximumY = Math.max(maximumY, bowlOutline.getMax(Direction.Axis.Y));
         }
 
@@ -136,11 +136,11 @@ public final class FountainAssemblyLayout {
         if (plinth != null) {
             PlinthBlock block = (PlinthBlock) plinth.state().getBlock();
             mergeIntoParts(updatedOutline, block.assemblyOutlineShape(plinth.state(), filled)
-                    .offset(0.0D, plinth.baseY(), 0.0D), true);
+                    .offset(0.0D, plinth.baseY(), 0.0D));
         }
         for (PlacedBowl bowl : bowls) {
             mergeIntoParts(updatedOutline, FountainBowlModel.outlineShape(bowl.style(), bowl.size(), filled)
-                    .offset(0.0D, bowl.baseY(), 0.0D), true);
+                    .offset(0.0D, bowl.baseY(), 0.0D));
         }
         return new FountainAssemblyLayout(basinStyle, basinSize, raised, plinth, bowls,
                 collisionParts, updatedOutline, maximumY);
@@ -188,8 +188,7 @@ public final class FountainAssemblyLayout {
     }
 
     static void mergeIntoParts(VoxelShape[] parts,
-                               VoxelShape shape,
-                               boolean outlineOnly) {
+                               VoxelShape shape) {
         if (shape.isEmpty()) {
             return;
         }
@@ -233,35 +232,11 @@ public final class FountainAssemblyLayout {
                             offsetZ
                     );
                     VoxelShape existing = parts[index];
-                    parts[index] = outlineOnly
-                            ? enclosingBox(existing, addition)
-                            : existing.isEmpty()
-                                    ? addition
-                                    : VoxelShapes.combine(existing, addition, BooleanBiFunction.OR);
+                    parts[index] = existing.isEmpty() ? addition
+                            : VoxelShapes.combine(existing, addition, BooleanBiFunction.OR);
                 }
             }
         }
-    }
-
-    private static VoxelShape enclosingBox(VoxelShape first, VoxelShape second) {
-        if (first.isEmpty()) {
-            return VoxelShapes.cuboid(
-                    second.getMin(Direction.Axis.X),
-                    second.getMin(Direction.Axis.Y),
-                    second.getMin(Direction.Axis.Z),
-                    second.getMax(Direction.Axis.X),
-                    second.getMax(Direction.Axis.Y),
-                    second.getMax(Direction.Axis.Z)
-            );
-        }
-        return VoxelShapes.cuboid(
-                Math.min(first.getMin(Direction.Axis.X), second.getMin(Direction.Axis.X)),
-                Math.min(first.getMin(Direction.Axis.Y), second.getMin(Direction.Axis.Y)),
-                Math.min(first.getMin(Direction.Axis.Z), second.getMin(Direction.Axis.Z)),
-                Math.max(first.getMax(Direction.Axis.X), second.getMax(Direction.Axis.X)),
-                Math.max(first.getMax(Direction.Axis.Y), second.getMax(Direction.Axis.Y)),
-                Math.max(first.getMax(Direction.Axis.Z), second.getMax(Direction.Axis.Z))
-        );
     }
 
     public record PlacedPlinth(BlockState state, double baseY, double connectionY) {

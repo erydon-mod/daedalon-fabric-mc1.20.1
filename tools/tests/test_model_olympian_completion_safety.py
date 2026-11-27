@@ -234,11 +234,9 @@ class OlympianCompletionSafetyTests(unittest.TestCase):
                 java_file = "BustBlock.java" if stem.startswith("bust_") else "ClassicalStatueBlock.java"
                 java = (JAVA_ROOT / f"block/{java_file}").read_text(encoding="utf-8")
                 subject = stem.removeprefix("bust_")
-                match = re.search(rf'{subject.upper()}\("{subject}", "[^"]+", ([\d.]+)F, ([\d.]+)F, shape\((.*?)\)\)', java, re.DOTALL)
+                match = re.search(rf'{subject.upper()}\("{subject}", "[^"]+", ([\d.]+)F, ([\d.]+)F\)', java, re.DOTALL)
                 self.assertIsNotNone(match, stem)
                 self.assertEqual(support, tuple(map(float, match.group(1, 2))))
-                values = tuple(map(float, re.findall(r"-?\d+(?:\.\d+)?", match.group(3))))
-                self.assertEqual(boxes, tuple(tuple(values[index:index + 6]) for index in range(0, len(values), 6)))
                 evidence = self.evidence["models"][stem]
                 self.assertEqual(support, (evidence["model_support_center_x"], evidence["model_support_center_z"]))
                 self.assertEqual(boxes, tuple(map(tuple, evidence["runtime_collision_boxes"])))
@@ -257,9 +255,10 @@ class OlympianCompletionSafetyTests(unittest.TestCase):
                 for expected_value, actual_value in zip(support, measured_support):
                     self.assertAlmostEqual(expected_value, actual_value, delta=1e-7)
                 self.assertAlmostEqual(evidence["fitted_three_block_height"], max(point[1] for point in fitted), delta=1e-8)
-                for point in fitted:
-                    self.assertTrue(any(all(box[axis] - 1e-5 <= point[axis] <= box[axis + 3] + 1e-5
-                                            for axis in range(3)) for box in boxes), (stem, point))
+                from decor_collision_data import grids
+                grid = grids()[stem if stem.startswith('bust_') else stem + '_statue', 0]
+                for x, y, z in fitted:
+                    self.assertTrue(grid.contains((x-.5, y, z-.5)), (stem, x, y, z))
 
     def test_portable_provenance_locks_source_counts_and_current_runtime_coordinates(self) -> None:
         self.assertIn("Oliver-authored Meshy creations", self.evidence["provenance"])

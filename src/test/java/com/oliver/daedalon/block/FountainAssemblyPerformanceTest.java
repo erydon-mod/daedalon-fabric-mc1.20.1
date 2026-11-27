@@ -23,14 +23,14 @@ final class FountainAssemblyPerformanceTest {
                         style, FountainBasinBlock.Size.LARGE, filled);
                 double base = style.basinFloorY(FountainBasinBlock.Size.LARGE);
                 VoxelShape plinth = VoxelShapes.cuboid(0.0, base, 0.0, 1.0, base + 2.0, 1.0);
-                FountainAssemblyLayout.mergeIntoParts(collision, plinth, false);
-                FountainAssemblyLayout.mergeIntoParts(outline, plinth, true);
+                FountainAssemblyLayout.mergeIntoParts(collision, plinth);
+                FountainAssemblyLayout.mergeIntoParts(outline, plinth);
                 base += 2.0;
                 for (FountainBowlModel.Size size : FountainBowlModel.sequence(FountainBowlModel.TierCount.THREE)) {
                     FountainAssemblyLayout.mergeIntoParts(collision,
-                            FountainBowlModel.collisionShape(style.bowlStyle(), size).offset(0, base, 0), false);
+                            FountainBowlModel.collisionShape(style.bowlStyle(), size).offset(0, base, 0));
                     FountainAssemblyLayout.mergeIntoParts(outline,
-                            FountainBowlModel.outlineShape(style.bowlStyle(), size, filled).offset(0, base, 0), true);
+                            FountainBowlModel.outlineShape(style.bowlStyle(), size, filled).offset(0, base, 0));
                     base += style.bowlStyle().connectionRise(size);
                 }
                 System.out.printf("FOUNTAIN_LAYOUT %s filled=%s elapsed_ms=%.3f%n",

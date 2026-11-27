@@ -38,7 +38,6 @@ public final class CapitalGameTests {
         private ItemStack held=ItemStack.EMPTY;
         private boolean sneaking;
         private Text message;
-        private int messageCount;
         WarningPlayer(MinecraftServer server,ServerWorld world) {
             super(server,world,new GameProfile(java.util.UUID.randomUUID(),"capital-warning"));
         }
@@ -46,12 +45,12 @@ public final class CapitalGameTests {
         @Override public boolean isSneaking() { return sneaking; }
         @Override public boolean shouldCancelInteraction() { return false; }
         @Override public ItemStack getStackInHand(Hand hand) { return held==null ? ItemStack.EMPTY : held; }
-        @Override public void sendMessage(Text message,boolean overlay) { this.message=message; messageCount++; }
-        @Override public void sendMessageToClient(Text message,boolean overlay) { this.message=message; messageCount++; }
+        @Override public void sendMessage(Text message,boolean overlay) { this.message=message; }
+        @Override public void sendMessageToClient(Text message,boolean overlay) { this.message=message; }
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
-    public void obstructedCapitalResizeWarnsWithoutChangingTheFootprint(TestContext context) {
+    public void allCapitalStylesCanGrowAroundEveryOccupiedCell(TestContext context) {
         var world=context.getWorld();
         BlockPos anchor=context.getAbsolutePos(new BlockPos(2,2,2));
         var player=new WarningPlayer(world.getServer(),world);
@@ -68,39 +67,34 @@ public final class CapitalGameTests {
                 world.setBlockState(anchor,capital.getDefaultState(),Block.NOTIFY_ALL);
                 BlockPos obstruction=anchor.add(x,y,z);
                 world.setBlockState(obstruction,Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
-                java.util.Map<BlockPos,BlockState> before=new java.util.HashMap<>();
-                for(int py=0;py<2;py++) for(int px=0;px<2;px++) for(int pz=0;pz<2;pz++) {
-                    BlockPos pos=anchor.add(px,py,pz); before.put(pos,world.getBlockState(pos));
-                }
-                player.held=ItemStack.EMPTY; player.sneaking=true; player.message=null; player.messageCount=0;
-                context.assertTrue(capital.onUse(world.getBlockState(anchor),world,anchor,player,Hand.MAIN_HAND,hit)==net.minecraft.util.ActionResult.FAIL,"Obstructed empty-hand resize must fail");
-                assertWarning(context,player,false);
-                before.forEach((pos,state) -> context.assertTrue(world.getBlockState(pos)==state,"Empty-hand failure changed the footprint"));
-                player.held=stick; player.sneaking=false; player.message=null; player.messageCount=0;
-                context.assertTrue(Items.DEBUG_STICK.useOnBlock(usage).isAccepted(),"Blocked debug-stick edit must be handled");
-                assertWarning(context,player,true);
-                before.forEach((pos,state) -> context.assertTrue(world.getBlockState(pos)==state,"Debug-stick failure changed the footprint"));
-                world.removeBlock(obstruction,false);
+                player.held=ItemStack.EMPTY; player.sneaking=true; player.message=null;
+                context.assertTrue(capital.onUse(world.getBlockState(anchor),world,anchor,player,Hand.MAIN_HAND,hit).isAccepted(),
+                        "A capital must grow beside existing construction");
+                context.assertTrue(player.message==null && world.getBlockState(anchor).get(CapitalBlock.SIZE)==CapitalBlock.Size.DOUBLE
+                        && world.getBlockState(obstruction).isOf(Blocks.STONE),"Empty-hand growth changed the neighbour or warned");
+                player.held=stick; player.sneaking=false; player.message=null;
                 Items.DEBUG_STICK.useOnBlock(usage);
-                context.assertTrue(world.getBlockState(anchor).get(CapitalBlock.SIZE)==CapitalBlock.Size.DOUBLE,"Clearing the obstruction must allow the same selected control to grow");
+                Items.DEBUG_STICK.useOnBlock(usage);
+                context.assertTrue(world.getBlockState(anchor).get(CapitalBlock.SIZE)==CapitalBlock.Size.DOUBLE
+                        && world.getBlockState(obstruction).isOf(Blocks.STONE), "Stick resize must retain the obstacle");
+                for(int py=0;py<2;py++) for(int px=0;px<2;px++) for(int pz=0;pz<2;pz++) {
+                    BlockPos part=anchor.add(px,py,pz);
+                    if (!part.equals(anchor) && !part.equals(obstruction))
+                        context.assertTrue(com.oliver.daedalon.block.CapitalPartBlock.isOwnedBy(world.getBlockState(part),part,anchor),
+                                "Every unobstructed capital cell must retain its owner");
+                }
                 player.held=ItemStack.EMPTY; player.sneaking=true; player.message=null;
                 capital.onUse(world.getBlockState(anchor),world,anchor,player,Hand.MAIN_HAND,hit);
-                context.assertTrue(world.getBlockState(anchor).get(CapitalBlock.SIZE)==CapitalBlock.Size.STANDARD && player.message==null,"Successful shrink must remain silent and keep cycling");
+                context.assertTrue(world.getBlockState(anchor).get(CapitalBlock.SIZE)==CapitalBlock.Size.STANDARD
+                        && world.getBlockState(obstruction).isOf(Blocks.STONE) && player.message==null,
+                        "Shrinking must preserve construction and remain silent");
+                world.removeBlock(obstruction,false);
                 world.removeBlock(anchor,false);
                 checked++;
             }
         }
         context.assertTrue(checked==42,"Cover every obstructed cell in all six styles");
         context.complete();
-    }
-
-    private static void assertWarning(TestContext context,WarningPlayer player,boolean debugStick) {
-        // Current Daedalon owns its controls before the older companion fallback.
-        Text message=player.message;
-        context.assertTrue(player.messageCount==1,"Rejected resize must send exactly one warning");
-        context.assertTrue(message!=null && message.getContent() instanceof TranslatableTextContent text
-                && text.getKey().equals("message.daedalon.capital_size_blocked"),
-                "Resize must send the localized capital warning: "+message);
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
@@ -254,8 +248,8 @@ public final class CapitalGameTests {
         BlockPos occupied = anchor.add(1, 0, 0);
         world.setBlockState(occupied, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
         world.setBlockState(anchor, large, Block.NOTIFY_ALL);
-        context.assertTrue(world.getBlockState(anchor).get(CapitalBlock.SIZE) == CapitalBlock.Size.STANDARD,
-                "Resizing must fail when a neighbouring cell is occupied");
+        context.assertTrue(world.getBlockState(anchor).get(CapitalBlock.SIZE) == CapitalBlock.Size.DOUBLE,
+                "Direct edits must support Large beside a neighbouring block");
         context.assertTrue(world.getBlockState(occupied).isOf(Blocks.STONE),
                 "Resizing must never replace a neighbouring block");
         context.complete();
@@ -321,9 +315,18 @@ public final class CapitalGameTests {
                             "A tool rotation must preserve the automatic support profile");
                     var shape = capital.shapeForCell(fitted, 0, 0, 0);
                     context.assertTrue(shape == capital.shapeForCell(fitted, 0, 0, 0), "Collar shapes must be cached across lookups");
-                    context.assertTrue(shape.getMin(Direction.Axis.X) <= width * transition.profile(size).minX()
-                                    && shape.getMax(Direction.Axis.X) >= width * transition.profile(size).maxX(),
-                            "Selection and collision must include the collar footprint");
+                    double tolerance = width / 32.0;
+                    double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+                    for (int x=0; x<width; x++) for (int z=0; z<width; z++) {
+                        var cell = capital.shapeForCell(fitted, x, 0, z);
+                        if (!cell.isEmpty()) {
+                            lo = Math.min(lo, x + cell.getMin(Direction.Axis.X));
+                            hi = Math.max(hi, x + cell.getMax(Direction.Axis.X));
+                        }
+                    }
+                    context.assertTrue(lo <= width * transition.profile(size).minX() + tolerance
+                                    && hi >= width * transition.profile(size).maxX() - tolerance,
+                            "The occupied cells together must follow the rendered collar footprint");
                     world.setBlockState(anchor, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
                     for (int x = 0; x < width; x++) for (int z = 0; z < width; z++)
                         world.setBlockState(anchor.add(x, -1, z), Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);

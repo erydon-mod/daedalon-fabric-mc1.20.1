@@ -4,6 +4,7 @@ import com.oliver.daedalon.Daedalon;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.AutomaticItemPlacementContext;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
@@ -28,6 +29,12 @@ public final class TallDecorPlacement {
     private static final int VERTICAL_SEARCH_DEPTH = 8;
 
     private TallDecorPlacement() {
+    }
+
+    /** A direct hit uses the model as a support. A placement aimed into a helper may occupy its cell. */
+    public static boolean placingIntoHelper(ItemPlacementContext context) {
+        // Automatic contexts target an exact cell and compute canReplaceExisting by calling canReplace again.
+        return context instanceof AutomaticItemPlacementContext || !context.canReplaceExisting();
     }
 
     public static ItemPlacementContext redirect(ItemPlacementContext context) {
@@ -66,12 +73,44 @@ public final class TallDecorPlacement {
         }
 
         VoxelShape outline = state.getOutlineShape(world, registeredPos, ShapeContext.absent());
-        boolean validHit = !outline.isEmpty() && containsHit(outline, registeredPos, hit);
+        boolean validHit = !outline.isEmpty() && containsHit(outline, registeredPos, hit)
+                || assemblySurfaceAt(world,registeredPos,state,hit);
         if (!validHit) {
             return vanillaDelta;
         }
 
         return clampForVanillaPacketCheck(vanillaDelta);
+    }
+
+    private static boolean assemblySurfaceAt(BlockView world,BlockPos owner,BlockState state,Vec3d hit) {
+        if (!DecorAssemblyShapes.isAssembly(state)) return false;
+        var bounds=DecorAssemblyShapes.bounds(world,owner,state).offset(owner).expand(HIT_EPSILON);
+        if (!bounds.contains(hit)) return false;
+        // A face on the integer plane belongs to either adjacent cell, whichever actually has geometry.
+        var lower=BlockPos.ofFloored(hit.x-HIT_EPSILON,hit.y-HIT_EPSILON,hit.z-HIT_EPSILON);
+        var upper=BlockPos.ofFloored(hit.x+HIT_EPSILON,hit.y+HIT_EPSILON,hit.z+HIT_EPSILON);
+        for (var cell:BlockPos.iterate(lower,upper)) {
+            var local=cell.subtract(owner);
+            var piece=DecorAssemblyShapes.part(world,owner,state,local.getX(),local.getY(),local.getZ(),true);
+            if (!piece.isEmpty() && containsHit(piece,cell,hit)) return true;
+        }
+        return false;
+    }
+
+    /** Check long, remote assembly hits against the same nearest surface the player can actually see. */
+    public static boolean hasVisibleRemoteSurface(net.minecraft.server.network.ServerPlayerEntity player,Vec3d eye,
+                                                  Vec3d centre,Vec3d hit) {
+        double centreDistance=eye.squaredDistanceTo(centre);
+        if (centreDistance<=net.minecraft.server.network.ServerPlayNetworkHandler.MAX_BREAK_SQUARED_DISTANCE) return false;
+        var world=player.getServerWorld();
+        var pos=BlockPos.ofFloored(centre);
+        var state=world.getBlockState(pos);
+        if (!DecorOverhangs.candidate(state) || eye.squaredDistanceTo(hit)>=centreDistance) return false;
+        var end=hit.add(hit.subtract(eye).normalize().multiply(.001));
+        var visible=world.raycast(new net.minecraft.world.RaycastContext(eye,end,
+                net.minecraft.world.RaycastContext.ShapeType.OUTLINE,net.minecraft.world.RaycastContext.FluidHandling.NONE,player));
+        return visible.getType()==net.minecraft.util.hit.HitResult.Type.BLOCK && visible.getBlockPos().equals(pos)
+                && visible.getPos().squaredDistanceTo(hit)<1e-5;
     }
 
     /**
@@ -89,6 +128,23 @@ public final class TallDecorPlacement {
         }
 
         VoxelShape outline = state.getOutlineShape(world, registeredPos, ShapeContext.absent());
+        if (vanillaDistance>net.minecraft.server.network.ServerPlayNetworkHandler.MAX_BREAK_SQUARED_DISTANCE
+                && DecorAssemblyShapes.isAssembly(state)) {
+            var bounds=DecorAssemblyShapes.bounds(world,registeredPos,state);
+            if (!bounds.offset(registeredPos).expand(Math.sqrt(net.minecraft.server.network.ServerPlayNetworkHandler.MAX_BREAK_SQUARED_DISTANCE)).contains(eye))
+                return vanillaDistance;
+            double shortest=vanillaDistance;
+            for (int y=(int)Math.floor(bounds.minY);y<(int)Math.ceil(bounds.maxY);y++)
+                for (int x=(int)Math.floor(bounds.minX);x<(int)Math.ceil(bounds.maxX);x++)
+                    for (int z=(int)Math.floor(bounds.minZ);z<(int)Math.ceil(bounds.maxZ);z++) {
+                        var piece=DecorAssemblyShapes.part(world,registeredPos,state,x,y,z,true);
+                        if (piece.isEmpty()) continue;
+                        var cell=Vec3d.of(registeredPos.add(x,y,z));
+                        var closest=piece.getClosestPointTo(eye.subtract(cell));
+                        if (closest.isPresent()) shortest=Math.min(shortest,closest.get().add(cell).squaredDistanceTo(eye));
+                    }
+            return shortest;
+        }
         if (outline.isEmpty()) {
             return vanillaDistance;
         }

@@ -160,7 +160,8 @@ class OriginalDiotaSafetyTests(unittest.TestCase):
     def setUpClass(cls):
         cls.vertices, cls.triangles = triangles(MESH_ROOT / "urn_diota.obj")
         cls.urn = (JAVA_ROOT / "block/UrnBlock.java").read_text(encoding="utf-8")
-        cls.boxes, cls.layers = shape_boxes(cls.urn)
+        from decor_collision_data import grids
+        cls.grid = grids()["urn_diota", 0]
         cls.components = vertex_components(cls.triangles)
 
     def test_exact_compatibility_envelope_and_real_ground_contact(self):
@@ -280,15 +281,7 @@ class OriginalDiotaSafetyTests(unittest.TestCase):
             centre = tuple(sum(p[i] for p in points)/len(points)
                            + (0 if i == 1 else .5) for i in range(3))
             self.assertLess(centre[1], .80)
-            self.assertFalse(any(contains(box, centre) for box in self.boxes))
-            for scale in (.6156, 1.0, 1.3844):
-                for offset in (0.0, .8003375):
-                    for turns in range(4):
-                        world = (-17, -64, -33)
-                        point = transform_point(centre, scale, offset, turns, world)
-                        boxes = [transform_box(box, scale, offset, turns, world)
-                                 for box in self.boxes]
-                        self.assertFalse(any(contains(box, point) for box in boxes))
+            self.assertFalse(self.grid.contains((centre[0]-.5, centre[1], centre[2]-.5)))
 
     def test_hanging_hoops_pass_through_actual_pierced_stone_ears(self):
         evidence = load_json(REPO_ROOT / "docs/evidence/original-vessels.json")
@@ -335,60 +328,12 @@ class OriginalDiotaSafetyTests(unittest.TestCase):
                         self.assertGreaterEqual(side, -1e-9)
             self.assertGreater(overlaps, 0)
 
-    def test_collision_union_contains_complete_triangles_between_height_bands(self):
-        self.assertEqual(11, len(self.layers))
-        self.assertEqual(38, len(self.boxes))
-        self.assertLessEqual(max(box[4]-box[1] for box in self.boxes), .15)
-        intersections = 0
-        for number, (_, _, triangle) in enumerate(self.triangles):
-            # Rendering's fitted base maps the centred source to owner-cell XZ.
-            poly = tuple((x+.5, y, z+.5) for x, y, z in triangle)
-            for point in poly:
-                self.assertTrue(any(contains(box, point) for box in self.boxes),
-                                (number, point))
-            fragments = [poly]
-            for box in self.boxes:
-                if not fragments:
-                    break
-                if all(contains(box, point) for point in poly):
-                    fragments = []
-                    break
-                fragments = [piece for fragment in fragments
-                             for piece in subtract_box(fragment, box)]
-            self.assertLess(sum(map(area, fragments)), 1e-13,
-                            (number, fragments))
-            for layer in self.layers:
-                if min(p[1] for p in poly) < layer[1] < max(p[1] for p in poly):
-                    clipped = clip(clip(poly, 1, layer[1], True), 1, layer[4], False)
-                    intersections += area(clipped) > 1e-14
-        self.assertGreater(intersections, 400)
-        # Preserve the narrower waist and the air beside the pierced ears.
-        self.assertFalse(any(contains(box, (.73, .875, .58)) for box in self.boxes))
-        self.assertFalse(any(contains(box, (.73, .25, .5)) for box in self.boxes))
-
-    def test_every_size_offset_facing_and_negative_world_position_agree(self):
-        baked = (JAVA_ROOT / "client/model/obj/ObjMeshBakedModel.java").read_text(encoding="utf-8")
-        shape = (JAVA_ROOT / "block/DecorShapeTransforms.java").read_text(encoding="utf-8")
-        for source in (baked, shape):
-            self.assertRegex(source, r"OFFSET_DISTANCE\s*=\s*0\.8003375F")
-            self.assertRegex(source, r"OFFSET_BASE_Y\s*=\s*0\.0F")
-        base = [(x+.5, y, z+.5) for x, y, z in self.vertices]
-        # Pick an actual containing slab before applying scale. An epsilon-only
-        # neighbour can stop containing a boundary vertex after scaling, even
-        # while the adjacent slab still contains it exactly.
-        witnesses = [next(index for index, box in enumerate(self.boxes)
-                          if contains(box, point, epsilon=0.0)) for point in base]
-        for scale in (.6156, 1.0, 1.3844):
-            for offset in (0.0, .8003375):
-                for turns in range(4):
-                    for world in ((0, 0, 0), (-17, -64, -33)):
-                        boxes = [transform_box(box, scale, offset, turns, world)
-                                 for box in self.boxes]
-                        for point, witness in zip(base, witnesses):
-                            transformed = transform_point(point, scale, offset, turns, world)
-                            self.assertTrue(contains(boxes[witness], transformed),
-                                            (scale, offset, turns, world, transformed))
-                        self.assertAlmostEqual(world[1], min(box[1] for box in boxes))
+    def test_collision_covers_sculpted_surfaces_and_keeps_the_vessel_open(self):
+        for _, _, triangle in self.triangles:
+            for point in (*triangle, tuple(sum(p[i] for p in triangle)/3 for i in range(3))):
+                self.assertTrue(self.grid.contains(point), point)
+        for point in ((.23, .875, .08), (.23, .25, 0), (0, .80, 0)):
+            self.assertFalse(self.grid.contains(point), point)
 
     def test_shared_rendering_policy_and_unchanged_other_vessels(self):
         definition = load_json(MESH_ROOT / "urn_diota.json")

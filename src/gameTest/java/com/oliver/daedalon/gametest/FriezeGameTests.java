@@ -135,7 +135,7 @@ public final class FriezeGameTests {
             world.setBlockState(diagonal,Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL);
             context.assertTrue(FriezeBlock.refresh(world,pos,state).get(FriezeBlock.JOIN)==FriezeBlock.Join.STRAIGHT,"Removing the diagonal wall must restore the straight shape");
             bounds=state.getCollisionShape(world,pos).getBoundingBox();
-            context.assertTrue(Math.max((bounds.maxX-bounds.minX),(bounds.maxZ-bounds.minZ))==1,"Collision stayed stuck as a corner");
+            context.assertTrue(Math.abs(Math.max((bounds.maxX-bounds.minX),(bounds.maxZ-bounds.minZ))-1)<1e-6,"Collision stayed stuck as a corner");
             world.setBlockState(pos,Blocks.AIR.getDefaultState(),Block.NOTIFY_ALL);
         }
         context.complete();
@@ -223,8 +223,12 @@ public final class FriezeGameTests {
         context.assertTrue(blocks.size()==58,"Missing material variants");
         for (var block:blocks) for (var state:block.getStateManager().getStates()) {
             var shape=state.getCollisionShape(world,pos); var bounds=shape.getBoundingBox();
-            context.assertTrue(bounds.minY==0 && bounds.maxY==1,"Height must be exactly 1m");
-            context.assertTrue(bounds.minX>=0 && bounds.maxX<=1 && bounds.minZ>=0 && bounds.maxZ<=1,"Geometry must remain within its owner cell");
+            // A cut Corinthian return starts up to 0.0003598m above the reference plane.
+            double lowerInset = style == FriezeBlock.Style.CORINTHIAN ? .0003598 : 0;
+            context.assertTrue(bounds.minY>=-1e-7 && bounds.minY<=lowerInset+1e-7
+                    && bounds.maxY>=.9999964 && bounds.maxY<=1+1e-7,
+                    "Carved return must meet its measured one-metre profile");
+            context.assertTrue(bounds.minX>=-1e-6 && bounds.maxX<=1+1e-6 && bounds.minZ>=-1e-6 && bounds.maxZ<=1+1e-6,"Geometry must remain within its owner cell");
         }
         for (Direction facing:Direction.Type.HORIZONTAL) for (int coordinate=-34;coordinate<=34;coordinate++) {
             BlockPos p=new BlockPos(coordinate,0,coordinate);

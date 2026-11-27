@@ -4,7 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.Items;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.DirectionProperty;
@@ -24,7 +23,7 @@ import java.util.Objects;
 /**
  * Shared placed-state and transform profile for Daedalon's multi-height statues.
  * Each statue supplies its source-facing direction, fitted-mesh support point,
- * and a hand-authored three-block collision shape.
+ * and the geometry compiled from its three-block source mesh.
  */
 public abstract class StatueBlock extends Block {
     public static final EnumProperty<DecorOrientation> ORIENTATION = DecorOrientation.PROPERTY;
@@ -77,26 +76,12 @@ public abstract class StatueBlock extends Block {
             BlockPos pos,
             ShapeContext context
     ) {
-        if (state.get(OFFSET) && context.isHolding(Items.DEBUG_STICK)) {
-            return profile.debugEditOutlineShapeFor(
-                    effectiveSize(state),
-                    state.get(FACING), state.get(ORIENTATION)
-            );
-        }
-        return profile.outlineShapeFor(
-                effectiveSize(state),
-                state.get(OFFSET),
-                state.get(FACING), state.get(ORIENTATION)
-        );
+        return profile.collisionShapeFor(effectiveSize(state), state.get(OFFSET), state.get(FACING), state.get(ORIENTATION));
     }
 
     @Override
     public VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return profile.outlineShapeFor(
-                effectiveSize(state),
-                state.get(OFFSET),
-                state.get(FACING), state.get(ORIENTATION)
-        );
+        return profile.collisionShapeFor(effectiveSize(state), state.get(OFFSET), state.get(FACING), state.get(ORIENTATION));
     }
 
     @Override
@@ -106,11 +91,7 @@ public abstract class StatueBlock extends Block {
             BlockPos pos,
             ShapeContext context
     ) {
-        return profile.collisionShapeFor(
-                effectiveSize(state),
-                state.get(OFFSET),
-                state.get(FACING), state.get(ORIENTATION)
-        );
+        return profile.collisionShapeFor(effectiveSize(state), state.get(OFFSET), state.get(FACING), state.get(ORIENTATION));
     }
 
     @Override
@@ -157,15 +138,21 @@ public abstract class StatueBlock extends Block {
             float modelSupportCenterX,
             float modelGroundContactY,
             float modelSupportCenterZ,
-            VoxelShape threeHighSourceShape
+            String mesh
     ) {
         return new Profile(
                 sourceFacing,
                 modelSupportCenterX,
                 modelGroundContactY,
                 modelSupportCenterZ,
-                threeHighSourceShape
+                mesh
         );
+    }
+
+    /** Retain the published extension point for third-party statues with explicitly supplied shapes. */
+    protected static Profile createProfile(Direction sourceFacing, float supportX, float groundY,
+                                           float supportZ, VoxelShape shape) {
+        return new Profile(sourceFacing, supportX, groundY, supportZ, shape);
     }
 
     protected static int rotationSteps(Direction sourceFacing, Direction facing) {
@@ -204,17 +191,26 @@ public abstract class StatueBlock extends Block {
         private final float modelSupportCenterX;
         private final float modelGroundContactY;
         private final float modelSupportCenterZ;
-        private final VoxelShape[][][] collisionShapes;
-        private final VoxelShape[][][] outlineShapes;
-        private final VoxelShape[][][] debugEditOutlineShapes;
+        private final String mesh;
+        private final VoxelShape suppliedShape;
+        private final java.util.Map<Integer,VoxelShape> suppliedPoses;
 
         private Profile(
                 Direction sourceFacing,
                 float modelSupportCenterX,
                 float modelGroundContactY,
                 float modelSupportCenterZ,
-                VoxelShape threeHighSourceShape
+                String mesh
         ) {
+            this(sourceFacing, modelSupportCenterX, modelGroundContactY, modelSupportCenterZ, mesh, null);
+        }
+
+        private Profile(Direction facing, float x, float y, float z, VoxelShape shape) {
+            this(facing,x,y,z,null,Objects.requireNonNull(shape));
+        }
+
+        private Profile(Direction sourceFacing, float modelSupportCenterX, float modelGroundContactY,
+                        float modelSupportCenterZ, String mesh, VoxelShape suppliedShape) {
             if (sourceFacing.getAxis().isVertical()) {
                 throw new IllegalArgumentException(
                         "Statue source facing must be horizontal"
@@ -224,10 +220,9 @@ public abstract class StatueBlock extends Block {
             this.modelSupportCenterX = modelSupportCenterX;
             this.modelGroundContactY = modelGroundContactY;
             this.modelSupportCenterZ = modelSupportCenterZ;
-            ShapeCaches shapeCaches = createShapeCaches(threeHighSourceShape);
-            this.collisionShapes = shapeCaches.collision();
-            this.outlineShapes = shapeCaches.outline();
-            this.debugEditOutlineShapes = shapeCaches.debugEditOutline();
+            this.mesh = mesh;
+            this.suppliedShape = suppliedShape;
+            this.suppliedPoses = suppliedShape == null ? null : new java.util.concurrent.ConcurrentHashMap<>();
         }
 
         public float modelSupportCenterX() {
@@ -259,142 +254,39 @@ public abstract class StatueBlock extends Block {
             return rotationStepsFromSource(facing.getOpposite());
         }
 
-        private VoxelShape collisionShapeFor(
-                StatueSize size,
-                boolean offset,
-                Direction facing, DecorOrientation orientation
-        ) {
-            return collisionShapes[size.ordinal()][offset ? 1 : 0]
-                    [horizontalIndex(facing) * 2 + orientation.ordinal()];
-        }
-
-        private VoxelShape outlineShapeFor(
-                StatueSize size,
-                boolean offset,
-                Direction facing, DecorOrientation orientation
-        ) {
-            return outlineShapes[size.ordinal()][offset ? 1 : 0]
-                    [horizontalIndex(facing) * 2 + orientation.ordinal()];
-        }
-
-        private VoxelShape debugEditOutlineShapeFor(
-                StatueSize size,
-                Direction facing, DecorOrientation orientation
-        ) {
-            return debugEditOutlineShapes[size.ordinal()][1]
-                    [horizontalIndex(facing) * 2 + orientation.ordinal()];
-        }
-
-        private ShapeCaches createShapeCaches(VoxelShape threeHighSourceShape) {
-            StatueSize[] sizes = StatueSize.values();
-            VoxelShape[][][] collision =
-                    new VoxelShape[sizes.length][2][HORIZONTAL_DIRECTIONS.length * 2];
-            VoxelShape[][][] outline =
-                    new VoxelShape[sizes.length][2][HORIZONTAL_DIRECTIONS.length * 2];
-            VoxelShape[][][] debugEditOutline =
-                    new VoxelShape[sizes.length][2][HORIZONTAL_DIRECTIONS.length * 2];
-            for (StatueSize size : sizes) {
-                VoxelShape scaled = scaleFromSupport(
-                        threeHighSourceShape,
-                        size.scale()
-                );
-                for (Direction direction : HORIZONTAL_DIRECTIONS) {
-                    VoxelShape cardinal = rotateFromSource(scaled, direction, false);
-                    VoxelShape offsetCardinal = sourceFacing == Direction.EAST
-                            ? rotateFromSource(scaled, direction, true) : cardinal;
-                    for (DecorOrientation orientation : DecorOrientation.values()) {
-                        int directionIndex = horizontalIndex(direction) * 2 + orientation.ordinal();
-                        VoxelShape centred = orientation == DecorOrientation.DIAGONAL
-                                ? DecorShapeTransforms.diagonal(cardinal) : cardinal;
-                        float offsetX = DecorOrientation.rotateX(direction.getOffsetX(), direction.getOffsetZ(), orientation.ordinal());
-                        float offsetZ = DecorOrientation.rotateZ(direction.getOffsetX(), direction.getOffsetZ(), orientation.ordinal());
-                        VoxelShape offsetPose = orientation == DecorOrientation.DIAGONAL
-                                ? DecorShapeTransforms.diagonal(offsetCardinal) : offsetCardinal;
-                        VoxelShape offset = translate(offsetPose,
-                                offsetX * DecorShapeTransforms.OFFSET_DISTANCE,
-                                DecorShapeTransforms.OFFSET_BASE_Y,
-                                offsetZ * DecorShapeTransforms.OFFSET_DISTANCE);
-                        collision[size.ordinal()][0][directionIndex] = centred;
-                        collision[size.ordinal()][1][directionIndex] = offset;
-                        outline[size.ordinal()][0][directionIndex] = centred;
-                        outline[size.ordinal()][1][directionIndex] = VoxelShapes.union(offset, DecorShapeTransforms.TARGET_POST).simplify();
-                        debugEditOutline[size.ordinal()][0][directionIndex] = centred;
-                        debugEditOutline[size.ordinal()][1][directionIndex] = VoxelShapes.union(offset, DecorShapeTransforms.DEBUG_EDIT_TARGET).simplify();
-                    }
-                }
+        private VoxelShape collisionShapeFor(StatueSize size, boolean offset, Direction facing, DecorOrientation orientation) {
+            if (suppliedShape != null) {
+                int key = ((size.ordinal()*4+horizontalIndex(facing))*2+orientation.ordinal())*2+(offset?1:0);
+                return suppliedPoses.computeIfAbsent(key, ignored -> suppliedPose(size, offset, facing, orientation));
             }
-            return new ShapeCaches(collision, outline, debugEditOutline);
-        }
-
-        private static VoxelShape translate(
-                VoxelShape shape,
-                double x,
-                double y,
-                double z
-        ) {
-            final VoxelShape[] translated = {VoxelShapes.empty()};
-            shape.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
-                    translated[0] = VoxelShapes.union(
-                            translated[0],
-                            VoxelShapes.cuboid(
-                                    minX + x,
-                                    minY + y,
-                                    minZ + z,
-                                    maxX + x,
-                                    maxY + y,
-                                    maxZ + z
-                            )
-                    )
-            );
-            return translated[0].simplify();
-        }
-
-        private VoxelShape scaleFromSupport(VoxelShape shape, double scale) {
-            final VoxelShape[] scaled = {VoxelShapes.empty()};
-            shape.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
-                    scaled[0] = VoxelShapes.union(
-                            scaled[0],
-                            VoxelShapes.cuboid(
-                                    0.5 + (minX - modelSupportCenterX) * scale,
-                                    Math.max(0.0, (minY - modelGroundContactY) * scale),
-                                    0.5 + (minZ - modelSupportCenterZ) * scale,
-                                    0.5 + (maxX - modelSupportCenterX) * scale,
-                                    Math.max(0.0, (maxY - modelGroundContactY) * scale),
-                                    0.5 + (maxZ - modelSupportCenterZ) * scale
-                            )
-                    )
-            );
-            return scaled[0];
-        }
-
-        private VoxelShape rotateFromSource(VoxelShape shape, Direction facing, boolean offset) {
-            VoxelShape rotated = shape;
-            int steps = rotationStepsForPose(facing, offset);
-            for (int step = 0; step < steps; step++) {
-                final VoxelShape[] next = {VoxelShapes.empty()};
-                rotated.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) ->
-                        next[0] = VoxelShapes.union(
-                                next[0],
-                                VoxelShapes.cuboid(
-                                        1.0 - maxZ,
-                                        minY,
-                                        minX,
-                                        1.0 - minZ,
-                                        maxY,
-                                        maxX
-                                )
-                        )
-                );
-                rotated = next[0];
+            int turns = rotationStepsForPose(facing, offset) * 2 + orientation.ordinal();
+            float scale = size.scale();
+            float dx = (.5F - modelSupportCenterX) * scale;
+            float dz = (.5F - modelSupportCenterZ) * scale;
+            double x = .5 + DecorOrientation.rotateX(dx, dz, turns);
+            double z = .5 + DecorOrientation.rotateZ(dx, dz, turns);
+            double baseY = -modelGroundContactY * scale;
+            if (offset) {
+                x += DecorOrientation.rotateX(facing.getOffsetX(), facing.getOffsetZ(), orientation.ordinal()) * DecorShapeTransforms.OFFSET_DISTANCE;
+                z += DecorOrientation.rotateZ(facing.getOffsetX(), facing.getOffsetZ(), orientation.ordinal()) * DecorShapeTransforms.OFFSET_DISTANCE;
+                baseY += DecorShapeTransforms.OFFSET_BASE_Y;
             }
-            return rotated;
+            return MeshVoxelShapes.pose(mesh, turns, scale, scale, scale, x, baseY, z);
         }
 
-        private record ShapeCaches(
-                VoxelShape[][][] collision,
-                VoxelShape[][][] outline,
-                VoxelShape[][][] debugEditOutline
-        ) {
+        private VoxelShape suppliedPose(StatueSize size, boolean offset, Direction facing, DecorOrientation orientation) {
+            float scale=size.scale();
+            VoxelShape[] scaled={VoxelShapes.empty()};
+            suppliedShape.forEachBox((a,b,c,d,e,f) -> scaled[0]=VoxelShapes.union(scaled[0], VoxelShapes.cuboid(
+                    .5+(a-modelSupportCenterX)*scale, (b-modelGroundContactY)*scale, .5+(c-modelSupportCenterZ)*scale,
+                    .5+(d-modelSupportCenterX)*scale, (e-modelGroundContactY)*scale, .5+(f-modelSupportCenterZ)*scale)));
+            VoxelShape shape=scaled[0];
+            for(int i=0;i<rotationStepsForPose(facing,offset);i++) shape=DecorShapeTransforms.rotateClockwise(shape);
+            if(orientation==DecorOrientation.DIAGONAL) shape=DecorShapeTransforms.diagonal(shape);
+            if (!offset) return shape;
+            return shape.offset(DecorOrientation.rotateX(facing.getOffsetX(),facing.getOffsetZ(),orientation.ordinal())*DecorShapeTransforms.OFFSET_DISTANCE,
+                    DecorShapeTransforms.OFFSET_BASE_Y,
+                    DecorOrientation.rotateZ(facing.getOffsetX(),facing.getOffsetZ(),orientation.ordinal())*DecorShapeTransforms.OFFSET_DISTANCE);
         }
     }
 

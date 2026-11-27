@@ -105,7 +105,7 @@ public final class RaisedFountainGameTests {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
-    public void assembledControlsRejectObstructionsAndPreserveTiersAndSavedState(TestContext context) {
+    public void assembledControlsPreserveOverlappingBuildsTiersAndSavedState(TestContext context) {
         ServerWorld world = context.getWorld();
         BlockPos anchor = context.getAbsolutePos(new BlockPos(3, 2, 3));
         ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
@@ -135,13 +135,13 @@ public final class RaisedFountainGameTests {
                 context.assertTrue(obstruction != null, "Regression needs a newly occupied raised cell: " + label);
                 world.setBlockState(obstruction, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
                 var savedComponents = basin.createNbt();
-                Map<BlockPos, BlockState> before = snapshot(world, anchor);
                 useRaisedControl(player, anchor.east());
-                context.assertTrue(world.getBlockState(anchor) == normal, "Obstructed toggle changed basin state: " + label);
+                context.assertTrue(world.getBlockState(anchor) == raised, "Raised base must be allowed beside an obstruction: " + label);
                 context.assertTrue(world.getBlockEntity(anchor) == basin && basin.createNbt().equals(savedComponents),
                         "Obstructed toggle changed paid components/controller: " + label);
-                context.assertTrue(before.equals(snapshot(world, anchor)), "Obstructed toggle changed helper cells/build: " + label);
+                context.assertTrue(world.getBlockState(obstruction).isOf(Blocks.STONE), "Raising through the neighbouring build replaced masonry: " + label);
 
+                useRaisedControl(player, anchor.east());
                 world.setBlockState(obstruction, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
                 useRaisedControl(player, anchor.east());
                 context.assertTrue(world.getBlockState(anchor) == raised, "Unobstructed debug-stick toggle failed: " + label);

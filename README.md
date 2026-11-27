@@ -56,7 +56,9 @@ python -m pip install -r requirements.txt
 ./gradlew --no-daemon check
 ```
 
-For fountain and Exedra interaction regressions, run `./gradlew --no-daemon runGameTest`.
+Run `./gradlew --no-daemon runGameTest` for placed-world interactions, including overlapping decorations,
+visible surface selection and entity movement. To run the same checks with Lithium's collision engine,
+add `-PdaedalonLithiumJar=/path/to/lithium-fabric-mc1.20.1-0.11.4.jar`.
 This loads the real server and mixins in an isolated `build/gametest` test world,
 checks repeated debug-stick and bucket edits, and writes
 `build/reports/gametest/fountains.xml`. It does not open player saves or package
@@ -79,8 +81,8 @@ bench, seat or furniture.
 Each width uses a pre-sized Blender mesh shared across all materials, with
 consistent projected texture density. This is ordinary single-block decor:
 24 states covering all eight directions, cached curved selection/collision shapes, no proxy blocks, no
-block entity and no ticking. As with other oversized single-block decor,
-placement and editing belong to its centre block rather than every outer cell.
+block entity and no ticking. The visible seat and legs can be selected across cell boundaries.
+See [building with overlapping decorations](docs/DECOR_INTERACTION.md) for picking and movement.
 
 Source provenance and exact measurements are recorded in
 `docs/evidence/exedra-source.json`.

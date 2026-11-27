@@ -25,8 +25,8 @@ final class GlauxShapeTest {
                 VoxelShape shape = GlauxShape.get(upper, facing);
                 assertSame(shape, GlauxShape.get(upper, facing));
                 assertEquals(volume(south), volume(shape), 1e-7);
-                assertEquals(0, shape.getMin(Direction.Axis.Y), 1e-7);
-                assertEquals(1, shape.getMax(Direction.Axis.Y), 1e-7);
+                assertEquals(upper ? 0 : .0012146, shape.getMin(Direction.Axis.Y), 1e-7);
+                assertEquals(upper ? .9997568 : 1, shape.getMax(Direction.Axis.Y), 1e-7);
             }
         }
     }

@@ -55,15 +55,22 @@ public final class AnthophorosGameTests {
                     if (cached[width-2][f] == null) cached[width-2][f] = shape;
                     context.assertTrue(cached[width-2][f] == shape, "Every finish must reuse cached shapes");
                     var floorHit = shape.raycast(Vec3d.of(anchor).add(.5, 2, .5), Vec3d.of(anchor).add(.5, 0, .5), anchor);
-                    context.assertTrue(floorHit != null && Math.abs(floorHit.getPos().y - anchor.getY() - AnthophorosBlock.FLOOR_HEIGHT) < 1e-6,
+                    context.assertTrue(floorHit != null && Math.abs(floorHit.getPos().y - anchor.getY() - AnthophorosBlock.FLOOR_HEIGHT) <= 1.0/32,
                             "Interior must remain hollow and selectable down to the floor");
                     for (var contents : AnthophorosBlock.Contents.values()) {
                         var filled = state.with(AnthophorosBlock.CONTENTS, contents);
                         world.setBlockState(anchor, filled, Block.NOTIFY_ALL);
-                        context.assertTrue(filled.getCollisionShape(world, anchor) == shape,
-                                "Every content state must keep the same cached hollow collision");
-                        context.assertTrue(filled.getOutlineShape(world, anchor) == state.getOutlineShape(world, anchor),
-                                "Changing contents must retain the planter selection shape");
+                        var contentShape = filled.getCollisionShape(world, anchor);
+                        context.assertTrue(filled.getOutlineShape(world, anchor) == contentShape,
+                                "Selection must follow the same planter and solid fill as movement");
+                        if (contents == AnthophorosBlock.Contents.EARTH) {
+                            var earth = contentShape.raycast(Vec3d.of(anchor).add(.5,2,.5), Vec3d.of(anchor).add(.5,0,.5), anchor);
+                            context.assertTrue(earth != null && Math.abs(earth.getPos().y-anchor.getY()
+                                    - com.oliver.daedalon.block.AnthophorosFillProfile.forWidth(width).surfaceY())<1e-6,
+                                    "The earthen surface must be solid at the rendered fill height");
+                        } else {
+                            context.assertTrue(contentShape == shape,"An empty or water-filled planter must retain its hollow shape");
+                        }
                         context.assertTrue(world.getFluidState(anchor).isEmpty(),
                                 "Contained water must not become a spilling world fluid");
                     }

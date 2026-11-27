@@ -45,8 +45,10 @@ public final class DebugControlGameTests {
             else if (block instanceof SizedDecorBlock) expected = List.of("size", "offset", "facing");
             else if (block instanceof StatueBlock || block instanceof UrnBlock) expected = List.of("size", "offset", "facing");
             else if (block instanceof PlinthBlock) expected = List.of("size", "offset", "facing", "waterlogged");
+            else if (block instanceof LouterionBasinBlock) expected = List.of("size", "waterlogged");
             else if (block instanceof FountainBasinBlock) expected = List.of("size", "raised_base", "waterlogged");
             else if (block instanceof HedraBlock) expected = List.of("width", "orientation");
+            else if (block instanceof AnthophorosBlock) expected = List.of("width", "facing", "contents");
             else if (block instanceof BenchBlock) expected = List.of("width", "facing");
             else if (block instanceof MonopterosBlock) expected = List.of("diameter");
             else if (block instanceof CorbelBlock) expected = List.of("size", "facing");
@@ -58,7 +60,7 @@ public final class DebugControlGameTests {
                         ? List.of("facing", "pattern", "manual_corner", "join") : List.of("facing", "manual_corner", "join");
                 context.assertTrue(controls(state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER)).equals(manual),
                         "Manual frieze joins must follow facing/pattern: " + Registries.BLOCK.getId(block));
-            } else if (block instanceof FacingDecorBlock) expected = List.of("facing");
+            } else if (block instanceof FacingDecorBlock || block instanceof com.oliver.daedalon.glaux.GlauxBlock) expected = List.of("facing");
             else expected = List.of();
             context.assertTrue(actual.equals(expected), "Unexpected controls for " + Registries.BLOCK.getId(block)
                     + ": expected " + expected + ", got " + actual);
@@ -217,7 +219,9 @@ public final class DebugControlGameTests {
         Vec3d sample = new Vec3d(0.5, 0.5, 0.5)
                 .add(end.multiply(0.5 - depth * 0.2))
                 .add(otherEnd.multiply(0.5 - depth * 0.8));
-        return state.getCollisionShape(world, pos).getBoundingBoxes().stream().anyMatch(box -> box.contains(sample));
+        // Some reliefs are thinner at mid-height. A vertical ray tests the selected arm across its full carved profile.
+        return state.getCollisionShape(world, pos).raycast(Vec3d.of(pos).add(sample).add(0, 1, 0),
+                Vec3d.of(pos).add(sample).add(0, -1, 0), pos) != null;
     }
 
     private static List<String> controls(BlockState state) {

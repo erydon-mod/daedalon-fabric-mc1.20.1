@@ -480,7 +480,7 @@ public final class FinialGameTests {
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
-    public void fullFootprintIsCheckedBeforeLargePlacementAndStandalonePlacementStaysAvailable(TestContext context) {
+    public void largePlacementPreservesIntrudingBlocksAndRespectsBuildHeight(TestContext context) {
         var world=context.getWorld();
         var player=context.createMockCreativeServerPlayerInWorld();
         BlockPos support=context.getAbsolutePos(new BlockPos(4,3,4)),owner=support.up();
@@ -492,19 +492,18 @@ public final class FinialGameTests {
         stack.getOrCreateSubNbt("BlockStateTag").putString("size","large");
         player.setStackInHand(Hand.MAIN_HAND,stack);
         var hit=new BlockHitResult(Vec3d.ofCenter(support),Direction.UP,support,false);
-        context.assertTrue(!stack.useOnBlock(new ItemUsageContext(player,Hand.MAIN_HAND,hit)).isAccepted()
-                && world.getBlockState(owner).isAir() && world.getBlockState(owner.up()).isOf(Blocks.STONE),
-                "Blocked Large placement must not leave a partial finial or replace another block");
+        context.assertTrue(stack.useOnBlock(new ItemUsageContext(player,Hand.MAIN_HAND,hit)).isAccepted()
+                && world.getBlockState(owner).isOf(block) && world.getBlockState(owner.up()).isOf(Blocks.STONE),
+                "Large finials must place beside an existing obstruction without replacing it");
         world.removeBlock(owner.up(),false);
-        context.assertTrue(stack.useOnBlock(new ItemUsageContext(player,Hand.MAIN_HAND,hit)).isAccepted(),"Cleared footprint must accept Large");
         var placed=world.getBlockState(owner);
         context.assertTrue(!FinialSupportPlacement.isClear(placed,world,new BlockPos(owner.getX(),world.getTopY()-1,owner.getZ())),
                 "Full Large bounds must respect build height");
         world.removeBlock(owner,false);
         world.setBlockState(support,coping.with(FinialCopingFixture.POST,true),Block.NOTIFY_ALL);
         var small=FinialSupportPlacement.fitted(block.getDefaultState(),world,support);
-        context.assertTrue(!FinialSupportPlacement.isClear(small,world,owner),
-                "Mounting must reject a post above its top plane inside the support cell");
+        context.assertTrue(FinialSupportPlacement.isClear(small,world,owner),
+                "A decorative mounting may overlap a coping post");
         world.setBlockState(support,Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
         context.assertTrue(stack.useOnBlock(new ItemUsageContext(player,Hand.MAIN_HAND,hit)).isAccepted()
                 && world.getBlockState(owner).get(FinialBlock.SUPPORT)==FinialSupport.Profile.NONE,
@@ -556,7 +555,7 @@ public final class FinialGameTests {
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
-    public void blockedDebugStickGrowthWarnsAndKeepsTheCompleteFinialFootprint(TestContext context) {
+    public void debugStickGrowthPreservesIntrudingBlocks(TestContext context) {
         var world=context.getWorld();
         BlockPos support=context.getAbsolutePos(new BlockPos(4,3,4)),owner=support.up();
         var player=new WarningPlayer(world.getServer(),world);
@@ -573,18 +572,12 @@ public final class FinialGameTests {
             world.setBlockState(owner,small,Block.NOTIFY_ALL);
             world.setBlockState(owner.up(),Blocks.STONE.getDefaultState(),Block.NOTIFY_ALL);
             player.message=null;
-            context.assertTrue(Items.DEBUG_STICK.useOnBlock(usage).isAccepted(),"Blocked finial edit must be handled");
-            context.assertTrue(player.message!=null && player.message.getContent() instanceof TranslatableTextContent text
-                            && text.getKey().equals("message.daedalon.finial_size_blocked"),"Blocked growth must warn with the localized finial message");
-            context.assertTrue(world.getBlockState(owner)==small && world.getBlockState(owner.up()).isOf(Blocks.STONE),
-                    "Blocked growth must preserve the finial and obstruction");
-            world.removeBlock(owner.up(),false);
-            player.message=null;
-            Items.DEBUG_STICK.useOnBlock(usage);
+            context.assertTrue(Items.DEBUG_STICK.useOnBlock(usage).isAccepted(), "Finial size edit must be handled");
             context.assertTrue(world.getBlockState(owner).get(TwoSizeDecorBlock.SIZE)==TwoSizeDecorBlock.Size.LARGE
-                    && !(player.message!=null && player.message.getContent() instanceof TranslatableTextContent text
-                    && text.getKey().equals("message.daedalon.finial_size_blocked")),
-                    "Cleared footprint must grow using the same selected size control without a blocked-size warning");
+                    && world.getBlockState(owner.up()).isOf(Blocks.STONE), "Growth must preserve the neighbouring block");
+            context.assertTrue(player.message!=null && player.message.getContent() instanceof TranslatableTextContent text
+                    && text.getKey().equals("item.minecraft.debug_stick.update"), "Growth should report the selected size");
+            world.removeBlock(owner.up(),false);
             Items.DEBUG_STICK.useOnBlock(usage);
             context.assertTrue(world.getBlockState(owner).get(TwoSizeDecorBlock.SIZE)==TwoSizeDecorBlock.Size.SMALL,
                     "Successful resize must keep cycling");
@@ -606,13 +599,23 @@ public final class FinialGameTests {
             var large=finial.getDefaultState().with(TwoSizeDecorBlock.SIZE,TwoSizeDecorBlock.Size.LARGE)
                     .with(FinialBlock.SUPPORT,profile).with(FinialBlock.FACING,Direction.EAST);
             world.setBlockState(owner,large,Block.NOTIFY_LISTENERS);
-            var fit=FinialSupport.fit(large,finial.style());
-            var box=large.getOutlineShape(world,owner).getBoundingBox();
-            // A side ray through the extreme AIR overhang (or the lowest steep base cell).
-            double localY=profile==FinialSupport.Profile.COPING_STEEP_UPPER_OFFSET ? box.minY+.025 : fit.bodyY()+.5;
-            double localX=profile==FinialSupport.Profile.COPING_STEEP_UPPER_OFFSET ? box.maxX-.025 : box.minX+.025;
-            double localZ=fit.centreZ();
-            Vec3d through=Vec3d.of(owner).add(localX,localY,localZ);
+            var largeShape=large.getOutlineShape(world,owner);
+            var smallShape=large.with(TwoSizeDecorBlock.SIZE,TwoSizeDecorBlock.Size.SMALL).getOutlineShape(world,owner);
+            Vec3d through=null;
+            findSurface: for (var box:largeShape.getBoundingBoxes()) for (double fx:new double[]{.01,.5,.99})
+                for (double fy:new double[]{.01,.5,.99}) {
+                    var sample=Vec3d.of(owner).add(box.minX+(box.maxX-box.minX)*fx,
+                            box.minY+(box.maxY-box.minY)*fy,box.getCenter().z);
+                    var sampleCell=BlockPos.ofFloored(sample);
+                    if (Math.abs(sampleCell.getX()-owner.getX())<2 && owner.getY()-sampleCell.getY()<3) continue;
+                    var from=sample.add(0,0,-2);
+                    var to=sample.add(0,0,2);
+                    if (largeShape.raycast(from,to,owner)!=null && smallShape.raycast(from,to,owner)==null) {
+                        through=sample;
+                        break findSurface;
+                    }
+                }
+            context.assertTrue(through!=null,"Large finial needs a real cross-cell silhouette beyond the old lookup radius "+profile);
             Vec3d start=through.add(0,0,-2),end=through.add(0,0,2);
             BlockPos cell=BlockPos.ofFloored(through);
             world.setBlockState(cell,Blocks.AIR.getDefaultState(),Block.NOTIFY_LISTENERS);

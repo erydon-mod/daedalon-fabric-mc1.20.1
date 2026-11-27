@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 
 from daedalon_test_support import (
@@ -186,7 +187,7 @@ class ClassicalStatueBatchSafetyTests(unittest.TestCase):
             JAVA_ROOT / "client/model/obj/ObjMeshBakedModel.java"
         ).read_text(encoding="utf-8")
 
-        self.assertEqual(21, block.count("F, shape("))
+        self.assertEqual(21, len(re.findall(r'[A-Z_]+\("[a-z_]+", "[^"]+", [\d.]+F, [\d.]+F\)', block)))
         self.assertIn("Direction.NORTH", block)
         self.assertIn("return createProfile(", block)
         self.assertIn("new ClassicalStatueBlock(decorSettings(), style)", registrations)

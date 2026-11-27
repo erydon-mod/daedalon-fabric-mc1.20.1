@@ -12,8 +12,6 @@ import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldView;
 
@@ -169,55 +167,12 @@ public final class FinialSupportPlacement {
         return value==null ? "" : value.toString();
     }
 
-    public static boolean isClear(BlockState state,WorldView world,BlockPos owner) {
-        if(!(state.getBlock() instanceof FinialBlock finial)) return true;
-        var shape=finial.getCollisionShape(state,world,owner,ShapeContext.absent());
-        var fit=FinialSupport.fit(state,finial.style());
-        var bounds=shape.getBoundingBox().offset(owner);
-        BlockPos support=supportPos(state,owner);
-        for(int y=(int)Math.floor(bounds.minY);y<(int)Math.ceil(bounds.maxY);y++)
-            for(int x=(int)Math.floor(bounds.minX);x<(int)Math.ceil(bounds.maxX);x++)
-                for(int z=(int)Math.floor(bounds.minZ);z<(int)Math.ceil(bounds.maxZ);z++) {
-                    BlockPos cell=new BlockPos(x,y,z);
-                    if(world.isOutOfHeightLimit(cell) || !world.getWorldBorder().contains(cell)) return false;
-                    BlockState existing=world.getBlockState(cell);
-                    if(existing.isReplaceable() || cell.equals(owner) && existing.isOf(finial)) continue;
-                    var obstruction=existing.getCollisionShape(world,cell,ShapeContext.absent());
-                    if(obstruction.isEmpty()) continue;
-                    // Shapes can extend outside their registered cell; test the actual geometry.
-                    var localObstruction=obstruction.offset(x-owner.getX(),y-owner.getY(),z-owner.getZ());
-                    if(!VoxelShapes.matchesAnywhere(shape,localObstruction,BooleanBiFunction.AND)) continue;
-                    if(fit.mounted() && (cell.equals(support) || coplanarCoping(state,world,owner,cell,fit))
-                            && onlyTouchesMountingPlane(shape,localObstruction,fit)) continue;
-                    return false;
-                }
-        return true;
-    }
-
-    private static boolean coplanarCoping(BlockState finial,BlockView world,BlockPos owner,BlockPos cell,FinialSupport.Fit fit) {
-        BlockState found=world.getBlockState(cell);
-        if(!isCoping(found)) return false;
-        var state=fitted(finial,world,cell);
-        var other=FinialSupport.fit(state,((FinialBlock)finial.getBlock()).style());
-        if(!other.mounted() || Math.abs(other.gradientX()-fit.gradientX())>1e-6
-                || Math.abs(other.gradientZ()-fit.gradientZ())>1e-6) return false;
-        double px=other.centreX()+cell.getX()-owner.getX(),pz=other.centreZ()+cell.getZ()-owner.getZ();
-        double atCentre=other.planeY()+cell.getY()+1-owner.getY()
-                +other.gradientX()*(fit.centreX()-px)+other.gradientZ()*(fit.centreZ()-pz);
-        return Math.abs(atCentre-fit.planeY())<1e-6;
-    }
-
-    private static boolean onlyTouchesMountingPlane(net.minecraft.util.shape.VoxelShape shape,
-            net.minecraft.util.shape.VoxelShape obstruction,FinialSupport.Fit fit) {
-        // Both existing support slopes and the fitted stub use 1/32-cell stair approximations.
-        // Permit their conservative contact overlap, but reject posts above the actual plane.
-        double tolerance=(Math.abs(fit.gradientX())+Math.abs(fit.gradientZ()))*(1+fit.baseWidth())/32+1e-6;
-        var contact=VoxelShapes.combineAndSimplify(shape,obstruction,BooleanBiFunction.AND);
-        for(var box:contact.getBoundingBoxes()) {
-            double minimum=Math.min(Math.min(fit.bottom(box.minX,box.minZ),fit.bottom(box.minX,box.maxZ)),
-                    Math.min(fit.bottom(box.maxX,box.minZ),fit.bottom(box.maxX,box.maxZ)));
-            if(box.maxY>minimum+tolerance) return false;
-        }
-        return true;
+    public static boolean isClear(BlockState state, WorldView world, BlockPos owner) {
+        if (!(state.getBlock() instanceof FinialBlock finial)) return true;
+        var bounds = finial.getOutlineShape(state, world, owner, ShapeContext.absent()).getBoundingBox().offset(owner);
+        BlockPos min = BlockPos.ofFloored(bounds.minX, bounds.minY, bounds.minZ);
+        BlockPos max = BlockPos.ofFloored(Math.ceil(bounds.maxX) - 1, Math.ceil(bounds.maxY) - 1, Math.ceil(bounds.maxZ) - 1);
+        return !world.isOutOfHeightLimit(min) && !world.isOutOfHeightLimit(max)
+                && world.getWorldBorder().contains(min) && world.getWorldBorder().contains(max);
     }
 }

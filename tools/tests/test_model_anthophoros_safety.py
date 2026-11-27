@@ -58,7 +58,11 @@ class AnthophorosSafetyTests(unittest.TestCase):
     def test_hollow_shell_covers_mesh_without_runtime_work(self):
         source = (JAVA_ROOT/'block/AnthophorosBlock.java').read_text()
         self.assertIn('extends BenchBlock', source)
-        self.assertIn('private static final VoxelShape[][] SHAPES', source)
+        from decor_collision_data import grids
+        for width in (2, 3, 4):
+            grid = grids()[f'anthophoros_{width}m', 0]
+            self.assertFalse(grid.contains((0, .8, 0)))
+            self.assertTrue(grid.contains((0, .1, 0)))
         for forbidden in ('BlockEntity', 'scheduledTick(', 'getTicker(', 'getStateForNeighborUpdate('):
             self.assertNotIn(forbidden, source)
         for width in (2,3,4):

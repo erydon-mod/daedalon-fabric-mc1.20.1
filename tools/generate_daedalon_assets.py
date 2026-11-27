@@ -34,9 +34,6 @@ STATIC_LANGUAGE_ENTRIES = {
         "message.erydon_family.resource_packs.open_curseforge": (
             "Open the ERYDON CurseForge projects page"
         ),
-        "message.daedalon.fountain_basin_size_blocked": (
-            "Not enough clear space for that fountain size"
-        ),
         "message.daedalon.fountain_plinth_added": "Fountain plinth added",
         "tooltip.daedalon.fountain.raised_base": "Debug stick: Raised base lifts the whole fountain by one block.",
         "tooltip.daedalon.fountain.raised_base_water": "When waterlogged, water can surround the lower base.",
@@ -46,9 +43,6 @@ STATIC_LANGUAGE_ENTRIES = {
             "Right-click a fountain basin repeatedly with the same plinth to add its base and bowls."
         ),
         "message.daedalon.fountain_bowl_added": "Fountain bowl added",
-        "message.daedalon.fountain_assembly_blocked": (
-            "Not enough clear space for that fountain piece"
-        ),
         "message.daedalon.fountain_assembly_complete": "This fountain is complete",
         "message.daedalon.fountain_plinth_mismatch": (
             "Use the same plinth to continue this fountain"
@@ -69,9 +63,6 @@ STATIC_LANGUAGE_ENTRIES = {
         "message.erydon_family.resource_packs.open_curseforge": (
             "Die ERYDON-Projektseite auf CurseForge öffnen"
         ),
-        "message.daedalon.fountain_basin_size_blocked": (
-            "Nicht genug freier Platz für diese Brunnengröße"
-        ),
         "message.daedalon.fountain_plinth_added": "Brunnensockel hinzugefügt",
         "tooltip.daedalon.fountain.raised_base": "Debug-Stab: Erhöhter Sockel hebt den ganzen Brunnen um einen Block.",
         "tooltip.daedalon.fountain.raised_base_water": "Bei Wasserfüllung kann Wasser den unteren Sockel umgeben.",
@@ -81,9 +72,6 @@ STATIC_LANGUAGE_ENTRIES = {
             "Klicke ein Brunnenbecken wiederholt mit demselben Sockel rechts an, um Sockel und Schalen hinzuzufügen."
         ),
         "message.daedalon.fountain_bowl_added": "Brunnenschale hinzugefügt",
-        "message.daedalon.fountain_assembly_blocked": (
-            "Nicht genug freier Platz für dieses Brunnenteil"
-        ),
         "message.daedalon.fountain_assembly_complete": "Dieser Brunnen ist vollständig",
         "message.daedalon.fountain_plinth_mismatch": (
             "Verwende denselben Sockel, um diesen Brunnen weiterzubauen"
@@ -104,9 +92,6 @@ STATIC_LANGUAGE_ENTRIES = {
         "message.erydon_family.resource_packs.open_curseforge": (
             "Abrir la página de proyectos de ERYDON en CurseForge"
         ),
-        "message.daedalon.fountain_basin_size_blocked": (
-            "No hay suficiente espacio libre para ese tamaño de fuente"
-        ),
         "message.daedalon.fountain_plinth_added": "Pedestal de fuente añadido",
         "tooltip.daedalon.fountain.raised_base": "Palo de depuración: Base elevada sube toda la fuente un bloque.",
         "tooltip.daedalon.fountain.raised_base_water": "Si está anegada, el agua puede rodear la base inferior.",
@@ -116,9 +101,6 @@ STATIC_LANGUAGE_ENTRIES = {
             "Haz clic derecho varias veces en una pila de fuente con el mismo pedestal para añadir su base y cuencos."
         ),
         "message.daedalon.fountain_bowl_added": "Cuenco de fuente añadido",
-        "message.daedalon.fountain_assembly_blocked": (
-            "No hay suficiente espacio libre para esa pieza de fuente"
-        ),
         "message.daedalon.fountain_assembly_complete": "Esta fuente está completa",
         "message.daedalon.fountain_plinth_mismatch": (
             "Usa el mismo pedestal para continuar esta fuente"
@@ -1428,16 +1410,6 @@ def generate_languages(
                 "Standardmäßig Hell (15). Debug-Stab Licht: Gedimmt (10), Hell (15), Aus.",
                 "Luz Brillante (15) por defecto. Palo de depuración Luz: Baja (10), Brillante (15), Apagado.",
             ),
-            "message.daedalon.lantern_size_blocked": (
-                "Not enough clear space for that lantern size.",
-                "Nicht genug freier Platz für diese Laternengröße.",
-                "No hay espacio libre suficiente para ese tamaño de farol.",
-            ),
-            "message.daedalon.lantern_mount_blocked": (
-                "Not enough clear space for that lantern mount.",
-                "Nicht genug freier Platz für diese Laternenmontage.",
-                "No hay espacio libre suficiente para ese montaje del farol.",
-            ),
         }.items():
             entries[key] = labels[language_index]
         for finish, labels in {
@@ -1513,26 +1485,6 @@ def generate_languages(
         entries["property.daedalon.capital_size"] = size_labels[0]
         for size, label in zip(("standard", "double"), size_labels[1:]):
             entries[f"option.daedalon.capital.size.{size}"] = label
-        entries["message.daedalon.capital_size_blocked"] = {
-            "en_us": "Not enough clear space for a Large capital (2×2×2 blocks).",
-            "de_de": "Nicht genug freier Platz für ein großes Kapitell (2×2×2 Blöcke).",
-            "es_es": "No hay espacio libre suficiente para un capitel grande (2×2×2 bloques).",
-        }[language]
-        entries["message.daedalon.monopteros_size_blocked"] = {
-            "en_us": "Not enough clear space for this dome diameter.",
-            "de_de": "Nicht genug freier Platz für diesen Kuppeldurchmesser.",
-            "es_es": "No hay suficiente espacio libre para este diámetro de cúpula.",
-        }[language]
-        entries["message.daedalon.obelisk_size_blocked"] = {
-            "en_us": "Not enough clear space for that obelisk size or position.",
-            "de_de": "Nicht genug freier Platz für diese Obeliskengröße oder Position.",
-            "es_es": "No hay suficiente espacio libre para ese tamaño o posición del obelisco.",
-        }[language]
-        entries["message.daedalon.finial_size_blocked"] = {
-            "en_us": "Not enough clear space for that finial size.",
-            "de_de": "Nicht genug freier Platz für diese Größe des Zierelements.",
-            "es_es": "No hay espacio libre suficiente para ese tamaño de remate.",
-        }[language]
         for family in families:
             for material in MATERIALS:
                 ids = family_block_ids(family)

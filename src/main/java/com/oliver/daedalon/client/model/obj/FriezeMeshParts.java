@@ -24,16 +24,11 @@ final class FriezeMeshParts {
         for (FriezeBlock.Join join : FriezeBlock.Join.values()) {
             int j=join.ordinal();
             for (int phase=0;phase<sections;phase++) {
-                primary[j][phase]=require(parts, join == FriezeBlock.Join.STRAIGHT ? "straight_"+phase
-                        : join.asString()+"_primary_"+phase);
-                if (j != 0) secondary[j][phase]=require(parts,join.asString()+"_secondary_"+phase);
+                primary[j][phase] = require(parts, FriezeBlock.component(join, 0, phase));
+                if (j != 0) secondary[j][phase] = require(parts, FriezeBlock.component(join, 1, phase));
+                firstCap[j][phase] = require(parts, FriezeBlock.component(join, 2, phase));
+                secondCap[j][phase] = require(parts, FriezeBlock.component(join, 3, phase));
             }
-        }
-        String[] first={"cap_left","cap_right","cap_left","cap_left","cap_right"};
-        String[] second={"cap_right","cap_east_low","cap_west_high","cap_east_high","cap_west_low"};
-        for (int i=0;i<5;i++) for (int phase=0;phase<sections;phase++) {
-            firstCap[i][phase]=require(parts,first[i]+"_"+phase);
-            secondCap[i][phase]=require(parts,second[i]+"_"+phase);
         }
     }
 

@@ -1,7 +1,6 @@
 package com.oliver.daedalon.block;
 
 import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -16,17 +15,18 @@ public final class LanternRaycast {
         // hit in a later DDA cell must not skip an opaque cell in between.
         if(best!=null && best.getBlockPos().equals(cell) && !contains(cell,best.getPos())
                 && wallPart(world,cell,cellState)) best=null;
-        for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) {
-            if(dx==0 && dz==0) continue;
-            BlockPos neighbor=cell.add(dx,0,dz);BlockState state=world.getBlockState(neighbor);
-            BlockPos anchor=state.getBlock() instanceof LanternPartBlock?LanternPartBlock.resolveAnchorPos(world,neighbor,state):neighbor;
-            if(anchor==null) continue;
-            BlockState owner=anchor.equals(neighbor)?state:world.getBlockState(anchor);
+        // Detached previews have no chunk index. Search just the bounded wall-lantern footprint.
+        for(int dx=-1;dx<=1;dx++) for(int dy=-1;dy<=1;dy++) for(int dz=-1;dz<=1;dz++) {
+            BlockPos anchor=cell.add(dx,dy,dz);
+            BlockState owner=world.getBlockState(anchor);
             if(!(owner.getBlock() instanceof LanternBlock) || owner.get(LanternBlock.MOUNT)!=LanternBlock.Mount.WALL) continue;
-            var shape=state.getOutlineShape(world,neighbor,ShapeContext.absent());
+            var shape=DecorAssemblyShapes.part(world,anchor,owner,-dx,-dy,-dz,true);
             if(shape.isEmpty()) continue;
-            var hit=shape.raycast(start,end,neighbor);
-            if(hit!=null && contains(cell,hit.getPos()) && (best==null || hit.getPos().squaredDistanceTo(start)<best.getPos().squaredDistanceTo(start))) best=hit;
+            var hit=shape.raycast(start,end,cell);
+            if(hit!=null && contains(cell,hit.getPos()) && (best==null || hit.getPos().squaredDistanceTo(start)<best.getPos().squaredDistanceTo(start))) {
+                BlockPos helper=anchor.withY(cell.getY());
+                best=hit.withBlockPos(DecorAssemblyShapes.isOwnedHelper(world.getBlockState(helper),helper,anchor,owner)?helper:anchor);
+            }
         }
         return best;
     }
