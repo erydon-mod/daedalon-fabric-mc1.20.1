@@ -45,20 +45,31 @@ public final class FountainParticles {
         });
         ClientBlockEntityEvents.BLOCK_ENTITY_LOAD.register((entity, loadedWorld) -> {
             if (entity instanceof FountainBasinBlockEntity basin) {
-                useWorld(loadedWorld);
-                for (Source source : SOURCES) if (source.basin == basin) return;
-                SOURCES.add(new Source(basin));
+                MinecraftClient client = MinecraftClient.getInstance();
+                client.execute(() -> {
+                    if (client.world != loadedWorld || basin.isRemoved()) return;
+                    useWorld(loadedWorld);
+                    for (Source source : SOURCES) if (source.basin == basin) return;
+                    SOURCES.add(new Source(basin));
+                });
             }
         });
         ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((entity, unloadedWorld) -> {
-            if (world != unloadedWorld) return;
-            SOURCES.removeIf(source -> {
-                if (source.basin != entity) return false;
-                source.valid = false;
-                return true;
-            });
+            if (entity instanceof FountainBasinBlockEntity basin) {
+                MinecraftClient.getInstance().execute(() -> {
+                    if (world != unloadedWorld) return;
+                    SOURCES.removeIf(source -> {
+                        if (source.basin != basin) return false;
+                        source.valid = false;
+                        return true;
+                    });
+                });
+            }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> useWorld(null));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+            // The network callback for a departed world can arrive after the next connection has loaded.
+            if (client.world == null || client.getNetworkHandler() == handler) useWorld(null);
+        }));
         ClientTickEvents.END_CLIENT_TICK.register(FountainParticles::tick);
     }
 
