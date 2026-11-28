@@ -8,6 +8,10 @@ Movement follows the stone, metal or glass surface, including where it crosses a
 
 Aim at the visible part you want. When a decoration and another block share a cell, Minecraft picks the nearest surface along the crosshair. An exact tie selects the block registered in that cell. A visible overhang can be selected and edited even when its control block is in a different cell. Missing or unloaded owners contribute no surface. Axiom's editor grid and selection masks remain separate from the normal Minecraft crosshair.
 
+Statues and busts use the same simplified shape for aiming, movement and the outline. Small details such as hair and curls share a broader surface.
+
+The client aims to show the shape of the piece under the crosshair with at most 50 boxes. On fountains, domes and other assemblies, that budget applies to the highlighted piece. Movement and picking still use the underlying shape, including doors, openings and selectable water.
+
 ## Shape sources
 
 | Decorations | Physical shape |

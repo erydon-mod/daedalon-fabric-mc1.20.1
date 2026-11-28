@@ -19,6 +19,7 @@ import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /** Shares the sparse overhang lookup between Minecraft's ordered voxel ray and entity broadphase. */
 public final class DecorOverhangs {
@@ -111,12 +112,17 @@ public final class DecorOverhangs {
             this.cell=cell;
         }
         public VoxelShape outline(BlockView world) {
+            return outline(world, UnaryOperator.identity());
+        }
+
+        /** Allows the renderer to cache the cell-local shape before translating it to the hit target. */
+        public VoxelShape outline(BlockView world, UnaryOperator<VoxelShape> displayShape) {
             var state=world.getBlockState(owner);
             if (!DecorAssemblyShapes.isAssembly(state)) return VoxelShapes.empty();
             BlockPos offset=cell.subtract(owner);
             var shape=DecorAssemblyShapes.part(world,owner,state,offset.getX(),offset.getY(),offset.getZ(),true);
             BlockPos relative=cell.subtract(getBlockPos());
-            return shape.offset(relative.getX(),relative.getY(),relative.getZ());
+            return displayShape.apply(shape).offset(relative.getX(),relative.getY(),relative.getZ());
         }
     }
 
