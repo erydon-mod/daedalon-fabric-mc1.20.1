@@ -1,5 +1,6 @@
 package com.oliver.daedalon.block;
 
+import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
@@ -76,8 +77,38 @@ final class LanternGeometryTest {
             VoxelShape a=shape(style,mount,size,facing),b=shape(style,mount,size,facing);
             assertSame(a,b);
             VoxelShape combined=VoxelShapes.empty();
-            for(int offset=-1;offset<=1;offset++) combined=VoxelShapes.combine(combined,LanternGeometry.partShape(style,mount,size,facing,true,offset).offset(0,offset,0),net.minecraft.util.function.BooleanBiFunction.OR);
+            for(int offset=-1;offset<=1;offset++) combined=VoxelShapes.combine(combined,LanternGeometry.partShape(style,mount,size,facing,true,offset).offset(0,offset,0),BooleanBiFunction.OR);
             assertEquals(LanternGeometry.fullShape(style,mount,size,facing,true).getBoundingBox(),combined.getBoundingBox());
+        }
+    }
+
+    @Test void everyMountAndSuspensionStaysWithinThePlacedPieceBudget() {
+        for (var style : LanternBlock.Style.values()) for (var mount : LanternBlock.Mount.values())
+            for (var size : LanternBlock.Size.values()) for (Direction facing : Direction.Type.HORIZONTAL)
+                for (boolean canopy : new boolean[]{false, true}) for (int y = -1; y <= 1; y++) {
+                    VoxelShape piece = LanternGeometry.partShape(style, mount, size, facing, canopy, y);
+                    int boxes = piece.getBoundingBoxes().size();
+                    assertTrue(boxes <= 50, style + "/" + mount + "/" + size + "/" + facing
+                            + "/canopy=" + canopy + "/cell=" + y + " used " + boxes + " boxes");
+                }
+        for (var size : LanternBlock.Size.values()) for (boolean canopy : new boolean[]{false, true}) {
+            assertTrue(LanternGeometry.chain(size, canopy).getBoundingBoxes().size() <= 50,
+                    size + "/canopy=" + canopy + " exceeded the chain box budget");
+        }
+    }
+
+    @Test void halfAndFullChainsKeepAHitTargetAndLeaveTheSpaceBelowTheCanopyOpen() {
+        var centre = VoxelShapes.cuboid(.47, .6, .47, .53, .9, .53);
+        var alongside = VoxelShapes.cuboid(.53, .6, .1, .9, .9, .9);
+        for (var size : LanternBlock.Size.values()) {
+            var full = LanternGeometry.chain(size, true);
+            assertTrue(VoxelShapes.matchesAnywhere(full, centre, BooleanBiFunction.AND));
+            assertFalse(VoxelShapes.matchesAnywhere(full, alongside, BooleanBiFunction.AND));
+            for (var style : LanternBlock.Style.values()) {
+                var hanging = LanternGeometry.partShape(style, LanternBlock.Mount.HANGING, size, Direction.SOUTH, true, 0);
+                assertTrue(VoxelShapes.matchesAnywhere(hanging, centre, BooleanBiFunction.AND));
+                assertFalse(VoxelShapes.matchesAnywhere(hanging, alongside, BooleanBiFunction.AND));
+            }
         }
     }
     private static VoxelShape shape(LanternBlock.Style style,LanternBlock.Mount mount,LanternBlock.Size size,Direction facing) {

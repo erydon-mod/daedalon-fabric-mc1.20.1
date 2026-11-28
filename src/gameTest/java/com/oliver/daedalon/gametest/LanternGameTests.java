@@ -514,6 +514,11 @@ public final class LanternGameTests {
                             if(dy!=0 && !LanternBlock.needsPart(lamp,dy)) continue;
                             BlockPos cell=owner.up(dy);BlockState state=states.get(cell);
                             context.assertTrue(state.exceedsCube(),"Lantern owner/helper lost dynamic overhang bounds");
+                            int collisionBoxes = state.getCollisionShape(view, cell).getBoundingBoxes().size();
+                            int outlineBoxes = state.getOutlineShape(view, cell).getBoundingBoxes().size();
+                            context.assertTrue(collisionBoxes <= 50 && outlineBoxes <= 50,
+                                    "Translated lantern exceeded the box budget for " + style + "/" + size + "/" + face
+                                            + "/layers=" + count + "/cell=" + dy + ": " + collisionBoxes + "/" + outlineBoxes);
                             var offset=LanternSupport.offset(view,owner,lamp);
                             var full=LanternGeometry.fullShape(style,LanternBlock.Mount.WALL,size,face,false)
                                     .offset(offset.x+owner.getX(),offset.y+owner.getY(),offset.z+owner.getZ());

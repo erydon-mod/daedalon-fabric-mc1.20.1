@@ -35,36 +35,6 @@ public final class MeshVoxelShapes {
         return pair[eighth & 1].shape(eighth / 2, ceiling, sx, sy, sz, centerX, baseY, centerZ);
     }
 
-    /** The editable base is a square prism with a sloping underside, in the same yaw as the fitted ornament. */
-    static VoxelShape finialBase(FinialSupport.Fit fit) {
-        double half = fit.baseWidth() * .5, c = Math.cos(fit.yaw()), s = Math.sin(fit.yaw());
-        double reach = (Math.abs(c) + Math.abs(s)) * half;
-        double lowest = fit.planeY() - half * (Math.abs(fit.gradientX() * c + fit.gradientZ() * s)
-                + Math.abs(-fit.gradientX() * s + fit.gradientZ() * c));
-        int n = Math.max(1, (int)Math.ceil(2 * reach * 24));
-        int ny = Math.max(1, (int)Math.ceil((fit.bodyY() - lowest) * 24));
-        double[] xs = coordinates(fit.centreX() - reach, fit.centreX() + reach, n);
-        double[] zs = coordinates(fit.centreZ() - reach, fit.centreZ() + reach, n);
-        double[] ys = coordinates(lowest, fit.bodyY(), ny);
-        double radius = (Math.abs(c) + Math.abs(s)) * reach / n;
-        BitSetVoxelSet cells = new BitSetVoxelSet(n, ny, n);
-        for (int x=0; x<n; x++) for (int z=0; z<n; z++) {
-            double dx = (xs[x] + xs[x+1]) * .5 - fit.centreX();
-            double dz = (zs[z] + zs[z+1]) * .5 - fit.centreZ();
-            if (Math.abs(dx*c + dz*s) > half + radius || Math.abs(-dx*s + dz*c) > half + radius) continue;
-            double bottom = fit.bottom(fit.centreX()+dx, fit.centreZ()+dz)
-                    - (Math.abs(fit.gradientX()) + Math.abs(fit.gradientZ())) * reach/n;
-            for (int y=0; y<ny; y++) if (ys[y+1] > bottom) cells.set(x,y,z);
-        }
-        return new PositionedShape(cells,xs,ys,zs);
-    }
-
-    private static double[] coordinates(double start, double end, int cells) {
-        double[] points = new double[cells+1];
-        for (int i=0; i<=cells; i++) points[i] = start + (end-start)*i/cells;
-        return points;
-    }
-
     private record Pose(int turns, boolean ceiling, double sx, double sy, double sz, double x, double y, double z) {}
     private record Oriented(BitSetVoxelSet cells, double[] min, double[] max, int[] sizes) {}
     private static final class Grid {

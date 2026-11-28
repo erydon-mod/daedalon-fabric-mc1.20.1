@@ -10,6 +10,8 @@ public final class DecorCollisionCompiler {
     record Triangle(int a, int b, int c) {}
     record Model(List<double[]> vertices, Map<String,List<Triangle>> parts) {}
 
+    private record Grid(int[] size, BitSet solid) {}
+
     public static void main(String[] args) throws IOException {
         int total = 0;
         try (var out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(
@@ -26,12 +28,12 @@ public final class DecorCollisionCompiler {
                             || name.startsWith("finial_") || name.startsWith("lantern_")
                             || name.startsWith("hedra_") || name.startsWith("exedra_");
                     for (int angle = 0; angle <= (diagonal ? 1 : 0); angle++) {
-                        write(out, key, angle, angle * Math.PI / 4, model.vertices, entry.getValue());
+                        write(out, key, angle, angle * Math.PI / 4, model.vertices, entry.getValue(), collisionResolution(key));
                         total++;
                     }
                     if (name.startsWith("finial_")) {
-                        write(out, key + "_shallow_left", 0, Math.atan(2), model.vertices, entry.getValue());
-                        write(out, key + "_shallow_right", 0, -Math.atan(2), model.vertices, entry.getValue());
+                        write(out, key + "_shallow_left", 0, Math.atan(2), model.vertices, entry.getValue(), collisionResolution(key));
+                        write(out, key + "_shallow_right", 0, -Math.atan(2), model.vertices, entry.getValue(), collisionResolution(key));
                         total += 2;
                     }
                 }
@@ -99,8 +101,27 @@ public final class DecorCollisionCompiler {
         return new double[][]{low,high};
     }
 
+    private static int collisionResolution(String name) {
+        // These sculptures share the same grid for picking, collision and the per-frame outline.
+        if (name.equals("horse_standing_statue") || name.equals("horse_rearing_statue")) return 12;
+        if (name.contains("byzantine_frieze") || name.endsWith("_panel")) return 96;
+        if (name.startsWith("glaux_")) return 64;
+        if (name.contains("statue") || name.startsWith("bust_")) return 48;
+        // Deep relief and freestanding handles need finer cells than full-size monuments.
+        if (name.contains("frieze") || name.contains("panel") || name.startsWith("urn_")) return 64;
+        return 32;
+    }
+
+    static int collisionBoxBudget(String name) {
+        if (name.startsWith("plinth_")) return 50;
+        if (name.startsWith("finial_")) return 30;
+        if (name.startsWith("lantern_suspension_")) return name.contains("chain") ? 1 : 8;
+        if (name.startsWith("lantern_")) return 30;
+        return 0;
+    }
+
     private static void write(DataOutputStream out, String name, int angle, double yaw, List<double[]> source,
-                              List<Triangle> triangles) throws IOException {
+                              List<Triangle> triangles, int resolution) throws IOException {
         // Submeshes deliberately use only referenced vertices. A frieze file contains mutually exclusive corners.
         double cos = Math.cos(yaw), sin = Math.sin(yaw);
         Map<Integer,double[]> points = new HashMap<>();
@@ -112,17 +133,6 @@ public final class DecorCollisionCompiler {
             });
         }
         double[][] limits=limits(points.values());
-        int[] size=new int[3];
-        // Deep relief and freestanding handles need finer cells than full-size monuments.
-        int resolution = name.contains("frieze") || name.contains("panel") || name.startsWith("urn_")
-                || name.startsWith("lantern_") || name.startsWith("finial_") ? 64 : 32;
-        if(name.contains("statue") || name.startsWith("bust_")) resolution=48;
-        // These sculptures share the same grid for picking, collision and the per-frame outline.
-        if (name.equals("horse_standing_statue") || name.equals("horse_rearing_statue")) resolution = 12;
-        if(name.startsWith("glaux_")) resolution=64;
-        if(name.contains("byzantine_frieze") || name.endsWith("_panel")) resolution=96;
-        boolean chain = name.startsWith("lantern_suspension_") && name.contains("chain");
-        if(name.startsWith("lantern_suspension_")) resolution=chain ? 2048 : 512;
         for (int a=0; a<3; a++) {
             if(limits[1][a]-limits[0][a]<.00001) {
                 // A visible single-sided cap needs finite thickness for vanilla's voxel ray test.
@@ -134,21 +144,112 @@ public final class DecorCollisionCompiler {
                     limits[0][a]-=1.0/4096; limits[1][a]+=1.0/4096;
                 }
             }
-            size[a]=Math.max(1, Math.min(chain ? 768 : 160, (int)Math.ceil((limits[1][a]-limits[0][a])*resolution-1.e-7)));
         }
-        for(double[] p:points.values()) for(int a=0;a<3;a++) {
+        int budget = collisionBoxBudget(name);
+        Grid grid;
+        if (budget == 1) {
+            // Individual links are too small to walk through; retain the thin pickable chain envelope.
+            var solid = new BitSet(1);
+            solid.set(0);
+            grid = new Grid(new int[]{1, 1, 1}, solid);
+        } else if (budget > 0) {
+            grid = compactGrid(name, points, triangles, limits, budget);
+        } else {
+            grid = rasterize(name, points, triangles, limits, resolution);
+        }
+        if(grid.solid.isEmpty()) throw new IOException("Empty geometry "+name);
+        out.writeUTF(name); out.writeByte(angle);
+        for(int a=0;a<3;a++) {out.writeShort(grid.size[a]);out.writeDouble(limits[0][a]);out.writeDouble(limits[1][a]);}
+        byte[] bits=grid.solid.toByteArray(); out.writeInt(bits.length);out.write(bits);
+    }
+
+    private static Grid compactGrid(String name, Map<Integer, double[]> points, List<Triangle> triangles,
+                                    double[][] limits, int budget) {
+        // Bound the lattice as well as its merged boxes: Minecraft walks it each time it draws the outline.
+        double longest = 0;
+        for (int a = 0; a < 3; a++) longest = Math.max(longest, limits[1][a] - limits[0][a]);
+        Grid best = null;
+        double bestOccupiedFraction = Double.POSITIVE_INFINITY;
+        for (int cells = budget == 8 ? 10 : 24; cells >= 1; cells--) {
+            Grid candidate = rasterize(name, points, triangles, limits, cells / longest);
+            double fraction = (double) candidate.solid.cardinality()
+                    / (candidate.size[0] * candidate.size[1] * candidate.size[2]);
+            // Every candidate covers the surface. Prefer the one occupying the least space around it.
+            if (fraction < bestOccupiedFraction && withinBoxBudget(candidate, budget)) {
+                best = candidate;
+                bestOccupiedFraction = fraction;
+            }
+        }
+        return best;
+    }
+
+    private static Grid rasterize(String name, Map<Integer, double[]> points, List<Triangle> triangles,
+                                  double[][] limits, double resolution) {
+        int[] size = new int[3];
+        for (int a = 0; a < 3; a++) {
+            size[a] = Math.max(1, Math.min(160, (int) Math.ceil((limits[1][a] - limits[0][a]) * resolution - 1.e-7)));
+        }
+        var scaled = new HashMap<Integer, double[]>(points.size());
+        points.forEach((key, point) -> scaled.put(key, point.clone()));
+        for(double[] p:scaled.values()) for(int a=0;a<3;a++) {
             p[a]=(p[a]-limits[0][a])*size[a]/(limits[1][a]-limits[0][a]);
         }
         int nx=size[0],ny=size[1],nz=size[2];
         BitSet solid=new BitSet(nx*ny*nz);
-        for(Triangle t:triangles) mark(solid, size, points.get(t.a),points.get(t.b),points.get(t.c));
+        for(Triangle t:triangles) mark(solid, size, scaled.get(t.a),scaled.get(t.b),scaled.get(t.c));
         if (name.equals("glaux_body_lower")) sealHorizontalCut(solid, nx, ny, nz, ny - 1);
         if (name.equals("glaux_body_upper")) sealHorizontalCut(solid, nx, ny, nz, 0);
         fillInterior(solid,nx,ny,nz);
-        if(solid.isEmpty()) throw new IOException("Empty geometry "+name);
-        out.writeUTF(name); out.writeByte(angle);
-        for(int a=0;a<3;a++) {out.writeShort(size[a]);out.writeDouble(limits[0][a]);out.writeDouble(limits[1][a]);}
-        byte[] bits=solid.toByteArray(); out.writeInt(bits.length);out.write(bits);
+        return new Grid(size, solid);
+    }
+
+    private static boolean withinBoxBudget(Grid grid, int budget) {
+        int nx = grid.size[0], ny = grid.size[1], nz = grid.size[2];
+        BitSet oriented = grid.solid;
+        for (int turn = 0; turn < 4; turn++) {
+            if (!withinBoxBudget(oriented, nx, ny, nz, budget)) return false;
+            if (turn == 3) break;
+            var rotated = new BitSet(nx * ny * nz);
+            for (int i = oriented.nextSetBit(0); i >= 0; i = oriented.nextSetBit(i + 1)) {
+                int x = i / (ny * nz), y = i / nz % ny, z = i % nz;
+                rotated.set(((nz - 1 - z) * ny + y) * nx + x);
+            }
+            oriented = rotated;
+            int oldX = nx;
+            nx = nz;
+            nz = oldX;
+        }
+        return true;
+    }
+
+    /** Match Minecraft's merged bounding boxes: grow Z runs along X, then along Y. */
+    private static boolean withinBoxBudget(BitSet solid, int nx, int ny, int nz, int budget) {
+        var remaining = (BitSet) solid.clone();
+        for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) {
+            int row = (x * ny + y) * nz;
+            for (int first = remaining.nextSetBit(row); first >= 0 && first < row + nz;
+                 first = remaining.nextSetBit(first)) {
+                if (--budget < 0) return false;
+                int from = first - row, to = Math.min(nz, remaining.nextClearBit(first) - row);
+                int endX = x + 1;
+                while (endX < nx && coversRows(remaining, endX, endX + 1, y, ny, nz, from, to)) endX++;
+                int endY = y + 1;
+                while (endY < ny && coversRows(remaining, x, endX, endY, ny, nz, from, to)) endY++;
+                for (int bx = x; bx < endX; bx++) for (int by = y; by < endY; by++) {
+                    int base = (bx * ny + by) * nz;
+                    remaining.clear(base + from, base + to);
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean coversRows(BitSet solid, int startX, int endX, int y, int ny, int nz, int from, int to) {
+        for (int x = startX; x < endX; x++) {
+            int base = (x * ny + y) * nz;
+            if (solid.nextClearBit(base + from) < base + to) return false;
+        }
+        return true;
     }
 
     /** Triangle/cell separating-axis test in unit voxel coordinates. Each surface voxel intersects a rendered triangle. */

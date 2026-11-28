@@ -3,12 +3,16 @@ package com.oliver.daedalon.block;
 import com.google.gson.JsonParser;
 import net.minecraft.block.BlockState;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.function.BooleanBiFunction;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Saved mounting data keeps the model, interaction shape and copied preview in agreement. */
 public final class FinialSupport {
@@ -19,6 +23,9 @@ public final class FinialSupport {
     private static final double[] BASE_DIMENSIONS = baseDimensions();
     public static final double BASE_THICKNESS = BASE_DIMENSIONS[1];
     public static final double BASE_WIDTH = BASE_DIMENSIONS[0];
+    private static final int SLOPE_SLICES = 16;
+    private static final int ROTATED_BASE_ROWS = 8;
+    private static final double AXIS_EPSILON = 1.0e-8;
 
     public enum Profile implements StringIdentifiable {
         NONE("none",0,1,0,0,false),
@@ -170,14 +177,14 @@ public final class FinialSupport {
                 profile==Profile.NONE || profile==Profile.HALF_HEIGHT ? Direction.EAST : state.get(FinialBlock.FACING));
     }
     public static Fit fit(BlockState state,FixedDecorBlock.Style style) {
-        return FITS.computeIfAbsent(key(state,style),ignored -> createFit(state,style));
+        return FITS.computeIfAbsent(key(state,style),FinialSupport::createFit);
     }
-    private static Fit createFit(BlockState state,FixedDecorBlock.Style style) {
-        Profile profile=state.get(FinialBlock.SUPPORT);
-        double scale=state.get(TwoSizeDecorBlock.SIZE)==TwoSizeDecorBlock.Size.SMALL ? 1 : 2;
+    private static Fit createFit(Key key) {
+        Profile profile=key.profile();
+        double scale=key.size()==TwoSizeDecorBlock.Size.SMALL ? 1 : 2;
         if(profile==Profile.NONE) return new Fit(.5,.5,0,0,0,0,0,0,false);
         if(profile==Profile.HALF_HEIGHT) return new Fit(.5,.5,-.5,0,0,0,0,-.5,false);
-        Direction facing=state.get(FinialBlock.FACING);
+        Direction facing=key.facing();
         double angle=quarterAngle(facing),cos=Math.cos(angle),sin=Math.sin(angle);
         Alignment alignment=profile.alignment;
         double normalLength=Math.sqrt(1+profile.gradient()*profile.gradient());
@@ -197,7 +204,7 @@ public final class FinialSupport {
         double planeY=profile.height(nativeX)+thickness*normalLength-(profile.coping ? 1 : 0);
         double gradientX=-profile.gradient()*cos,gradientZ=-profile.gradient()*sin;
         double yaw=angle+alignment.yaw;
-        double width=(style.finialFootWidth()+1.0/16.0)*scale*BASE_WIDTH;
+        double width=(key.style().finialFootWidth()+1.0/16.0)*scale*BASE_WIDTH;
         double projectedGradient=Math.abs(gradientX*Math.cos(yaw)+gradientZ*Math.sin(yaw))
                 +Math.abs(-gradientX*Math.sin(yaw)+gradientZ*Math.cos(yaw));
         return new Fit(x,z,planeY,gradientX,gradientZ,yaw,width,
@@ -205,15 +212,14 @@ public final class FinialSupport {
     }
 
     public static VoxelShape shape(BlockState state,FixedDecorBlock.Style style) {
-        return SHAPES.computeIfAbsent(key(state,style),ignored -> createShape(state,style));
+        return SHAPES.computeIfAbsent(key(state,style),FinialSupport::createShape);
     }
-    private static VoxelShape createShape(BlockState state,FixedDecorBlock.Style style) {
-        Fit fit=fit(state,style);
-        double scale=state.get(TwoSizeDecorBlock.SIZE)==TwoSizeDecorBlock.Size.SMALL ? 1 : 2;
-        double bodyScale = scale * .5;
-        String mesh = style.resourceStem();
+    private static VoxelShape createShape(Key key) {
+        Fit fit=FITS.computeIfAbsent(key,FinialSupport::createFit);
+        double bodyScale = key.size()==TwoSizeDecorBlock.Size.SMALL ? .5 : 1;
+        String mesh = key.style().resourceStem();
         double yaw = fit.yaw();
-        Alignment alignment = state.get(FinialBlock.SUPPORT).alignment;
+        Alignment alignment = key.profile().alignment;
         if (alignment != Alignment.AXIS && alignment != Alignment.DIAGONAL) {
             mesh += alignment.yaw > 0 ? "_shallow_left" : "_shallow_right";
             yaw -= alignment.yaw;
@@ -221,8 +227,64 @@ public final class FinialSupport {
         int turns = (int)Math.round(yaw / (Math.PI / 4));
         VoxelShape result = MeshVoxelShapes.pose(mesh, turns, bodyScale, bodyScale, bodyScale,
                 fit.centreX(), fit.bodyY(), fit.centreZ());
-        if(!fit.mounted) return result;
-        return VoxelShapes.combine(result, MeshVoxelShapes.finialBase(fit), net.minecraft.util.function.BooleanBiFunction.OR);
+        if (fit.mounted()) {
+            for (Box box : fittedBaseBoxes(fit)) {
+                result = VoxelShapes.combine(result, VoxelShapes.cuboid(box), BooleanBiFunction.OR);
+            }
+        }
+        return result;
+    }
+
+    private static List<Box> fittedBaseBoxes(Fit fit) {
+        double half = fit.baseWidth() * .5;
+        double c = Math.cos(fit.yaw());
+        double s = Math.sin(fit.yaw());
+        if (Math.abs(fit.gradientX()) > AXIS_EPSILON || Math.abs(fit.gradientZ()) > AXIS_EPSILON) {
+            return slopeBaseBoxes(fit, half);
+        }
+        if (Math.abs(c * s) < AXIS_EPSILON) {
+            return List.of(new Box(fit.centreX() - half, fit.planeY(), fit.centreZ() - half,
+                    fit.centreX() + half, fit.bodyY(), fit.centreZ() + half));
+        }
+
+        // Rotated supports have a flat underside. One continuous strip covers each row of their convex footprint.
+        List<Box> boxes = new ArrayList<>(ROTATED_BASE_ROWS);
+        double reach = (Math.abs(c) + Math.abs(s)) * half;
+        double step = 2 * reach / ROTATED_BASE_ROWS;
+        double padding = (Math.abs(c) + Math.abs(s)) * step * .5;
+        for (int z = 0; z < ROTATED_BASE_ROWS; z++) {
+            double dz = (z + .5) * step - reach;
+            int first = ROTATED_BASE_ROWS;
+            int last = -1;
+            for (int x = 0; x < ROTATED_BASE_ROWS; x++) {
+                double dx = (x + .5) * step - reach;
+                if (Math.abs(dx * c + dz * s) >= half + padding - AXIS_EPSILON
+                        || Math.abs(-dx * s + dz * c) >= half + padding - AXIS_EPSILON) continue;
+                first = Math.min(first, x);
+                last = x;
+            }
+            if (last >= first) boxes.add(new Box(
+                    fit.centreX() - reach + first * step, fit.planeY(), fit.centreZ() - reach + z * step,
+                    fit.centreX() - reach + (last + 1) * step, fit.bodyY(), fit.centreZ() - reach + (z + 1) * step));
+        }
+        return boxes;
+    }
+
+    private static List<Box> slopeBaseBoxes(Fit fit, double half) {
+        // Sloped supports run along one world axis. Use each strip's downhill edge to keep contact with its plane.
+        List<Box> boxes = new ArrayList<>(SLOPE_SLICES);
+        boolean alongX = Math.abs(fit.gradientX()) > AXIS_EPSILON;
+        double gradient = alongX ? fit.gradientX() : fit.gradientZ();
+        double step = 2 * half / SLOPE_SLICES;
+        for (int i = 0; i < SLOPE_SLICES; i++) {
+            double start = -half + i * step;
+            double end = -half + (i + 1) * step;
+            double bottom = fit.planeY() + gradient * (gradient < 0 ? end : start);
+            boxes.add(new Box(
+                    fit.centreX() + (alongX ? start : -half), bottom, fit.centreZ() + (alongX ? -half : start),
+                    fit.centreX() + (alongX ? end : half), fit.bodyY(), fit.centreZ() + (alongX ? half : end)));
+        }
+        return boxes;
     }
 
     public static double quarterAngle(Direction facing) {

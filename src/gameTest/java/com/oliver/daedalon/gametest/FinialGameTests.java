@@ -94,6 +94,7 @@ public final class FinialGameTests {
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,tickLimit=600)
     public void fullWidthCopingFinialsStayOverTheirBlockCentreWithoutMovingTheMountingPlane(TestContext context) {
         int cases=0;
+        int minBoxes = Integer.MAX_VALUE, maxBoxes = 0, maxEdges = 0;
         for(var style:FixedDecorBlock.Style.values()) {
             if(!style.isFinial()) continue;
             var finial=(FinialBlock)Registries.BLOCK.get(new Identifier("daedalon","bronze_"+style.idSuffix()));
@@ -116,7 +117,26 @@ public final class FinialGameTests {
                     double expectedPlane=sourceY+fit.gradientX()*(fit.centreX()-source[0])+fit.gradientZ()*(fit.centreZ()-source[1]);
                     context.assertTrue(Math.abs(fit.planeY()-expectedPlane)<1e-8,
                             "Recentering changed the physical mounting plane: "+profile+"/"+facing);
-                    var box=state.getOutlineShape(context.getWorld(),BlockPos.ORIGIN).getBoundingBox();
+                    var shape = state.getOutlineShape(context.getWorld(), BlockPos.ORIGIN);
+                    context.assertTrue(shape == state.getCollisionShape(context.getWorld(), BlockPos.ORIGIN, ShapeContext.absent()),
+                            "Finial outline and collision must share the same compact shape: " + state);
+                    int boxes = shape.getBoundingBoxes().size();
+                    context.assertTrue(boxes > 0 && boxes <= 50, "Finial must use 1–50 collision boxes: " + boxes + "/" + state);
+                    minBoxes = Math.min(minBoxes, boxes);
+                    maxBoxes = Math.max(maxBoxes, boxes);
+                    int[] edges = {0};
+                    shape.forEachEdge((minX, minY, minZ, maxX, maxY, maxZ) -> edges[0]++);
+                    maxEdges = Math.max(maxEdges, edges[0]);
+                    var box = shape.getBoundingBox();
+                    if (fit.mounted()) {
+                        double half = fit.baseWidth() * .5;
+                        double low = Double.POSITIVE_INFINITY;
+                        for (double x : new double[]{-half, half}) for (double z : new double[]{-half, half}) {
+                            low = Math.min(low, fit.bottom(fit.x(x, z), fit.z(x, z)));
+                        }
+                        context.assertTrue(Math.abs(box.minY - low) < 1e-8,
+                                "The compact finial base must reach the mounting plane: " + state);
+                    }
                     context.assertTrue(Math.abs((box.minX+box.maxX)/2-fit.centreX())<1e-8
                                     && Math.abs((box.minZ+box.maxZ)/2-fit.centreZ())<1e-8,
                             "Selection and collision must share the centered ornament anchor");
@@ -124,7 +144,8 @@ public final class FinialGameTests {
                 }
         }
         context.assertTrue(cases==5*2*FinialSupport.Profile.values().length*4,"Cover every profile, style, size and facing");
-        System.out.println("DAEDALON_FINIAL_CENTRES passed cases="+cases);
+        System.out.printf("DAEDALON_FINIAL_CENTRES passed cases=%d boxes=%d..%d edges<=%d%n",
+                cases, minBoxes, maxBoxes, maxEdges);
         context.complete();
     }
 
