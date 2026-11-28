@@ -10,38 +10,42 @@ import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
-/** Four tiny cached meshes per width, shared by all stone and bronze finishes. */
+/** Small meshes shared by all finishes, indexed by facing and placement phase. */
 final class PlanterContentsSurface {
-    private final Mesh[] earth = new Mesh[4];
+    private final Mesh[][] earth = new Mesh[4][ContentsTexturePhase.COUNT];
 
     PlanterContentsSurface(AnthophorosFillProfile profile, Sprite sprite) {
         var renderer = java.util.Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer());
         var material = renderer.materialFinder().blendMode(BlendMode.SOLID).find();
         for (int turn = 0; turn < 4; turn++) {
-            var builder = renderer.meshBuilder();
-            emitEarthQuads(profile, sprite, material, turn, builder.getEmitter());
-            earth[turn] = builder.build();
+            for (int phase = 0; phase < ContentsTexturePhase.COUNT; phase++) {
+                var builder = renderer.meshBuilder();
+                emitEarthQuads(profile, sprite, material, turn, phase, builder.getEmitter());
+                earth[turn][phase] = builder.build();
+            }
         }
     }
 
     static void emitEarthQuads(AnthophorosFillProfile profile, Sprite sprite, RenderMaterial material,
-                              int turn, QuadEmitter emitter) {
-        for (int tile = profile.firstTileIndex(); tile <= profile.lastTileIndex(); tile++) {
-            emitStrip(profile, sprite, material, turn, tile, emitter);
+                              int turn, int phase, QuadEmitter emitter) {
+        float offset = ContentsTexturePhase.offset(phase);
+        for (int tile = profile.firstTileIndex(offset); tile <= profile.lastTileIndex(offset); tile++) {
+            emitStrip(profile, sprite, material, turn, tile, offset, emitter);
         }
     }
 
     private static void emitStrip(AnthophorosFillProfile profile, Sprite sprite, RenderMaterial material,
-                                  int turn, int tile, QuadEmitter emitter) {
+                                  int turn, int tile, float offset, QuadEmitter emitter) {
         for (int vertex = 0; vertex < 4; vertex++) {
             float v = vertex == 1 || vertex == 2 ? 1 : 0;
-            float x = vertex >= 2 ? profile.tileMaxX(tile) : profile.tileMinX(tile);
+            float x = vertex >= 2 ? profile.tileMaxX(tile, offset) : profile.tileMinX(tile, offset);
             float z = (2 * v - 1) * profile.halfDepth();
             // One seamless 64x64 tile repeats every metre. Clip the geometry at
             // each repeat boundary instead of wrapping UVs outside the sprite.
-            float textureU = profile.textureU(x, tile);
+            float textureU = profile.textureU(x, tile, offset);
             float textureV = profile.textureV(z);
             for (int step = 0; step < turn; step++) {
                 float oldX = x;
@@ -63,7 +67,7 @@ final class PlanterContentsSurface {
         emitter.emit();
     }
 
-    void emitEarth(Direction facing, RenderContext context) {
-        earth[BenchBlock.rotationStepsFromSouth(facing)].outputTo(context.getEmitter());
+    void emitEarth(Direction facing, BlockPos pos, RenderContext context) {
+        earth[BenchBlock.rotationStepsFromSouth(facing)][ContentsTexturePhase.at(pos)].outputTo(context.getEmitter());
     }
 }

@@ -719,7 +719,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         // Contents have their own atlas UVs and must bypass the stone world-phase transform.
         if (planterSurface != null && state.getBlock() instanceof AnthophorosBlock) {
             if (state.get(AnthophorosBlock.CONTENTS) == AnthophorosBlock.Contents.EARTH) {
-                planterSurface.emitEarth(state.get(BenchBlock.FACING), context);
+                planterSurface.emitEarth(state.get(BenchBlock.FACING), pos, context);
             } else if (state.get(AnthophorosBlock.CONTENTS) == AnthophorosBlock.Contents.WATER) {
                 context.pushTransform(GroundScaleTransform.forBenchState(state));
                 try {
@@ -787,20 +787,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
     private void emitPlanterWater(BlockRenderView blockView, BlockPos pos, RenderContext context,
                                   AnthophorosFillProfile profile) {
         if (containedWaterSprite == null || containedWaterMaterial == null) return;
-        int waterColor = 0xFF000000 | BiomeColors.getWaterColor(blockView, pos);
-        float x0 = .5F - profile.halfWidth(), x1 = .5F + profile.halfWidth();
-        float z0 = .5F - profile.halfDepth(), z1 = .5F + profile.halfDepth();
-        // Use the fountain's exact sprite, material, tint and shader-water identity.
-        // Its isotropic UV projection keeps ripples round in these long rectangles.
-        for (int edge = 0; edge < 4; edge++) {
-            float currentX = edge == 0 || edge == 3 ? x0 : x1;
-            float currentZ = edge < 2 ? z0 : z1;
-            int next = (edge + 1) & 3;
-            float nextX = next == 0 || next == 3 ? x0 : x1;
-            float nextZ = next < 2 ? z0 : z1;
-            emitWaterTriangle(context.getEmitter(), waterColor, .5F, currentX, currentZ,
-                    nextX, nextZ, profile.halfWidth(), profile.surfaceY());
-        }
+        emitWater(blockView, pos, context, ContainedWaterSurface.planter(profile, ContentsTexturePhase.at(pos)),
+                profile.surfaceY(), ShaderTerrainNormalBridge.containedWaterTag());
     }
 
     private void emitWaterProfile(BlockRenderView blockView,
@@ -814,15 +802,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
 
     private void emitWaterProfile(BlockRenderView blockView, BlockPos pos, RenderContext context,
                                   FountainWaterShape outline, float scale, float waterSurfaceY, int waterTag) {
-        int waterColor = 0xFF000000 | BiomeColors.getWaterColor(blockView, pos);
-        QuadEmitter emitter = context.getEmitter();
-        for (int i = 0; i < outline.vertexCount(); i++) {
-            int next = (i + 1) % outline.vertexCount();
-            emitWaterTriangle(emitter, waterColor, 0.5F,
-                    0.5F + outline.x(i) * scale, 0.5F + outline.z(i) * scale,
-                    0.5F + outline.x(next) * scale, 0.5F + outline.z(next) * scale,
-                    outline.halfWidth() * scale, waterSurfaceY, waterTag);
-        }
+        emitWater(blockView, pos, context, ContainedWaterSurface.profile(outline, scale, ContentsTexturePhase.at(pos)),
+                waterSurfaceY, waterTag);
     }
 
     private void emitContainedBowlWater(BlockRenderView blockView,
@@ -851,43 +832,14 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                                   float halfWidth,
                                   float bevel,
                                   float waterSurfaceY) {
-        float center = 0.5F;
+        emitWater(blockView, pos, context, ContainedWaterSurface.bevel(halfWidth, bevel, ContentsTexturePhase.at(pos)),
+                waterSurfaceY, ShaderTerrainNormalBridge.containedWaterTag());
+    }
+
+    private void emitWater(BlockRenderView blockView, BlockPos pos, RenderContext context,
+                           ContainedWaterSurface surface, float height, int waterTag) {
         int waterColor = 0xFF000000 | BiomeColors.getWaterColor(blockView, pos);
-        QuadEmitter emitter = context.getEmitter();
-        for (int index = 0; index < 8; index++) {
-            int next = (index + 1) & 7;
-            emitWaterTriangle(
-                    emitter,
-                    waterColor,
-                    center,
-                    waterOutlineX(index, center, halfWidth, bevel),
-                    waterOutlineZ(index, center, halfWidth, bevel),
-                    waterOutlineX(next, center, halfWidth, bevel),
-                    waterOutlineZ(next, center, halfWidth, bevel),
-                    halfWidth,
-                    waterSurfaceY
-            );
-        }
-    }
-
-    private static float waterOutlineX(int index, float center, float halfWidth, float bevel) {
-        return switch (index) {
-            case 0, 5 -> center - bevel;
-            case 1, 4 -> center + bevel;
-            case 2, 3 -> center + halfWidth;
-            case 6, 7 -> center - halfWidth;
-            default -> throw new IllegalArgumentException("Water outline index must be between 0 and 7");
-        };
-    }
-
-    private static float waterOutlineZ(int index, float center, float halfWidth, float bevel) {
-        return switch (index) {
-            case 0, 1 -> center - halfWidth;
-            case 2, 7 -> center - bevel;
-            case 3, 6 -> center + bevel;
-            case 4, 5 -> center + halfWidth;
-            default -> throw new IllegalArgumentException("Water outline index must be between 0 and 7");
-        };
+        surface.emit(context.getEmitter(), containedWaterSprite, containedWaterMaterial, height, waterColor, waterTag);
     }
 
     private void emitBasinComponents(BlockRenderView blockView,
@@ -977,52 +929,6 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             context.popTransform();
         }
         emitContainedBowlWater(blockView, pos, context, style, size, baseY, filled);
-    }
-
-    private void emitWaterTriangle(QuadEmitter emitter,
-                                   int waterColor,
-                                   float center,
-                                   float currentX,
-                                   float currentZ,
-                                   float nextX,
-                                   float nextZ,
-                                   float halfWidth,
-                                   float waterSurfaceY) {
-        emitWaterTriangle(emitter, waterColor, center, currentX, currentZ, nextX, nextZ, halfWidth, waterSurfaceY,
-                ShaderTerrainNormalBridge.containedWaterTag());
-    }
-
-    private void emitWaterTriangle(QuadEmitter emitter, int waterColor, float center,
-                                   float currentX, float currentZ, float nextX, float nextZ,
-                                   float halfWidth, float waterSurfaceY, int waterTag) {
-        // Reverse the clockwise X/Z outline order so the triangles face upward.
-        emitWaterVertex(emitter, 0, center, center, center, halfWidth, waterSurfaceY);
-        emitWaterVertex(emitter, 1, nextX, nextZ, center, halfWidth, waterSurfaceY);
-        emitWaterVertex(emitter, 2, currentX, currentZ, center, halfWidth, waterSurfaceY);
-        emitWaterVertex(emitter, 3, currentX, currentZ, center, halfWidth, waterSurfaceY);
-        emitter.color(waterColor, waterColor, waterColor, waterColor);
-        emitter.material(containedWaterMaterial);
-        emitter.cullFace(null);
-        emitter.nominalFace(Direction.UP);
-        emitter.tag(waterTag);
-        emitter.spriteBake(containedWaterSprite, MutableQuadView.BAKE_NORMALIZED);
-        emitter.emit();
-    }
-
-    private static void emitWaterVertex(QuadEmitter emitter,
-                                        int vertex,
-                                        float x,
-                                        float z,
-                                        float center,
-                                        float halfWidth,
-                                        float waterSurfaceY) {
-        emitter.pos(vertex, x, waterSurfaceY, z);
-        emitter.uv(
-                vertex,
-                0.5F + (x - center) / (2.0F * halfWidth),
-                0.5F + (z - center) / (2.0F * halfWidth)
-        );
-        emitter.normal(vertex, 0.0F, 1.0F, 0.0F);
     }
 
     @Override

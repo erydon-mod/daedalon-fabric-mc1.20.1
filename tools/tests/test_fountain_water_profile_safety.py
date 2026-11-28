@@ -30,7 +30,7 @@ class FountainWaterProfileSafetyTests(unittest.TestCase):
                 gap = (size["height_blocks"] - size["water_surface_y"]) / scale
                 self.assertGreater(gap, 0.005)
                 self.assertLess(gap, 0.012)
-            # emitWaterTriangle reverses these X/Z points for an upward-facing fan.
+            # The water surface reverses these X/Z points for an upward-facing fan.
             points = profile["points"]
             for a, b in zip(points, points[1:] + points[:1]):
                 self.assertGreater(a[0] * b[1] - a[1] * b[0], 0)
@@ -39,7 +39,9 @@ class FountainWaterProfileSafetyTests(unittest.TestCase):
         baked = (JAVA_ROOT / "client/model/obj/ObjMeshBakedModel.java").read_text()
         geometry = (JAVA_ROOT / "block/FountainBasinGeometry.java").read_text()
         self.assertIn("FountainWaterShape outline = style.waterOutline()", baked)
-        self.assertIn("outline.vertexCount()", baked)
+        water = (JAVA_ROOT / "client/model/obj/ContainedWaterSurface.java").read_text()
+        self.assertIn("outline.vertexCount()", water)
+        self.assertIn("ContainedWaterSurface.profile(outline, scale, ContentsTexturePhase.at(pos))", baked)
         self.assertIn("waterOutline.intersects(", geometry)
         self.assertIn("outline.prism(", geometry)
         bowl = (JAVA_ROOT / "block/FountainBowlModel.java").read_text()

@@ -15,32 +15,39 @@ public record AnthophorosFillProfile(int width, float halfWidth, float halfDepth
         return PROFILES[width - 2];
     }
 
-    public int firstTileIndex() {
-        return (int) Math.floor(.5F - halfWidth);
+    public int firstTileIndex(float offset) {
+        return (int) Math.floor(.5F + offset - halfWidth);
     }
 
-    public int lastTileIndex() {
-        return (int) Math.ceil(.5F + halfWidth) - 1;
+    public int lastTileIndex(float offset) {
+        return (int) Math.ceil(.5F + offset + halfWidth) - 1;
     }
 
     public int tileCount() {
-        return lastTileIndex() - firstTileIndex() + 1;
+        return lastTileIndex(0) - firstTileIndex(0) + 1;
     }
 
-    public float tileMinX(int tileIndex) {
-        return Math.max(-halfWidth, tileIndex - .5F);
+    public float tileMinX(int tileIndex, float offset) {
+        return Math.max(-halfWidth, tileIndex - .5F - offset);
     }
 
-    public float tileMaxX(int tileIndex) {
-        return Math.min(halfWidth, tileIndex + .5F);
+    public float tileMaxX(int tileIndex, float offset) {
+        return Math.min(halfWidth, tileIndex + .5F - offset);
     }
 
     /** Each strip remains in 0..1; resetting at its boundary never crosses the atlas. */
-    public float textureU(float localX, int tileIndex) {
-        return .5F + localX - tileIndex;
+    public float textureU(float localX, int tileIndex, float offset) {
+        return .5F + localX + offset - tileIndex;
     }
 
     public float textureV(float localZ) {
         return .5F + localZ;
     }
+
+    /** The original centred placement remains the phase-zero profile. */
+    public int firstTileIndex() { return firstTileIndex(0); }
+    public int lastTileIndex() { return lastTileIndex(0); }
+    public float tileMinX(int tileIndex) { return tileMinX(tileIndex, 0); }
+    public float tileMaxX(int tileIndex) { return tileMaxX(tileIndex, 0); }
+    public float textureU(float localX, int tileIndex) { return textureU(localX, tileIndex, 0); }
 }

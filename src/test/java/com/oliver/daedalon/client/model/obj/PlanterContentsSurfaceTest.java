@@ -26,7 +26,7 @@ final class PlanterContentsSurfaceTest {
             assertEquals(STRIP_COUNTS[width - 2], profile.tileCount());
             for (int turn = 0; turn < 4; turn++) {
                 var capture = new CapturedMesh();
-                PlanterContentsSurface.emitEarthQuads(profile, null, null, turn, capture.emitter);
+                PlanterContentsSurface.emitEarthQuads(profile, null, null, turn, 0, capture.emitter);
                 assertEquals(STRIP_COUNTS[width - 2], capture.quads.size());
                 double previousX = -profile.halfWidth(), area = 0;
                 double minX = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
@@ -75,7 +75,7 @@ final class PlanterContentsSurfaceTest {
             var profile = AnthophorosFillProfile.forWidth(width);
             for (int turn = 0; turn < 4; turn++) {
                 var capture = new CapturedMesh();
-                PlanterContentsSurface.emitEarthQuads(profile, null, material, turn, capture.emitter);
+                PlanterContentsSurface.emitEarthQuads(profile, null, material, turn, 0, capture.emitter);
                 CapturedQuad previous = null;
                 for (var quad : capture.quads) {
                     var distinct = new HashSet<List<Float>>();
@@ -125,7 +125,7 @@ final class PlanterContentsSurfaceTest {
     void sourceCentreAndScaledPackOverridesRetainTheSameOneMetreRepeat() {
         for (int width = 2; width <= 4; width++) {
             var capture = new CapturedMesh();
-            PlanterContentsSurface.emitEarthQuads(AnthophorosFillProfile.forWidth(width), null, null, 0, capture.emitter);
+            PlanterContentsSurface.emitEarthQuads(AnthophorosFillProfile.forWidth(width), null, null, 0, 0, capture.emitter);
             for (var quad : capture.quads) {
                 double x0 = local(quad.xyz[0], 0)[0], x1 = local(quad.xyz[3], 0)[0];
                 if (x0 < 0 && x1 > 0) {
@@ -137,6 +137,33 @@ final class PlanterContentsSurfaceTest {
                     // Matching overrides retain this one-metre repeat independently
                     // of their pixel resolution; no canvas crop is inferred.
                     assertEquals(64 * scale, (quad.uv[3][0] - quad.uv[0][0]) * 64 * scale / (x1 - x0), 1e-4);
+                }
+            }
+        }
+    }
+
+    @Test
+    void everyPlacementOffsetPreservesSoilAreaDensityAndOrientation() {
+        for (int width = 2; width <= 4; width++) {
+            var profile = AnthophorosFillProfile.forWidth(width);
+            for (int turn = 0; turn < 4; turn++) {
+                for (int phase = 0; phase < ContentsTexturePhase.COUNT; phase++) {
+                    float offset = ContentsTexturePhase.offset(phase);
+                    var capture = new CapturedMesh();
+                    PlanterContentsSurface.emitEarthQuads(profile, null, null, turn, phase, capture.emitter);
+                    double area = 0;
+                    for (var quad : capture.quads) {
+                        double tile = Math.rint(local(quad.xyz[0], turn)[0] + .5 + offset - quad.uv[0][0]);
+                        for (int i = 0; i < 4; i++) {
+                            double[] p = local(quad.xyz[i], turn);
+                            assertEquals(p[0] + .5 + offset - tile, quad.uv[i][0], EPSILON);
+                            assertEquals(p[1] + .5, quad.uv[i][1], EPSILON);
+                            for (float uv : quad.uv[i]) assertTrue(uv >= 0 && uv <= 1);
+                        }
+                        area += (upwardCross(quad.xyz[0], quad.xyz[1], quad.xyz[2])
+                                + upwardCross(quad.xyz[0], quad.xyz[2], quad.xyz[3])) * .5;
+                    }
+                    assertEquals(4 * profile.halfWidth() * profile.halfDepth(), area, EPSILON);
                 }
             }
         }
@@ -158,7 +185,7 @@ final class PlanterContentsSurfaceTest {
         return (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
     }
 
-    private static final class CapturedQuad {
+    static final class CapturedQuad {
         final float[][] xyz = new float[4][3], uv = new float[4][2], normals = new float[4][3];
         final int[] colors = new int[4];
         RenderMaterial material;
@@ -166,7 +193,7 @@ final class PlanterContentsSurfaceTest {
         int materialWrites, cullWrites, tag, spriteBakes, bakeFlags;
     }
 
-    private static final class CapturedMesh {
+    static final class CapturedMesh {
         final List<CapturedQuad> quads = new ArrayList<>();
         CapturedQuad current = new CapturedQuad();
         final QuadEmitter emitter = (QuadEmitter) Proxy.newProxyInstance(QuadEmitter.class.getClassLoader(),

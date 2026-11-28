@@ -19,14 +19,13 @@ UV aspects and the pilot in [the fill evidence](evidence/anthophoros-fill.json).
 Edges overlap the hidden inner wall by at most 2.1mm to close seams and remain
 inside the external rim. Shell meshes and their hashes are unchanged.
 
-Earth uses 3/3/5 tiny opaque strips for the 2m/3m/4m widths, cached once per facing
-and shared across all finishes. Each width has its own literal 64×64 seamless
-tile, repeated every metre. Geometry splits at each repeat boundary, keeping
-every strip's UVs inside 0..1. The soil bypasses stone projection and world phase.
+Each planter width uses its own 64×64 seamless soil tile, repeated every metre.
+Moving the planter one block selects a different quarter-tile offset in the soil
+and water. The soil strips are cached by facing and offset and shared across
+finishes. Both surfaces split at texture boundaries to keep UVs inside the sprite.
 Water uses the fountain renderer's animated `minecraft:block/water_still`,
-translucent material, biome tint and contained-water shader identity, fitted to the
-same rectangle. Water is contained rather than an escaping world fluid. Inventory
-icons remain the existing empty planter; contents belong to placed blocks.
+translucent material, biome tint and contained-water shader identity. Its ripples
+repeat every metre across all widths. Inventory icons show the empty planter.
 
 ## Original earth art
 
