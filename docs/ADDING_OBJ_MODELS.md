@@ -47,6 +47,12 @@ materials, aged variants, sizes, facings, texture density, and geometry caches.
 
 ## Authored UV workflow
 
+Reviewed render reductions live in `src/main/optimized-meshes`. The build
+checks each candidate against its source hash and installs it at the original
+OBJ path in the JAR. The authored files under `src/main/resources` continue to
+supply reference geometry for placement and collision generation. If an authored
+mesh changes, review its render reduction and update the manifest together.
+
 Glaux is the fixed-size bronze character exception: its two-cell body and rigid
 head/feathers share the OBJ parser, material pipeline, display model and mesh
 audit, with one data-driven pose recipe instead of the static statue size/finish

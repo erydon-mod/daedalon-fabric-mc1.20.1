@@ -32,6 +32,9 @@ def textureDedupeInventoryCsv =
         textureDedupeReportDirectory.map { it.file('inventory.csv') }
 def textureDedupePlan =
         textureDedupeReportDirectory.map { it.file('plan.json') }
+def pythonCommand = providers.environmentVariable('PYTHON').orElse('python')
+def optimizedMeshTool = file('tools/apply_optimized_meshes.py')
+def optimizedMeshDirectory = file('src/main/optimized-meshes')
 
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
@@ -217,6 +220,8 @@ tasks.named('processResources', ProcessResources) {
     inputs.property('version', project.version)
     inputs.property('familyCompatibilityGeneration', familyCompatibilityGeneration)
     inputs.property('textureDedupeEnabled', textureDedupeEnabled)
+    inputs.file(optimizedMeshTool)
+    inputs.dir(optimizedMeshDirectory)
     if (textureDedupeEnabled) {
         dependsOn 'prepareTextureDedupePlan'
         inputs.file(textureDedupeTool)
@@ -232,6 +237,9 @@ tasks.named('processResources', ProcessResources) {
         })
     }
     doLast {
+        project.exec {
+            commandLine(pythonCommand.get(), optimizedMeshTool, destinationDir)
+        }.assertNormalExitValue()
         if (!textureDedupeEnabled) {
             return
         }
@@ -266,9 +274,6 @@ tasks.withType(Jar).configureEach {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
-
-def pythonCommand = providers.environmentVariable('PYTHON')
-        .orElse('python')
 
 tasks.register('verifyDaedalonAssets', Exec) {
     group = 'verification'
@@ -384,6 +389,8 @@ tasks.register('auditDaedalonJar', Exec) {
     def remappedJar = tasks.named('remapJar').flatMap { it.archiveFile }
     inputs.file(remappedJar)
     inputs.file('tools/audit_daedalon_jar.py')
+    inputs.file(optimizedMeshTool)
+    inputs.dir(optimizedMeshDirectory)
     outputs.file(layout.buildDirectory.file('reports/daedalon-jar-audit.json'))
     workingDir projectDir
 

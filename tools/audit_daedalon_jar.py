@@ -11,6 +11,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_ROOT = REPO_ROOT / "tools/tests"
 sys.path.insert(0, str(TEST_ROOT))
+sys.path.insert(0, str(REPO_ROOT))
+
+from tools.apply_optimized_meshes import optimized_meshes  # noqa: E402
 
 from daedalon_test_support import (  # noqa: E402
     GENERATOR,
@@ -395,10 +398,15 @@ def audit(
                     f"JAR contains retired Diota geometry: {entry}",
                 )
 
+        optimized = optimized_meshes()
+        require(set(optimized) <= {record['obj'] for record in all_meshes.values()},
+                "Optimized render mesh is not part of the catalogue")
         for family, expected in all_meshes.items():
             obj_entry = f"assets/daedalon/models/mesh/{expected['obj']}"
+            optimized_obj = optimized.get(expected['obj'])
+            expected_hash = expected["obj_sha256"] if optimized_obj is None else sha256(optimized_obj)
             require(
-                sha256(archive.read(obj_entry)) == expected["obj_sha256"],
+                sha256(archive.read(obj_entry)) == expected_hash,
                 f"{family} OBJ hash changed",
             )
             if expected["mtl"] is not None:
