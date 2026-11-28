@@ -8,7 +8,7 @@
   "budget_editable_faces": 6000,
   "authoring_tool": {
     "path": "tools/rebuild_finial_meshes.py",
-    "sha256": "d1acff9390bda2e9d03598a3ceb04769174c2b085f714c91e96d6b066f58c786",
+    "sha256": "27604e9474608a0738a815c0ca1b4fec2369f5d996eb82daebe53196e20b4d13",
     "blender_version": "5.2.0",
     "blender_build": "fbe6228777e7"
   },
@@ -418,7 +418,7 @@
       "source_sha256": "2846c02cd56eaa8fc2ae5670ef4e241508706494745204c43b9a03190c422d04",
       "source_polygons": 1989266,
       "source_files_modified": false,
-      "runtime_obj_sha256": "0a8473403d56c494b1016594922b660a0863eee57bfc597ae7ad0d2401a45623",
+      "runtime_obj_sha256": "2df5eba5e08beaa855dd29ca623b5a5d82b85746815c764f381a9d505aa9a593",
       "blend_sha256": "6585fe88b33952b6be15051b49612a35fbd60c8e66548f04b0f37936586962a9",
       "feature_retention": {
         "ornament": "five staggered tiers of deeply carved overlapping artichoke leaves with dressed edges and curled tips",
@@ -2190,7 +2190,9 @@
         "leaf_visible_lip_target_metres": 0.022
       },
       "foot_width": 0.331942,
-      "square_foot_height": 0.075
+      "square_foot_height": 0.075,
+      "relief_uv_source_geometry_sha256": "0a8473403d56c494b1016594922b660a0863eee57bfc597ae7ad0d2401a45623",
+      "relief_uv_optimized_geometry_sha256": "81e13196dec25481159c46050fcc7c0800066091f073958a394a907cb58ded1b"
     },
     {
       "vertices": 4970,
@@ -2850,7 +2852,7 @@
       "source_sha256": "efcbe4d862b832dbf9248975b8632346c1e566b81619c59c572dcfc3a25a912d",
       "source_polygons": 1988397,
       "source_files_modified": false,
-      "runtime_obj_sha256": "c9f74f4820bbb16a4e5a805df0b11ca835391a9dd0a6c088c87db996c9194b82",
+      "runtime_obj_sha256": "b21a61b0080a466a50964df2d5486564349ad17ff0ae37a62bcc957b748e9c09",
       "blend_sha256": "3a1dd36b12e0a3fd5e116fadb692bd52719b2f4309c3c345516739772882debb",
       "feature_retention": {
         "ornament": "regular meridian-balanced dressed diamond pinecone scales",
@@ -3392,7 +3394,9 @@
         "flat_ornament_faces": 1680
       },
       "foot_width": 0.401336,
-      "square_foot_height": 0.075
+      "square_foot_height": 0.075,
+      "relief_uv_source_geometry_sha256": "c9f74f4820bbb16a4e5a805df0b11ca835391a9dd0a6c088c87db996c9194b82",
+      "relief_uv_optimized_geometry_sha256": "d1d143242c22a6d737c2a3bf6b563394ea0a9aa077359128c154a465140f5f82"
     }
   ],
   "authoring_helpers": [
@@ -3415,6 +3419,10 @@
     {
       "path": "tools/finial_strobilos_profile.py",
       "sha256": "183e8cf65a2623b8bb70f49da9e72018cca1388c96f3d24c210bdbc9480e0a69"
+    },
+    {
+      "path": "tools/author_finial_relief_uvs.py",
+      "sha256": "a7b9b7b3681356dc643f041f225e176a2877cf004a5fd1451ac5b29b77f0db05"
     }
   ],
   "kynara_leaf_redesign": {

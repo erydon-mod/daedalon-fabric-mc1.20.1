@@ -243,7 +243,10 @@ def main():
     source_polygons=len(source_object.data.polygons)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     obj,features=build(args.style,source_path);report=inspect(obj)
-    objpath=output/f"finial_{args.style}.obj";export(obj,objpath);preview(obj,output)
+    objpath=output/f"finial_{args.style}.obj";export(obj,objpath)
+    if args.style in ("kynara", "strobilos"):
+        objpath.write_text(load_helper("author_finial_relief_uvs").authored_text(objpath), encoding="utf-8", newline="\n")
+    preview(obj,output)
     bpy.context.preferences.filepaths.save_version=0
     blend=output/f"finial_{args.style} - clean architectural model.blend";bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     assert sha(source_path)==source["source_sha256"],"Source changed during reconstruction"

@@ -4,6 +4,7 @@ import com.oliver.daedalon.block.FinialSupport;
 import com.oliver.daedalon.block.TwoSizeDecorBlock;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import static org.junit.jupiter.api.Assertions.*;
@@ -51,6 +52,23 @@ final class FinialMeshTransformTest {
                 for(float[] point:uv) for(float component:point) assertTrue(component>=0 && component<=1);
                 assertNull(cull[0],"An overhanging ornament must not be culled against an unrelated owner face");
             }
+    }
+
+    @Test void mountedBaseUsesSquareTexelsOnDiagonalAndSlopingFaces() {
+        for (double yaw : new double[]{0, Math.PI/4, Math.PI/2}) {
+            for (double slope : new double[]{0, .5, 1, 2}) {
+                var normal = new Vec3d(slope*Math.cos(yaw), -1, slope*Math.sin(yaw)).normalize();
+                for (Vec3d face : new Vec3d[]{normal, new Vec3d(0,1,0), new Vec3d(Math.cos(yaw),0,Math.sin(yaw))}) {
+                    var axes = FinialBaseMesh.textureAxes(face, yaw);
+                    assertEquals(1, axes.u().length(), 1e-9);
+                    assertEquals(1, axes.v().length(), 1e-9);
+                    assertEquals(0, axes.u().dotProduct(axes.v()), 1e-9);
+                    assertEquals(0, axes.u().dotProduct(face), 1e-9);
+                    assertEquals(0, axes.v().dotProduct(face), 1e-9);
+                    if (face.y == 0) assertEquals(-1, axes.v().y, 1e-9);
+                }
+            }
+        }
     }
 
     @Test void editableSquareBaseKeepsAHorizontalTopAndSeatsEveryLowerCornerOnItsPlane() {

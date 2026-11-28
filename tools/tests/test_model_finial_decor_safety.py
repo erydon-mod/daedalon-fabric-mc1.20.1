@@ -83,12 +83,12 @@ class FinialDecorSafetyTests(unittest.TestCase):
                 self.assertEqual(expected["obj_sha256"], entry["runtime_obj_sha256"], stem)
             obj_path = MESH_ROOT / expected["obj"]
             actual = parse_obj(obj_path)
-            self.assertEqual(0, actual["uvs"], stem)
-            self.assertEqual({"v//vn"}, actual["face_index_styles"], stem)
+            self.assertEqual(expected["uvs"], actual["uvs"], stem)
+            self.assertEqual(expected["face_index_styles"], actual["face_index_styles"], stem)
             self.assertEqual(expected["obj_sha256"], sha256(obj_path), stem)
 
             definition = load_json(MESH_ROOT / expected["definition"])
-            self.assertTrue(definition["force_uv_projection"], stem)
+            self.assertEqual(stem not in {"finial_kynara", "finial_strobilos"}, definition["force_uv_projection"], stem)
             self.assertTrue(definition["repair_degenerate_uvs"], stem)
             self.assertEqual(
                 "cylindrical_with_radial_caps"

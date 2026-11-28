@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 
 /** Six quads per fitted square base, shared by every material variant. */
 final class FinialBaseMesh {
@@ -26,15 +27,16 @@ final class FinialBaseMesh {
                     ? (ny>=0 ? Direction.UP : Direction.DOWN)
                     : Math.abs(nx)>=Math.abs(nz) ? (nx>=0 ? Direction.EAST : Direction.WEST)
                     : (nz>=0 ? Direction.SOUTH : Direction.NORTH);
+            // A fitted base is a planar trapezoid on each side. Its atlas axes
+            // follow the actual face plane even on a diagonal or pitched support.
+            var axes = textureAxes(new Vec3d(nx,ny,nz), fit.yaw());
             for(int vertex=0;vertex<4;vertex++) {
                 double[] p=points[face[vertex]];
                 emitter.pos(vertex,(float)p[0],(float)p[1],(float)p[2]);
                 // Detailed sheets contain six tiles per texture window; preserve one tile per block.
-                double u=direction.getAxis()==Direction.Axis.X ? p[2] : p[0];
-                double v=direction.getAxis()==Direction.Axis.Y ? p[2] : p[1];
-                double centreU=direction.getAxis()==Direction.Axis.X ? fit.centreZ() : fit.centreX();
-                double centreV=direction.getAxis()==Direction.Axis.Y ? fit.centreZ() : fit.planeY();
-                emitter.uv(vertex,(float)(.5+(u-centreU)/6),(float)(.5+(v-centreV)/6));
+                var local = new Vec3d(p[0]-fit.centreX(), p[1]-fit.planeY(), p[2]-fit.centreZ());
+                emitter.uv(vertex, (float)(.5 + axes.u().dotProduct(local)/6),
+                        (float)(.5 + axes.v().dotProduct(local)/6));
                 emitter.normal(vertex,(float)nx,(float)ny,(float)nz);
                 emitter.color(vertex,-1);
             }
@@ -43,6 +45,20 @@ final class FinialBaseMesh {
         }
         return builder.build();
     }
+    record TextureAxes(Vec3d u, Vec3d v) {}
+
+    static TextureAxes textureAxes(Vec3d normal, double yaw) {
+        Vec3d right;
+        if (Math.abs(normal.y) < 1e-8) {
+            // On upright sides, positive V points down and U follows the rim.
+            right = new Vec3d(normal.z, 0, -normal.x);
+        } else {
+            Vec3d localX = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
+            right = localX.subtract(normal.multiply(normal.dotProduct(localX))).normalize();
+        }
+        return new TextureAxes(right, right.crossProduct(normal));
+    }
+
     static double[][] points(FinialSupport.Fit fit) {
         double[][] points=new double[8][3];
         double half=fit.baseWidth()*.5;

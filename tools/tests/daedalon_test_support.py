@@ -580,16 +580,17 @@ for _stem, _mesh in OLYMPIAN_COMPLETION_MESHES.items():
 
 DECOR_MESHES = {
     "finial_balanos": (4021, 19240, 8044, ((-0.247434869, 0.0, -0.247486025), (0.247434869, 1.0, 0.247486025)), "4dd62f48fc7a614e7d6c6bacac3a8d72df20b97f19530e1d08f9cf5ac094b326", "finial_display.json"),
-    "finial_kynara": (6140, 24096, 12132, ((-0.260832429, 0.0, -0.290019393), (0.260832429, 1.0, 0.290019393)), "0a8473403d56c494b1016594922b660a0863eee57bfc597ae7ad0d2401a45623", "finial_display.json"),
+    "finial_kynara": (6140, 24096, 12132, ((-0.260832429, 0.0, -0.290019393), (0.260832429, 1.0, 0.290019393)), "2df5eba5e08beaa855dd29ca623b5a5d82b85746815c764f381a9d505aa9a593", "finial_display.json"),
     "finial_phlox": (4970, 19992, 9928, ((-0.267598301, 0.0, -0.265762806), (0.267598301, 1.0, 0.265762806)), "b1e298f4bb31cb89212ec8d5902ba5ac57375f43d9f8077e314fe92b81daca5b", "finial_display.json"),
     "finial_sphaira": (2930, 11696, 5848, ((-0.330731243, 0.0, -0.331425816), (0.330731243, 1.0, 0.331425816)), "bf763cac032e0c8df8939838d964ccff084405ca83ac3fa5b06ff7b9b2f08e5b", "finial_display.json"),
-    "finial_strobilos": (5398, 20584, 9944, ((-0.255406976, 0.0, -0.256798178), (0.255406976, 1.0, 0.256798178)), "c9f74f4820bbb16a4e5a805df0b11ca835391a9dd0a6c088c87db996c9194b82", "finial_display.json"),
+    "finial_strobilos": (5398, 20584, 9944, ((-0.255406976, 0.0, -0.256798178), (0.255406976, 1.0, 0.256798178)), "b21a61b0080a466a50964df2d5486564349ad17ff0ae37a62bcc957b748e9c09", "finial_display.json"),
     "basin_louterion": (3002, 3002, 6000, ((-0.95149, -0.91206, -0.949226), (0.950185, 0.911247, 0.950938)), "5aeb049ff2827a053cb4e9491da60d5c6d7b60e496d609a5eab64f626a37d0d9", "decor_display.json"),
     "fountain_krene": (2993, 2993, 5999, ((-0.503117, -0.951196, -0.372632), (0.503461, 0.950475, 0.372531)), "746624bd8a541b56d0594b1dbce883d0bc5a89f8d2d372a60ee8d798b0bc2016", "krene_display.json"),
     "fountain_pege": (2707, 2707, 6000, ((-0.95222, -0.92886, -0.949882), (0.95496, 0.930623, 0.946094)), "c77bd3bb0fd4ae31e02dee40ba61386224209a4f1e013b69a8aa893ea6bdc1b1", "decor_display.json"),
     "monument_obeliskos": (3002, 2992, 6000, ((-0.241004, -0.951161, -0.241016), (0.240043, 0.95025, 0.240015)), "1c28aefbd5f9aea30981c6ed185baf50d572f85c8e42ba4c749754c711f18da2", "monument_display.json"),
 }
 
+FINIAL_RELIEF_UVS = {"finial_kynara": 6058, "finial_strobilos": 7450}
 for _stem, (_vertices, _normals, _faces, _bounds, _obj_sha256, _display) in DECOR_MESHES.items():
     MESH_EXPECTATIONS[_stem] = {
         "definition": f"{_stem}.json",
@@ -597,11 +598,11 @@ for _stem, (_vertices, _normals, _faces, _bounds, _obj_sha256, _display) in DECO
         "mtl": f"{_stem}.mtl",
         "display": _display,
         "vertices": _vertices,
-        "uvs": 0,
+        "uvs": FINIAL_RELIEF_UVS.get(_stem, 0),
         "normals": _normals,
         "faces": _faces,
         "face_sizes": {3},
-        "face_index_styles": {"v//vn"},
+        "face_index_styles": {"v//vn", "v/vt/vn"} if _stem in FINIAL_RELIEF_UVS else {"v//vn"},
         "bounds": _bounds,
         "obj_sha256": _obj_sha256,
         "mtl_sha256": "bbaff126401a4c2f7497d513fedc67f945f37656d150536a869de512351b0378",

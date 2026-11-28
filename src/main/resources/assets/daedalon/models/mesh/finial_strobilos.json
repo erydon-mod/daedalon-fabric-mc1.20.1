@@ -3,7 +3,7 @@
   "mtl": "daedalon:models/mesh/finial_strobilos.mtl",
   "flip_v": true,
   "repair_degenerate_uvs": true,
-  "force_uv_projection": true,
+  "force_uv_projection": false,
   "uv_projection": "cylindrical",
   "cylindrical_u_repeats": 2.0,
   "texture_u_tiles": 4,

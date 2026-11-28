@@ -113,11 +113,17 @@ Each style still has **56 finishes**: 27 stone materials, their 27 aged finishes
 bronze and silver. All finishes reuse the same geometry. Registry IDs, item
 models, display transforms and search vocabulary remain intact.
 
-The existing cylindrical projection retains `cylindrical_u_repeats=2`,
-`texture_u_tiles=4` and face-oriented UVs inside the shared detailed repeat
-surface. Size and fitting transforms keep their established material-density
-behaviour. Native textures and optional Collection packs require no new
-per-material geometry or texture copies for the reconstruction.
+The turned bodies use cylindrical UVs with a four-column authoring window.
+Balanos, Phlox and Sphaira use three repeats around their circumference. Kynara
+and Strobilos use two on their cores. Flat caps and faces close to the axis use
+the physical aspect of the material window so that square texels stay square.
+The mounted base follows its own face plane, even on pitched coping. Both finial
+sizes use the same material density.
+
+The 34 Kynara leaves and 210 Strobilos scales carry their own UV coordinates.
+The smooth faces of each patch share coordinates along their edges. Run
+`python tools/author_finial_relief_uvs.py --check` to verify the authored and
+optimized mesh pairs, or `--write` to regenerate the coordinates.
 
 ## Verification
 

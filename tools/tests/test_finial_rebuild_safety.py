@@ -51,13 +51,14 @@ def _read_geometry(path):
         elif fields[0] == "vn":
             normals.append(tuple(map(float, fields[1:])))
         elif fields[0] == "vt":
-            raise AssertionError(f"Keep the shared runtime UV projection: {path.name}")
+            if path.stem not in {"finial_kynara", "finial_strobilos"}:
+                raise AssertionError(f"Unexpected authored UVs on {path.name}")
         elif fields[0] == "usemtl":
             materials.add(fields[1])
         elif fields[0] == "f":
             refs = [token.split("/") for token in fields[1:]]
-            if len(refs) != 3 or any(len(ref) != 3 or ref[1] or not ref[2] for ref in refs):
-                raise AssertionError(f"Expected runtime v//vn triangles: {path.name}")
+            if len(refs) != 3 or any(len(ref) != 3 or not ref[2] for ref in refs):
+                raise AssertionError(f"Expected triangles with corner normals: {path.name}")
             face = tuple((int(ref[0]) - 1, int(ref[2]) - 1) for ref in refs)
             if any(not 0 <= v < len(vertices) or not 0 <= n < len(normals) for v, n in face):
                 raise AssertionError(f"Out-of-range OBJ reference: {path.name}")
@@ -245,11 +246,12 @@ class FinialRebuildSafetyTests(unittest.TestCase):
                 self.assertTrue(definition["fit_to_block"])
                 self.assertEqual([2., 2., 2.], definition["scale"])
                 self.assertEqual([0., 0., 0.], definition["translate"])
-                self.assertTrue(definition["force_uv_projection"])
+                self.assertEqual(style not in {"kynara", "strobilos"}, definition["force_uv_projection"])
                 self.assertTrue(definition["repair_degenerate_uvs"])
                 self.assertTrue(definition["face_oriented_uvs"])
                 self.assertEqual("cylindrical", definition["uv_projection"])
-                self.assertEqual(2., definition["cylindrical_u_repeats"])
+                repeats = 3. if style in {"balanos", "sphaira", "phlox"} else 2.
+                self.assertEqual(repeats, definition["cylindrical_u_repeats"])
                 self.assertEqual(4, definition["texture_u_tiles"])
                 self.assertEqual({"none"}, set(definition["materials"]))
                 # The normalized authored height is baked at 2m and mounted upright;
