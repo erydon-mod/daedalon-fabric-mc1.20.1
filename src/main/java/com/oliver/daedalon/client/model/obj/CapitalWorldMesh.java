@@ -134,8 +134,11 @@ final class CapitalWorldMesh {
 
     /** Pure clipping path shared by production baking and geometry/UV audits. */
     static List<Patch> splitTriangle(Vertex a, Vertex b, Vertex c, double centre) {
-        if (areaSquared(a, b, c) == 0) return List.of();
-        Direction horizontal = CapitalProjection.genuineHorizontal(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+        double ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z;
+        double bx = c.x - a.x, by = c.y - a.y, bz = c.z - a.z;
+        double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+        if (nx == 0 && ny == 0 && nz == 0) return List.of();
+        var projectionPlane = CapitalProjection.CarvingPlane.fromNormal(nx, ny, nz);
         int x = lower(Math.min(a.x, Math.min(b.x, c.x))), y = lower(Math.min(a.y, Math.min(b.y, c.y)));
         int z = lower(Math.min(a.z, Math.min(b.z, c.z)));
         if (x == upper(Math.min(a.x, Math.min(b.x, c.x)), Math.max(a.x, Math.max(b.x, c.x)))
@@ -143,8 +146,7 @@ final class CapitalWorldMesh {
                 && z == upper(Math.min(a.z, Math.min(b.z, c.z)), Math.max(a.z, Math.max(b.z, c.z)))
                 && !straddles(a.x - a.z, b.x - b.z, c.x - c.z)
                 && !straddles(a.x + a.z - 2 * centre, b.x + b.z - 2 * centre, c.x + c.z - 2 * centre)) {
-            Direction projection = horizontal != null ? horizontal
-                    : CapitalProjection.projectionPlane((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3, centre);
+            Direction projection = projectionPlane.at((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3, centre);
             return List.of(new Patch(new Cell(x, y, z), List.of(a, b, c), projection));
         }
         List<List<Vertex>> sectors = new ArrayList<>();
@@ -188,8 +190,7 @@ final class CapitalWorldMesh {
                         if (polygon.size() >= 3 && polygonArea(polygon) > 0) {
                             double midX = 0, midZ = 0;
                             for (Vertex vertex : polygon) { midX += vertex.x; midZ += vertex.z; }
-                            Direction projection = horizontal != null ? horizontal : CapitalProjection.projectionPlane(
-                                    midX / polygon.size(), midZ / polygon.size(), centre);
+                            Direction projection = projectionPlane.at(midX / polygon.size(), midZ / polygon.size(), centre);
                             result.add(new Patch(new Cell(cx, cy, cz), List.copyOf(polygon), projection));
                         }
                     }

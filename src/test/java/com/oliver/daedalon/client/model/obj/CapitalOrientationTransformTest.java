@@ -49,13 +49,19 @@ final class CapitalOrientationTransformTest {
     }
 
     @Test
-    void doubleCapitalSpansTwoCellsInEveryAxis() {
+    void standaloneDoubleCapitalDoublesItsPhysicalAndTextureSpanWithinEveryAtlasPhase() {
         float[][] point = {{1F, 1F, 0.5F}, {0F, 0F, 0F}, {0F, 0F, 0F}, {0F, 0F, 0F}};
+        float[][] uv = {{1, 1}, {0, 0}, {.25F, .5F}, {.5F, .75F}};
         MutableQuadView quad = (MutableQuadView) Proxy.newProxyInstance(MutableQuadView.class.getClassLoader(),
                 new Class<?>[]{MutableQuadView.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "x" -> point[(int) args[0]][0];
                     case "y" -> point[(int) args[0]][1];
                     case "z" -> point[(int) args[0]][2];
+                    case "u", "v" -> uv[(int) args[0]][method.getName().equals("u") ? 0 : 1];
+                    case "uv" -> {
+                        uv[(int) args[0]] = new float[]{(float) args[1], (float) args[2]};
+                        yield proxy;
+                    }
                     case "hasNormal" -> false;
                     case "pos" -> {
                         int vertex = (int) args[0];
@@ -65,9 +71,20 @@ final class CapitalOrientationTransformTest {
                     case "cullFace", "nominalFace" -> args == null || args.length == 0 ? Direction.UP : proxy;
                     default -> throw new AssertionError("Unexpected quad operation: " + method.getName());
                 });
-        assertTrue(CapitalOrientationTransform.forSize(CapitalOrientation.STRAIGHT,
+        assertTrue(CapitalOrientationTransform.forStandalone(CapitalOrientation.STRAIGHT,
                 CapitalBlock.Size.DOUBLE).transform(quad));
         assertArrayEquals(new float[]{2F, 2F, 1F}, point[0]);
+        assertArrayEquals(new float[]{.5F, 1}, uv[2]);
+        assertArrayEquals(new float[]{1, 1.5F}, uv[3]);
+        var layout = WorldTexturePhase.blockSurface();
+        for (int phase = 0; phase < layout.phaseCount(); phase++) {
+            assertEquals(2F / 12, layout.mapU(uv[0][0], phase) - layout.mapU(uv[1][0], phase), 1e-6);
+            assertEquals(2F / 6, layout.mapV(uv[0][1]) - layout.mapV(uv[1][1]), 1e-6);
+            for (float[] sample : uv) {
+                assertTrue(layout.mapU(sample[0], phase) >= 0 && layout.mapU(sample[0], phase) <= 1);
+                assertTrue(layout.mapV(sample[1]) >= 0 && layout.mapV(sample[1]) <= 1);
+            }
+        }
     }
 
     @Test

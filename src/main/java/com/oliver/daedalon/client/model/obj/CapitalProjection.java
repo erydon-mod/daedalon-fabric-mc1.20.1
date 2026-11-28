@@ -17,6 +17,26 @@ final class CapitalProjection {
                 : dz >= 0 ? Direction.SOUTH : Direction.NORTH;
     }
 
+    /** Texture planes for a fitted carving triangle, chosen at mesh bake time. */
+    record CarvingPlane(Direction dominant, boolean radialX, boolean radialZ) {
+        // A radial field keeps stone continuous at the collar joint. On carving
+        // that turns away from that plane, bound pixel aspect ratio to sqrt(3).
+        static CarvingPlane fromNormal(double nx, double ny, double nz) {
+            double x = nx * nx, y = ny * ny, z = nz * nz;
+            double lengthSquared = x + y + z;
+            Direction dominant = y >= x && y >= z ? (ny >= 0 ? Direction.UP : Direction.DOWN)
+                    : x >= z ? (nx >= 0 ? Direction.EAST : Direction.WEST)
+                    : (nz >= 0 ? Direction.SOUTH : Direction.NORTH);
+            return new CarvingPlane(dominant, 3 * x >= lengthSquared, 3 * z >= lengthSquared);
+        }
+
+        Direction at(double x, double z, double centre) {
+            Direction radial = projectionPlane(x, z, centre);
+            boolean usable = radial.getAxis() == Direction.Axis.X ? radialX : radialZ;
+            return usable ? radial : dominant;
+        }
+    }
+
     /** Two inclusive half-planes delimit each outward sector. */
     static double sectorDistance(Direction sector, int edge, double x, double z, double centre) {
         double difference = x - z, sum = x + z - 2 * centre;

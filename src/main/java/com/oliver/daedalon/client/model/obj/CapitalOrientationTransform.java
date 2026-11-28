@@ -7,27 +7,34 @@ import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.util.math.Direction;
 
-/** Four immutable transforms shared by every capital material; no duplicated meshes. */
+/** Immutable size and orientation transforms shared by every capital material. */
 final class CapitalOrientationTransform implements RenderContext.QuadTransform {
     private static final CapitalOrientationTransform[][] CACHE = createCache();
+    private static final CapitalOrientationTransform[] STANDALONE_DOUBLE =
+            java.util.Arrays.stream(CapitalOrientation.values())
+                    .map(turn -> new CapitalOrientationTransform(turn, CapitalBlock.Size.DOUBLE, 1, true))
+                    .toArray(CapitalOrientationTransform[]::new);
     private final float cosine;
     private final float sine;
     private final float scale;
     private final float center;
     private final float top;
     private final boolean fitted;
+    private final boolean doubleTextureWindow;
 
     private CapitalOrientationTransform(CapitalOrientation orientation, CapitalBlock.Size size) {
-        this(orientation, size, 1.0F);
+        this(orientation, size, 1.0F, false);
     }
 
-    private CapitalOrientationTransform(CapitalOrientation orientation, CapitalBlock.Size size, float fitScale) {
+    private CapitalOrientationTransform(CapitalOrientation orientation, CapitalBlock.Size size,
+                                        float fitScale, boolean doubleTextureWindow) {
         cosine = orientation.cosine;
         sine = orientation.sine;
         top = size == CapitalBlock.Size.DOUBLE ? 2.0F : 1.0F;
         scale = top * fitScale;
         center = top * 0.5F;
         fitted = fitScale != 1.0F;
+        this.doubleTextureWindow = doubleTextureWindow;
     }
 
     private static CapitalOrientationTransform[][] createCache() {
@@ -42,7 +49,11 @@ final class CapitalOrientationTransform implements RenderContext.QuadTransform {
     static CapitalOrientationTransform forState(CapitalBlock capital, BlockState state) {
         CapitalOrientation orientation = capital.orientation(state);
         CapitalBlock.Size size = state.get(CapitalBlock.SIZE);
-        return forSize(orientation, size);
+        return forStandalone(orientation, size);
+    }
+
+    static CapitalOrientationTransform forStandalone(CapitalOrientation orientation, CapitalBlock.Size size) {
+        return size == CapitalBlock.Size.DOUBLE ? STANDALONE_DOUBLE[orientation.ordinal()] : forSize(orientation, size);
     }
 
     static CapitalOrientationTransform forSize(CapitalOrientation orientation, CapitalBlock.Size size) {
@@ -55,7 +66,7 @@ final class CapitalOrientationTransform implements RenderContext.QuadTransform {
     static CapitalOrientationTransform forSize(CapitalOrientation orientation, CapitalBlock.Size size, float fitScale) {
         if (!Float.isFinite(fitScale) || fitScale <= 0) throw new IllegalArgumentException("Invalid capital fit scale");
         return fitScale == 1.0F ? forSize(orientation, size)
-                : new CapitalOrientationTransform(orientation, size, fitScale);
+                : new CapitalOrientationTransform(orientation, size, fitScale, false);
     }
 
     static CapitalOrientationTransform forOrientation(CapitalOrientation orientation) {
@@ -71,6 +82,9 @@ final class CapitalOrientationTransform implements RenderContext.QuadTransform {
             quad.pos(vertex, center + scale * (cosine * x - sine * z),
                     fitted ? top + (quad.y(vertex) - 1.0F) * scale : quad.y(vertex) * scale,
                     center + scale * (sine * x + cosine * z));
+            // Standalone capitals sample a single tile at Standard size. Two
+            // adjacent tiles fit the 12x6 sheet at every owner-cell phase.
+            if (doubleTextureWindow) quad.uv(vertex, quad.u(vertex) * 2, quad.v(vertex) * 2);
             if (quad.hasNormal(vertex)) {
                 float nx = quad.normalX(vertex), nz = quad.normalZ(vertex);
                 quad.normal(vertex, cosine * nx - sine * nz, quad.normalY(vertex), sine * nx + cosine * nz);

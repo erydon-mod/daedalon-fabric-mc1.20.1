@@ -7,12 +7,15 @@ import com.oliver.daedalon.block.CapitalOrientation;
 import com.oliver.daedalon.block.CapitalTransition;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -92,7 +95,7 @@ final class CapitalWorldMeshTest {
     }
 
     @Test void widestEnlargedCapitalKeepsItsTopAndAllPhysicalCellsInsideTheProjectorDomain() throws Exception {
-        Source source = source("greek_ionic");
+        Source source = source("greek_ionic", MeshTestResources.packaged());
         var size = CapitalBlock.Size.DOUBLE;
         List<Vertex> points = source.transform(size, CapitalOrientation.DIAGONAL, 2.5F);
         assertEquals(2, points.stream().mapToDouble(Vertex::y).max().orElseThrow(), 2e-5);
@@ -115,20 +118,29 @@ final class CapitalWorldMeshTest {
                 BlockPos.ORIGIN, cell.x(), cell.y(), cell.z()), "Enlarged real mesh cell " + cell);
     }
 
-    @Test void realCapitalTrianglesKeepTheirSurfaceWithBoundedSplitGrowth() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void realCapitalTrianglesKeepTheirSurfaceWithBoundedSplitGrowth(boolean reference) throws Exception {
+        var resources = reference ? MeshTestResources.reference() : MeshTestResources.packaged();
         Map<String, Object> report = new LinkedHashMap<>();
         long totalQuads = 0; double discardedArea = 0, originalArea = 0;
         for (String style : List.of("byzantine", "corinthian", "gothic", "greek_ionic", "roman_composite", "tuscan")) {
-            Source source = source(style);
+            Source source = source(style, resources);
             List<Map<String, Object>> variants = new ArrayList<>();
             for (CapitalBlock.Size size : CapitalBlock.Size.values()) for (CapitalOrientation orientation : CapitalOrientation.values()) {
                 List<Vertex> points = source.transform(size, orientation);
                 int emitted = 0, collapsed = 0; double before = 0, after = 0, tiny = 0;
+                double maximumPixelAspect = 1;
                 java.util.Set<Cell> cells = new java.util.HashSet<>();
                 for (int[] indices : source.triangles) {
                     Vertex a = points.get(indices[0]), b = points.get(indices[1]), c = points.get(indices[2]);
-                    before += Math.sqrt(areaSquared(a, b, c)) * .5;
+                    double areaTwice = Math.sqrt(areaSquared(a, b, c));
+                    before += areaTwice * .5;
                     for (Patch patch : splitTriangle(a, b, c, size == CapitalBlock.Size.DOUBLE ? 1 : .5)) {
+                        // Every fragment uses a plane of this original triangle. Orthogonal
+                        // projection preserves its longest pixel axis and contracts the other.
+                        double projectedAreaTwice = signedProjectedArea(a, b, c, patch.projection().getAxis());
+                        maximumPixelAspect = Math.max(maximumPixelAspect, areaTwice / Math.abs(projectedAreaTwice));
                         after += polygonArea(patch.vertices()); cells.add(patch.cell());
                         assertTrue(patch.cell().x() >= -1 && patch.cell().x() <= 2 && patch.cell().z() >= -1 && patch.cell().z() <= 2
                                 && patch.cell().y() >= 0 && patch.cell().y() <= 2, "Projector cell cache bounds: " + style + patch.cell());
@@ -142,6 +154,7 @@ final class CapitalWorldMeshTest {
                     }
                 }
                 assertEquals(before, after, Math.max(1e-10, before * 1e-10), style + " surface changed");
+                assertTrue(maximumPixelAspect <= Math.sqrt(3) + 1e-10, style + " pixel aspect " + maximumPixelAspect);
                 assertTrue(tiny < Math.max(1e-10, before * 1e-8), style + " dropped real surface area");
                 assertTrue(emitted < source.triangles.size() * 3, style + " excessive split growth");
                 for (Cell cell : cells) assertNotNull(CapitalTransitionUvTransform.forCell(
@@ -150,7 +163,7 @@ final class CapitalWorldMeshTest {
                 variants.add(Map.of("size", size.asString(), "orientation", orientation.asString(),
                         "source_triangles", source.triangles.size(), "emitted_triangles", emitted, "cells", cells.size(),
                         "discarded_float_fragments", collapsed, "discarded_area", tiny,
-                        "estimated_vertex_bytes", (long) emitted * 144));
+                        "estimated_vertex_bytes", (long) emitted * 144, "maximum_pixel_aspect", maximumPixelAspect));
             }
             report.put(style, variants);
         }
@@ -159,16 +172,27 @@ final class CapitalWorldMeshTest {
         report.put("discarded_area", discardedArea);
         report.put("source_surface_area", originalArea);
         report.put("cache_policy", "At most forty lazy support/size/orientation variants per shared source geometry; no material or position keys");
-        Path output = Path.of("build/reports/prepublication/capital-world-mesh-audit.json");
+        String name = reference ? "capital-world-mesh-reference-audit.json" : "capital-world-mesh-audit.json";
+        Path output = Path.of("build/reports/prepublication", name);
         Files.createDirectories(output.getParent());
         Files.writeString(output, new GsonBuilder().setPrettyPrinting().create().toJson(report) + "\n", StandardCharsets.UTF_8);
     }
 
-    private static Source source(String style) throws Exception {
-        String base = "assets/daedalon/models/mesh/capital_" + style;
-        var document = JsonParser.parseReader(reader(base + ".json")).getAsJsonObject();
+    private static double signedProjectedArea(Vertex a, Vertex b, Vertex c, Direction.Axis axis) {
+        int u = axis == Direction.Axis.X ? 2 : 0;
+        int v = axis == Direction.Axis.Y ? 2 : 1;
+        return (b.axis(u) - a.axis(u)) * (c.axis(v) - a.axis(v))
+                - (c.axis(u) - a.axis(u)) * (b.axis(v) - a.axis(v));
+    }
+
+    private static Source source(String style, ResourceManager resources) throws Exception {
+        String base = "models/mesh/capital_" + style;
+        com.google.gson.JsonObject document;
+        try (var json = resources.getResource(new Identifier("daedalon", base + ".json")).orElseThrow().getReader()) {
+            document = JsonParser.parseReader(json).getAsJsonObject();
+        }
         List<float[]> points = new ArrayList<>(); List<int[]> triangles = new ArrayList<>();
-        try (BufferedReader input = new BufferedReader(reader(base + ".obj"))) {
+        try (BufferedReader input = resources.getResource(new Identifier("daedalon", base + ".obj")).orElseThrow().getReader()) {
             for (String line; (line = input.readLine()) != null;) {
                 String[] fields = line.strip().split("\\s+");
                 if (fields[0].equals("v")) points.add(new float[]{Float.parseFloat(fields[1]), Float.parseFloat(fields[2]), Float.parseFloat(fields[3])});
@@ -181,12 +205,6 @@ final class CapitalWorldMeshTest {
         float[] translate = new float[3];
         for (int i = 0; i < 3; i++) translate[i] = document.getAsJsonArray("translate").get(i).getAsFloat();
         return new Source(points, triangles, scale, translate);
-    }
-
-    private static InputStreamReader reader(String path) {
-        var input = CapitalWorldMeshTest.class.getClassLoader().getResourceAsStream(path);
-        assertNotNull(input, path);
-        return new InputStreamReader(input, StandardCharsets.UTF_8);
     }
 
     private record Source(List<float[]> raw, List<int[]> triangles, float[] scale, float[] translate) {
