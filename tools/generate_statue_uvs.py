@@ -65,6 +65,8 @@ MODEL_NAMES = (
     "hestia",
     "lion_couchant",
     "lion_statant",
+    "horse_standing",
+    "horse_rearing",
     "orpheus",
     "perseus",
     "phaeton",

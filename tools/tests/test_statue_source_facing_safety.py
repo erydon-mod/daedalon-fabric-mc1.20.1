@@ -10,7 +10,7 @@ class StatueSourceFacingSafetyTests(unittest.TestCase):
     def test_reviewed_front_vectors_cover_every_unchanged_statue_and_bust_mesh(self) -> None:
         evidence = load_json(REPO_ROOT / "docs/evidence/statue-source-facing.json")
         expected = {"spartan", *GENERATOR.CANONICAL_STATUE_FAMILIES, *GENERATOR.BUST_FAMILIES}
-        self.assertEqual(36, len(expected))
+        self.assertEqual(38, len(expected))
         self.assertEqual(expected, set(evidence["models"]))
         north = {"hermes", "hephaestus", "hestia", "bust_hestia"}
         self.assertEqual(north, set(evidence["normalized_north_sources"]))

@@ -33,7 +33,9 @@ public final class ClassicalStatueBlock extends StatueBlock {
         PERSEUS("perseus", "Perseus", 0.5080887F, 0.4336147F),
         THESEUS("theseus", "Theseus", 0.4921261F, 0.5012243F),
         LION_COUCHANT("lion_couchant", "Lion Couchant", 0.5024245F, 0.7138324F),
-        LION_STATANT("lion_statant", "Lion Statant", 0.5001667F, 0.5368949F);
+        LION_STATANT("lion_statant", "Lion Statant", 0.5001667F, 0.5368949F),
+        HORSE_STANDING("horse_standing", "Hippos Hestos", 0.299160844F, 0.656552750F),
+        HORSE_REARING("horse_rearing", "Hippos Orthos", 0.500000000F, 0.105901665F);
 
         private final String subjectId;
         private final String displayName;

@@ -340,6 +340,8 @@ CANONICAL_STATUE_FAMILIES = {
     "theseus": ("Theseus", "Theseus", "Teseo"),
     "lion_couchant": ("Lion Couchant", "Liegender Löwe", "León Recostado"),
     "lion_statant": ("Lion Statant", "Stehender Löwe", "León Erguido"),
+    'horse_standing': ('Hippos Hestos', 'Stehendes Pferd', 'Caballo de pie'),
+    'horse_rearing': ('Hippos Orthos', 'Sich aufbäumendes Pferd', 'Caballo encabritado'),
 }
 # Placement selectors are items, never additional world-block or OBJ families.
 OLYMPIAN_GOD_ITEM_FAMILY = "olympian_god_statue"
@@ -372,6 +374,7 @@ HERO_STATUE_FAMILIES = (
     "theseus",
 )
 LION_STATUE_FAMILIES = ("lion_couchant", "lion_statant")
+HORSE_STATUE_FAMILIES = ('horse_standing', 'horse_rearing')
 METAL_DECOR_FAMILIES = (
     *LANTERN_FAMILIES,
     *FINIAL_FAMILIES,
@@ -1257,6 +1260,19 @@ SEARCH_ALIAS_TRANSLATIONS = {
     for aliases in SUBJECT_SEARCH_ALIASES.values()
     for alias, names in aliases.items()
 }
+SEARCH_ALIAS_TRANSLATIONS.update({
+    'hippos': ('ἵππος', 'ἵππος', 'ἵππος'),
+    'horse_statue': ('horse statue', 'Pferdestatue', 'estatua de caballo'),
+    'equine': ('equine', 'Pferd', 'equino'),
+    'standing_horse': ('standing horse', 'stehendes pferd', 'caballo de pie'),
+    'horse_standing': ('standing horse', 'stehendes pferd', 'caballo de pie'),
+    'horse_standing_statue': ('standing horse statue', 'Statue: Stehendes Pferd', 'estatua de caballo de pie'),
+    'hippos_hestos': ('ἵππος ἑστώς', 'ἵππος ἑστώς', 'ἵππος ἑστώς'),
+    'rearing_horse': ('rearing horse', 'sich aufbäumendes pferd', 'caballo encabritado'),
+    'horse_rearing': ('rearing horse', 'sich aufbäumendes pferd', 'caballo encabritado'),
+    'horse_rearing_statue': ('rearing horse statue', 'Statue: Sich aufbäumendes Pferd', 'estatua de caballo encabritado'),
+    'hippos_orthos': ('ἵππος ὀρθός', 'ἵππος ὀρθός', 'ἵππος ὀρθός'),
+})
 GODDESS_SEARCH_SUBJECTS = frozenset({"aphrodite", "artemis", "athena", "demeter", "hera", "hestia"})
 
 
@@ -1763,7 +1779,8 @@ def generate_tags(
     for group, members in {
         "olympian": OLYMPIAN_STATUE_FAMILIES,
         "hero": HERO_STATUE_FAMILIES,
-        "animal": LION_STATUE_FAMILIES,
+        "animal": (*LION_STATUE_FAMILIES, *HORSE_STATUE_FAMILIES),
+        "horse": HORSE_STATUE_FAMILIES,
         "lion": LION_STATUE_FAMILIES,
     }.items():
         values = [
@@ -1773,6 +1790,16 @@ def generate_tags(
         ]
         if values:
             relation_tags[group] = values
+    horse_refs = [f"#{NAMESPACE}:{family}_statue" for family in HORSE_STATUE_FAMILIES if family in families]
+    if horse_refs:
+        for alias in ("hippos", "horse_statue", "equine"):
+            relation_tags[alias] = horse_refs.copy()
+    if "horse_standing" in families:
+        for alias in ("standing_horse", "hippos_hestos"):
+            relation_tags[alias] = [f"#{NAMESPACE}:horse_standing_statue"]
+    if "horse_rearing" in families:
+        for alias in ("rearing_horse", "hippos_orthos"):
+            relation_tags[alias] = [f"#{NAMESPACE}:horse_rearing_statue"]
     if greek_values:
         relation_tags.setdefault("greek", []).extend(greek_values)
     if bust_families:

@@ -39,8 +39,8 @@ class ClassicalDecorSafetyTests(unittest.TestCase):
 
     def test_exact_public_id_manifest(self) -> None:
         block_ids = all_block_ids()
-        self.assertEqual(5084, len(block_ids))
-        self.assertEqual(5084, len(set(block_ids)))
+        self.assertEqual(5196, len(block_ids))
+        self.assertEqual(5196, len(set(block_ids)))
         self.assertIn("glaux", block_ids)
         self.assertEqual(616, len(self.urn_ids))
         self.assertEqual(280, len(self.plinth_ids))
@@ -94,7 +94,7 @@ class ClassicalDecorSafetyTests(unittest.TestCase):
         )
 
     def test_exact_world_and_item_mesh_manifests_and_hashes(self) -> None:
-        self.assertEqual(113, len(MESH_EXPECTATIONS))
+        self.assertEqual(115, len(MESH_EXPECTATIONS))
         self.assertEqual(
             {expectation["obj"] for expectation in MESH_EXPECTATIONS.values()} | {"olympian_god_medallion.obj"},
             {path.name for path in MESH_ROOT.glob("*.obj")},
@@ -330,7 +330,7 @@ class ClassicalDecorSafetyTests(unittest.TestCase):
             GENERATOR.bronze_block_id(family)
             for family in GENERATOR.BRONZE_FAMILIES
         }
-        self.assertEqual(77, len(bronze_ids))
+        self.assertEqual(79, len(bronze_ids))
         self.assertTrue(bronze_ids <= set(all_block_ids()))
         self.assertFalse(any("aged" in block_id for block_id in bronze_ids))
         self.assertEqual(

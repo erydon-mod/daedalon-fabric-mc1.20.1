@@ -21,7 +21,7 @@
       0
     ]
   },
-  "review": "Orthographic north/south views of all 36 runtime meshes were reviewed against facial/chest/animal-front features; Spartan Promachos was also checked from east/west. All 23 full statues and 13 busts are covered. These are source directions before the shared placed-state transform.",
+  "review": "Orthographic north/south views of all 36 runtime meshes were reviewed against facial/chest/animal-front features; Spartan Promachos was also checked from east/west. All 23 full statues and 13 busts are covered. These are source directions before the shared placed-state transform. New horse OBJ fronts are recorded below after reviewing their oblique and side silhouettes.",
   "policy": "The shared placed-pose transform turns the 35 corrected sculptures opposite their saved facing, with matching collision, so their front looks back towards the owner cell when offset. Offset translation, source profiles, all OBJ positions, normals, indices, authored UVs, support pivots and size values remain unchanged. Published Spartan retains its EAST profile, public helper and centred render/collision frame; its offset poses alone use the reviewed SOUTH source front to face the owner.",
   "normalized_north_sources": [
     "hermes",
@@ -224,6 +224,16 @@
     "bust_zeus": {
       "obj": "bust_zeus.obj",
       "sha256": "83f3c3b5cf6f2ab248277477523f9f964fce70b51cd38363af7f0c890899e508",
+      "source_front": "south"
+    },
+    "horse_standing": {
+      "obj": "horse_standing.obj",
+      "sha256": "94ef8ea0acc70170181842b8e7c8559d27bfb165f31faf37a06d7499b88d6ebd",
+      "source_front": "south"
+    },
+    "horse_rearing": {
+      "obj": "horse_rearing.obj",
+      "sha256": "cbe26baa38ca8ae1e1cdbdff2a9c3a39dacd3a5c74cbf3921f6b105f4fdcfc4b",
       "source_front": "south"
     }
   },

@@ -18,7 +18,7 @@ class MetalDecorSafetyTests(unittest.TestCase):
             *GENERATOR.PLINTH_FAMILIES,
             *GENERATOR.LANTERN_FAMILIES,
         )
-        self.assertEqual(65, len(families))
+        self.assertEqual(67, len(families))
         self.assertEqual(set(families), set(GENERATOR.METAL_DECOR_FAMILIES))
         languages = {
             locale: load_json(DAEDALON_ASSETS / f"lang/{locale}.json")
@@ -47,7 +47,7 @@ class MetalDecorSafetyTests(unittest.TestCase):
                     label = entries[f"block.daedalon.{block_id}"]
                     expected = {"en_us": "Silver", "de_de": "Silber", "es_es": "Plata"}[locale] if metal == "silver" else {"en_us": "Bronze", "de_de": "Bronze", "es_es": "Bronce"}[locale]
                     self.assertTrue(label.startswith(expected + " "), (locale, block_id, label))
-        self.assertEqual(130, len(metal_ids))
+        self.assertEqual(134, len(metal_ids))
         self.assertTrue(metal_ids <= set(all_block_ids()))
 
     def test_metal_tags_exclude_stone_and_fountain_plinths(self) -> None:
@@ -55,9 +55,9 @@ class MetalDecorSafetyTests(unittest.TestCase):
             tags = DAEDALON_DATA / f"tags/{kind}"
             bronze = set(load_json(tags / "bronze.json")["values"])
             silver = set(load_json(tags / "silver.json")["values"])
-            self.assertEqual(79 if kind == "items" else 78, len(bronze))
+            self.assertEqual(81 if kind == "items" else 80, len(bronze))
             self.assertIn("daedalon:glaux", bronze)
-            self.assertEqual(75 if kind == "items" else 74, len(silver))
+            self.assertEqual(77 if kind == "items" else 76, len(silver))
             self.assertEqual(kind == "items", "daedalon:bronze_olympian_god_statue" in bronze)
             self.assertEqual(kind == "items", "daedalon:silver_olympian_god_statue" in silver)
             self.assertEqual(bronze | silver, set(load_json(DAEDALON_DATA / f"../material/tags/{kind}/metal.json")["values"]))

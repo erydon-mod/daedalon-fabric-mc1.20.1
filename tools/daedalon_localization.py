@@ -17,6 +17,8 @@ LOCALES = ("fr_fr", "ja_jp")
 
 # English family: (French, Japanese, French grammatical gender).
 DESIGNS = {
+    'Hippos Hestos Statue': ('Statue de cheval debout', '立った馬の像', 'f'),
+    'Hippos Orthos Statue': ('Statue de cheval cabré', '後ろ足で立つ馬の像', 'f'),
     "Amphora Urn": ("Urne Amphora", "Amphoraの壺", "f"),
     "Konche Urn": ("Urne Konche", "Koncheの壺", "f"),
     "Diota Urn": ("Urne Diota", "Diotaの壺", "f"),
@@ -293,6 +295,17 @@ SEARCH_WORDS = {
 }
 SEARCH_WORDS.update({name.lower(): labels for name, labels in SUBJECTS.items()})
 SEARCH_ALIASES = {
+    'hippos': ('ἵππος', 'ἵππος'),
+    'horse_statue': ('statue de cheval', '馬の像'),
+    'equine': ('équin', '馬'),
+    'standing_horse': ('cheval debout', '立った馬'),
+    'horse_standing': ('cheval debout', '立った馬'),
+    'horse_standing_statue': ('statue de cheval debout', '立った馬の像'),
+    'hippos_hestos': ('ἵππος ἑστώς', 'ἵππος ἑστώς'),
+    'rearing_horse': ('cheval cabré', '後ろ足で立つ馬'),
+    'horse_rearing': ('cheval cabré', '後ろ足で立つ馬'),
+    'horse_rearing_statue': ('statue de cheval cabré', '後ろ足で立つ馬の像'),
+    'hippos_orthos': ('ἵππος ὀρθός', 'ἵππος ὀρθός'),
     "apollon": ("Apollon", "アポロン"), "athene": ("Athéna", "アテナ"),
     "bacchus": ("Bacchus", "バッカス"), "ceres": ("Cérès", "ケレス"),
     "diana": ("Diane", "ディアナ"), "dionysos": ("Dionysos", "ディオニュソス"),

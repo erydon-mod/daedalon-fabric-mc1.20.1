@@ -51,9 +51,9 @@ class SearchTagSafetyTests(unittest.TestCase):
         return result
 
     def test_tag_graph_has_parity_and_only_finite_public_memberships(self) -> None:
-        self.assertEqual(5084, len(self.block_refs))
+        self.assertEqual(5196, len(self.block_refs))
         self.assertEqual(56, len(self.selector_refs))
-        self.assertEqual(5140, len(self.public_refs))
+        self.assertEqual(5252, len(self.public_refs))
         self.assertEqual(self.block_refs, self.members("daedalon_blocks"))
         self.assertEqual(self.public_refs, self.members("daedalon_items"))
         for name in self.tags["blocks"]:
@@ -63,6 +63,27 @@ class SearchTagSafetyTests(unittest.TestCase):
                 self.assertIs(tag["replace"], False)
                 self.assertEqual(len(tag["values"]), len(set(tag["values"])))
                 self.assertTrue(self.members(name), "Search tags must not be empty")
+
+    def test_horse_pose_search_matches_every_finish_of_only_its_pose(self) -> None:
+        expected = {'standing': ('horse_standing_statue', 'hippos_hestos', 'ἵππος ἑστώς'), 'rearing': ('horse_rearing_statue', 'hippos_orthos', 'ἵππος ὀρθός')}
+        horse_refs = set()
+        for pose, (subject_tag, greek_tag, spelling) in expected.items():
+            refs = self.members(subject_tag)
+            self.assertEqual(len(refs), 56)
+            self.assertEqual(refs, self.members(pose + "_horse"))
+            self.assertEqual(refs, self.members(greek_tag))
+            for locale in ("en_us", "de_de", "es_es", "fr_fr", "ja_jp"):
+                strings = load_json(DAEDALON_ASSETS / f"lang/{locale}.json")
+                self.assertEqual(spelling, strings["search.daedalon.tag." + greek_tag])
+            self.assertFalse(horse_refs & refs)
+            horse_refs.update(refs)
+        self.assertEqual(horse_refs, self.members("hippos"))
+        self.assertEqual(horse_refs, self.members("horse_statue"))
+        self.assertEqual(horse_refs, self.members("equine"))
+        self.assertTrue(horse_refs <= self.members("horse"))
+        self.assertTrue(horse_refs <= self.members("animal"))
+        self.assertFalse(horse_refs & self.members("deity"))
+        self.assertFalse(horse_refs & self.members("lion"))
 
     def test_every_public_decor_item_has_broad_search_categories(self) -> None:
         for name in ("decor", "decoration", "decorative", "architecture"):
@@ -99,7 +120,7 @@ class SearchTagSafetyTests(unittest.TestCase):
         aged = frozenset(
             ref for ref in self.public_refs if "_aged_" in ref or ref.endswith("_aged")
         )
-        self.assertEqual(2484, len(aged))
+        self.assertEqual(2538, len(aged))
         for name in ("aged", "weathered", "worn"):
             self.assertEqual(aged, self.members(name), name)
         self.assertTrue(aged <= self.members("stone"))
@@ -148,7 +169,7 @@ class SearchTagSafetyTests(unittest.TestCase):
             or ref.startswith("daedalon:statue_spartan_promachos_")
         }
         expected.add("daedalon:glaux")
-        self.assertEqual(2073, len(expected))
+        self.assertEqual(2185, len(expected))
         self.assertEqual(expected, self.members("statue"))
         self.assertEqual(expected, self.members("sculpture"))
         self.assertTrue(self.members("bust") <= self.members("statue"))

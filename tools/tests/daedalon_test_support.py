@@ -433,6 +433,34 @@ for _family, _mesh in CLASSICAL_STATUE_MESHES.items():
         ),
     }
 
+MESH_EXPECTATIONS['horse_standing'] = {'definition': 'horse_standing_statue.json',
+ 'obj': 'horse_standing.obj',
+ 'mtl': None,
+ 'display': 'zeus_statue_display.json',
+ 'obj_sha256': '94ef8ea0acc70170181842b8e7c8559d27bfb165f31faf37a06d7499b88d6ebd',
+ 'mtl_sha256': None,
+ 'vertices': 1992,
+ 'uvs': 0,
+ 'normals': 0,
+ 'faces': 4000,
+ 'face_sizes': {3},
+ 'face_index_styles': {'v'},
+ 'bounds': ((-0.330547184, 0.0, -0.761184633), (0.428079516, 1.691175461, 0.695099652))}
+
+MESH_EXPECTATIONS['horse_rearing'] = {'definition': 'horse_rearing_statue.json',
+ 'obj': 'horse_rearing.obj',
+ 'mtl': None,
+ 'display': 'zeus_statue_display.json',
+ 'obj_sha256': 'cbe26baa38ca8ae1e1cdbdff2a9c3a39dacd3a5c74cbf3921f6b105f4fdcfc4b',
+ 'mtl_sha256': None,
+ 'vertices': 1724,
+ 'uvs': 0,
+ 'normals': 0,
+ 'faces': 3500,
+ 'face_sizes': {3},
+ 'face_index_styles': {'v'},
+ 'bounds': ((-0.2608938515, 0.0, -0.7592808008), (0.2284808606, 1.638213038, 0.7506331205))}
+
 ARCHITECTURAL_MESHES = {
     "corbel_baroque": (2998, 2998, 6000, ((-0.603151, -0.951584, -0.415316), (0.602464, 0.949194, 0.413651)), "4abe249a782b62cf324edf4d4e048a70f50e8f71804eaddd576ce406d39907de"),
     "corbel_corinthian": (2927, 2927, 6000, ((-0.554186, -0.950371, -0.535875), (0.552583, 0.950332, 0.532099)), "215d986a2d1ee9eda1553a1800a5164d17eb9fe683371dd4594730757e2177ea"),

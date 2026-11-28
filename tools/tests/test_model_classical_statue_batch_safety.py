@@ -34,11 +34,11 @@ class ClassicalStatueBatchSafetyTests(unittest.TestCase):
         ]
 
     def test_exact_material_first_batch_ids(self) -> None:
-        self.assertEqual(21, len(self.families))
-        self.assertEqual(1176, len(self.block_ids))
-        self.assertEqual(1176, len(set(self.block_ids)))
-        self.assertEqual(5084, len(all_block_ids()))
-        self.assertEqual(5084, len(set(all_block_ids())))
+        self.assertEqual(23, len(self.families))
+        self.assertEqual(1288, len(self.block_ids))
+        self.assertEqual(1288, len(set(self.block_ids)))
+        self.assertEqual(5196, len(all_block_ids()))
+        self.assertEqual(5196, len(set(all_block_ids())))
         for family in self.families:
             expected: list[str] = []
             for material in GENERATOR.MATERIALS:
@@ -169,7 +169,7 @@ class ClassicalStatueBatchSafetyTests(unittest.TestCase):
             set(load_json(tag_root / "lion.json")["values"]),
         )
         self.assertEqual(
-            expected_lions,
+            expected_lions | {f"#daedalon:{family}_statue" for family in GENERATOR.HORSE_STATUE_FAMILIES},
             set(load_json(tag_root / "animal.json")["values"]),
         )
 
@@ -187,7 +187,7 @@ class ClassicalStatueBatchSafetyTests(unittest.TestCase):
             JAVA_ROOT / "client/model/obj/ObjMeshBakedModel.java"
         ).read_text(encoding="utf-8")
 
-        self.assertEqual(21, len(re.findall(r'[A-Z_]+\("[a-z_]+", "[^"]+", [\d.]+F, [\d.]+F\)', block)))
+        self.assertEqual(23, len(re.findall(r'[A-Z_]+\("[a-z_]+", "[^"]+", [\d.]+F, [\d.]+F\)', block)))
         self.assertIn("Direction.NORTH", block)
         self.assertIn("return createProfile(", block)
         self.assertIn("new ClassicalStatueBlock(decorSettings(), style)", registrations)
