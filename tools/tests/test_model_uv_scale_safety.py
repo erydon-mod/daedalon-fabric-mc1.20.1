@@ -44,7 +44,8 @@ class ModelUvScaleSafetyTests(unittest.TestCase):
             ))
             checked.add(stem)
 
-        self.assertEqual(68, len(checked))
+        self.assertTrue({"horse_rearing_statue", "horse_standing_statue"} <= checked)
+        self.assertEqual(70, len(checked))
         self.assertEqual(
             {f"plinth_{style}" for style in (
                 "astragalos", "bathron", "kion", "stephanos", "triphyllon"
