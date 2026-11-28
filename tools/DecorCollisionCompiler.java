@@ -24,7 +24,7 @@ public final class DecorCollisionCompiler {
                 for (var entry : model.parts.entrySet()) {
                     String key = entry.getKey();
                     // Only families with diagonal geometry need the separately rasterized 45° lattice.
-                    boolean diagonal = name.contains("statue") || name.startsWith("bust_") || name.startsWith("capital_")
+                    boolean diagonal = isSculpture(name) || name.startsWith("capital_")
                             || name.startsWith("finial_") || name.startsWith("lantern_")
                             || name.startsWith("hedra_") || name.startsWith("exedra_");
                     for (int angle = 0; angle <= (diagonal ? 1 : 0); angle++) {
@@ -103,21 +103,26 @@ public final class DecorCollisionCompiler {
 
     private static int collisionResolution(String name) {
         // These sculptures share the same grid for picking, collision and the per-frame outline.
-        if (name.equals("horse_standing_statue") || name.equals("horse_rearing_statue")) return 12;
+        if (name.equals("horse_standing_statue") || name.equals("horse_rearing_statue")) return 28;
         if (name.contains("byzantine_frieze") || name.endsWith("_panel")) return 96;
         if (name.startsWith("glaux_")) return 64;
-        if (name.contains("statue") || name.startsWith("bust_")) return 48;
+        if (isSculpture(name)) return 48;
         // Deep relief and freestanding handles need finer cells than full-size monuments.
         if (name.contains("frieze") || name.contains("panel") || name.startsWith("urn_")) return 64;
         return 32;
     }
 
     static int collisionBoxBudget(String name) {
+        if (isSculpture(name)) return 50;
         if (name.startsWith("plinth_")) return 50;
         if (name.startsWith("finial_")) return 30;
         if (name.startsWith("lantern_suspension_")) return name.contains("chain") ? 1 : 8;
         if (name.startsWith("lantern_")) return 30;
         return 0;
+    }
+
+    static boolean isSculpture(String name) {
+        return name.startsWith("bust_") || name.startsWith("statue_") || name.endsWith("_statue");
     }
 
     private static void write(DataOutputStream out, String name, int angle, double yaw, List<double[]> source,
@@ -147,7 +152,23 @@ public final class DecorCollisionCompiler {
         }
         int budget = collisionBoxBudget(name);
         Grid grid;
-        if (budget == 1) {
+        if (isSculpture(name)) {
+            Grid sourceGrid = rasterize(name, points, triangles, limits, resolution);
+            boolean separateSupports = SculptureSupportCollision.appliesTo(name);
+            BitSet protectedAir = angle == 0 ? diagonalOverhang(points.values(), limits, sourceGrid) : new BitSet();
+            if (separateSupports) {
+                protectedAir.or(SculptureSupportCollision.protectedSpace(name, angle, sourceGrid.size, sourceGrid.solid, limits));
+            }
+            var partitions = separateSupports
+                    ? SculptureSupportCollision.partitions(name, sourceGrid.size, sourceGrid.solid, limits)
+                    : List.of(sourceGrid.solid);
+            java.util.function.Predicate<BitSet> preserves = separateSupports
+                    ? SculptureSupportCollision.validator(name, angle, sourceGrid.size, sourceGrid.solid, limits)
+                    : cells -> true;
+            BitSet compact = SculptureCollision.compact(sourceGrid.size, partitions, protectedAir, budget, preserves);
+            if (compact == null) throw new IOException("Could not retain sculpture clearances for " + name + "/" + angle);
+            grid = new Grid(sourceGrid.size, compact);
+        } else if (budget == 1) {
             // Individual links are too small to walk through; retain the thin pickable chain envelope.
             var solid = new BitSet(1);
             solid.set(0);
@@ -161,6 +182,24 @@ public final class DecorCollisionCompiler {
         out.writeUTF(name); out.writeByte(angle);
         for(int a=0;a<3;a++) {out.writeShort(grid.size[a]);out.writeDouble(limits[0][a]);out.writeDouble(limits[1][a]);}
         byte[] bits=grid.solid.toByteArray(); out.writeInt(bits.length);out.write(bits);
+    }
+
+    /** Give priority to empty corners that would otherwise widen the footprint in a diagonal placement. */
+    private static BitSet diagonalOverhang(Collection<double[]> points, double[][] limits, Grid grid) {
+        double[][] turned = limits(points.stream().map(p -> new double[]{p[0] - p[2], p[1], p[0] + p[2]}).toList());
+        double margin = 2.0 / 32;
+        int nx = grid.size[0], ny = grid.size[1], nz = grid.size[2];
+        double dx = (limits[1][0] - limits[0][0]) / nx;
+        double dz = (limits[1][2] - limits[0][2]) / nz;
+        BitSet outside = new BitSet(nx * ny * nz);
+        for (int x = 0; x < nx; x++) for (int z = 0; z < nz; z++) {
+            double x0 = limits[0][0] + x * dx, z0 = limits[0][2] + z * dz;
+            if (x0 - z0 - dz >= turned[0][0] - margin && x0 - z0 + dx <= turned[1][0] + margin
+                    && x0 + z0 >= turned[0][2] - margin && x0 + z0 + dx + dz <= turned[1][2] + margin) continue;
+            for (int y = 0; y < ny; y++) outside.set((x * ny + y) * nz + z);
+        }
+        outside.andNot(grid.solid);
+        return outside;
     }
 
     private static Grid compactGrid(String name, Map<Integer, double[]> points, List<Triangle> triangles,
@@ -204,8 +243,12 @@ public final class DecorCollisionCompiler {
     }
 
     private static boolean withinBoxBudget(Grid grid, int budget) {
-        int nx = grid.size[0], ny = grid.size[1], nz = grid.size[2];
-        BitSet oriented = grid.solid;
+        return withinBoxBudget(grid.size, grid.solid, budget);
+    }
+
+    static boolean withinBoxBudget(int[] size, BitSet solid, int budget) {
+        int nx = size[0], ny = size[1], nz = size[2];
+        BitSet oriented = solid;
         for (int turn = 0; turn < 4; turn++) {
             if (!withinBoxBudget(oriented, nx, ny, nz, budget)) return false;
             if (turn == 3) break;

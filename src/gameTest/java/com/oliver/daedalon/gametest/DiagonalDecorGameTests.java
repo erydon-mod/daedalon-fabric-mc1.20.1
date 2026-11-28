@@ -36,6 +36,7 @@ import java.util.IdentityHashMap;
 
 public final class DiagonalDecorGameTests {
     private static final Direction[] FACINGS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+    private static final int SCULPTURE_PROFILES = 38;
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
     public void actualDebugStickTurnsEveryProfileThroughOneEightPositionControl(TestContext context) {
@@ -98,7 +99,8 @@ public final class DiagonalDecorGameTests {
                     "Selecting the next control must not expose a second orientation attribute");
             world.removeBlock(anchor, false);
         }
-        context.assertTrue(profiles.size() == 36 && edits == blocks.size() * 16, "Cover all 36 statue/bust mesh profiles and Exedra");
+        context.assertTrue(profiles.size() == SCULPTURE_PROFILES && edits == blocks.size() * 16,
+                "Cover all statue and bust mesh profiles, plus Exedra");
         System.out.println("DAEDALON_EIGHT_WAY_DEBUG passed profiles=" + profiles.size() + " edits=" + edits);
         context.complete();
     }
@@ -118,15 +120,17 @@ public final class DiagonalDecorGameTests {
                 for (Direction facing : FACINGS) {
                     BlockState cardinal = block.getDefaultState().with(StatueBlock.SIZE, size).with(StatueBlock.FACING, facing);
                     assertRenderedFront(context, cardinal);
-                    var straight = shape(context, cardinal);
+                    var straight = checkedSculptureShape(context, cardinal);
                     BlockState diagonal = cardinal.with(StatueBlock.ORIENTATION, DecorOrientation.DIAGONAL);
+                    BlockState offsetCardinal = cardinal.with(StatueBlock.OFFSET, true);
+                    BlockState offsetDiagonal = diagonal.with(StatueBlock.OFFSET, true);
                     assertRenderedFront(context, diagonal);
-                    assertRenderedFront(context, cardinal.with(StatueBlock.OFFSET, true));
-                    assertRenderedFront(context, diagonal.with(StatueBlock.OFFSET, true));
-                    var turned = shape(context, diagonal);
+                    assertRenderedFront(context, offsetCardinal);
+                    assertRenderedFront(context, offsetDiagonal);
+                    var turned = checkedSculptureShape(context, diagonal);
+                    checkedSculptureShape(context, offsetCardinal);
                     checkDiagonalBounds(context, straight, turned);
-                    context.assertTrue(shape(context, diagonal) == turned, "Diagonal shapes must be cached");
-                    var offset = shape(context, diagonal.with(StatueBlock.OFFSET, true)).getBoundingBox();
+                    var offset = checkedSculptureShape(context, offsetDiagonal).getBoundingBox();
                     var centre = turned.getBoundingBox();
                     if (block instanceof SpartanStatueBlock) centre = new net.minecraft.util.math.Box(
                             1-centre.maxZ, centre.minY, centre.minX, 1-centre.minZ, centre.maxY, centre.maxX);
@@ -140,7 +144,8 @@ public final class DiagonalDecorGameTests {
                 }
             }
         }
-        context.assertTrue(blocks == 2016 && profiles.size() == 36, "Must cover all 36 statue/bust meshes in all 56 finishes");
+        context.assertTrue(blocks == SCULPTURE_PROFILES * 56 && profiles.size() == SCULPTURE_PROFILES,
+                "Must cover all statue and bust meshes in all 56 finishes");
         context.complete();
     }
 
@@ -226,8 +231,9 @@ public final class DiagonalDecorGameTests {
                 }
             }
         }
-        context.assertTrue(profiles.size() == 36 && facingPlayer == 140 && legacyPlacements == 4,
-                "Place all 35 corrected meshes towards the player and retain all four published Spartan facings");
+        context.assertTrue(profiles.size() == SCULPTURE_PROFILES && facingPlayer == (SCULPTURE_PROFILES - 1) * FACINGS.length
+                        && legacyPlacements == FACINGS.length,
+                "Place all current meshes towards the player and retain the four published Spartan facings");
         world.removeBlock(anchor, false);
         world.removeBlock(anchor.down(), false);
         context.complete();
@@ -296,6 +302,18 @@ public final class DiagonalDecorGameTests {
 
     private static VoxelShape shape(TestContext context, BlockState state) {
         return state.getCollisionShape(context.getWorld(), BlockPos.ORIGIN, ShapeContext.absent());
+    }
+
+    private static VoxelShape checkedSculptureShape(TestContext context, BlockState state) {
+        var world = context.getWorld();
+        var collision = shape(context, state);
+        int boxes = collision.getBoundingBoxes().size();
+        context.assertTrue(boxes > 0 && boxes <= 50, "Sculpture uses " + boxes + " boxes: " + state);
+        context.assertTrue(shape(context, state) == collision
+                        && state.getOutlineShape(world, BlockPos.ORIGIN, ShapeContext.absent()) == collision
+                        && state.getRaycastShape(world, BlockPos.ORIGIN) == collision,
+                "Collision, outline and picking must reuse the cached sculpture shape: " + state);
+        return collision;
     }
 
     private static void checkDiagonalBounds(TestContext context, VoxelShape straight, VoxelShape diagonal) {

@@ -38,6 +38,8 @@ public final class OlympianCompletionGameTests {
         Set<Identifier> seen = new HashSet<>();
         Set<net.minecraft.item.Item> creativeItems = Set.copyOf(ModItems.blockItems());
         int checkedStates = 0;
+        int minBoxes = Integer.MAX_VALUE;
+        int maxBoxes = 0;
         for (String subject : SUBJECTS) {
             for (String form : List.of("statue", "bust")) {
                 List<Identifier> ids = familyIds(subject, form);
@@ -75,6 +77,14 @@ public final class OlympianCompletionGameTests {
                             "Every Olympian pose must remain grounded: " + subject + " " + form + " " + state);
                     context.assertTrue(collision(context, state) == shape,
                             "Pose shapes must be cached: " + subject + " " + form);
+                    context.assertTrue(state.getOutlineShape(context.getWorld(), BlockPos.ORIGIN) == shape
+                                    && state.getRaycastShape(context.getWorld(), BlockPos.ORIGIN) == shape,
+                            "Sculpture outline, collision and raycasting must share one shape: " + state);
+                    int boxes = shape.getBoundingBoxes().size();
+                    context.assertTrue(boxes > 0 && boxes <= 50,
+                            "Every Olympian pose must use at most 50 collision boxes: " + boxes + "/" + state);
+                    minBoxes = Math.min(minBoxes, boxes);
+                    maxBoxes = Math.max(maxBoxes, boxes);
                     checkedStates++;
                 }
                 if (subject.equals("hestia")
@@ -87,7 +97,7 @@ public final class OlympianCompletionGameTests {
         context.assertTrue(profiles.size() == 26 && seen.size() == 1456 && checkedStates == 1248,
                 "Cover all 13 gods, both forms, 56 finishes and 48 poses per measured profile");
         System.out.println("DAEDALON_OLYMPIAN_COMPLETION passed profiles=" + profiles.size()
-                + " variants=" + seen.size() + " poses=" + checkedStates);
+                + " variants=" + seen.size() + " poses=" + checkedStates + " boxes=" + minBoxes + ".." + maxBoxes);
         context.complete();
     }
 

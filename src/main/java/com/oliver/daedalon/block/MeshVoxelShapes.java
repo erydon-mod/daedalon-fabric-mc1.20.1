@@ -36,15 +36,18 @@ public final class MeshVoxelShapes {
     }
 
     private record Pose(int turns, boolean ceiling, double sx, double sy, double sz, double x, double y, double z) {}
-    private record Oriented(BitSetVoxelSet cells, double[] min, double[] max, int[] sizes) {}
+    private record Oriented(BitSetVoxelSet cells, double[] min, double[] max, int[] sizes,
+                            SculptureVoxelShape.Geometry sculpture) {}
     private static final class Grid {
         final int[] sizes = new int[3];
         final double[] min = new double[3], max = new double[3];
         final BitSet occupied;
+        final boolean sculpture;
         final Map<Integer, Oriented> orientations = new ConcurrentHashMap<>();
         final Map<Pose,VoxelShape> shapes = new ConcurrentHashMap<>();
 
-        Grid(DataInputStream in) throws IOException {
+        Grid(DataInputStream in, boolean sculpture) throws IOException {
+            this.sculpture = sculpture;
             for (int axis=0; axis<3; axis++) {
                 sizes[axis]=in.readUnsignedShort(); min[axis]=in.readDouble(); max[axis]=in.readDouble();
             }
@@ -57,7 +60,8 @@ public final class MeshVoxelShapes {
 
         VoxelShape create(Pose p) {
             Oriented g = orientations.computeIfAbsent(p.turns + (p.ceiling ? 4 : 0), this::orient);
-            return new PositionedShape(g.cells, axis(g,0,p.sx,p.x), axis(g,1,p.sy,p.y), axis(g,2,p.sz,p.z));
+            double[] xs = axis(g, 0, p.sx, p.x), ys = axis(g, 1, p.sy, p.y), zs = axis(g, 2, p.sz, p.z);
+            return g.sculpture != null ? g.sculpture.pose(xs, ys, zs) : new PositionedShape(g.cells, xs, ys, zs);
         }
 
         Oriented orient(int index) {
@@ -76,7 +80,8 @@ public final class MeshVoxelShapes {
                 source[2]=bit%sizes[2]; source[1]=bit/sizes[2]%sizes[1]; source[0]=bit/(sizes[1]*sizes[2]);
                 cells.set(at(source,right), at(source,up), at(source,forward));
             }
-            return new Oriented(cells,low,high,counts);
+            SculptureVoxelShape.Geometry compact = sculpture ? new SculptureVoxelShape.Geometry(cells, counts) : null;
+            return new Oriented(sculpture ? null : cells, low, high, counts, compact);
         }
 
         int at(int[] point, int axis) {
@@ -179,7 +184,8 @@ public final class MeshVoxelShapes {
                 Map<String,Grid[]> result=new HashMap<>();
                 for(String key; !(key=in.readUTF()).isEmpty();) {
                     int angle=in.readUnsignedByte();
-                    result.computeIfAbsent(key,ignored -> new Grid[2])[angle]=new Grid(in);
+                    boolean sculpture = key.startsWith("bust_") || key.startsWith("statue_") || key.endsWith("_statue");
+                    result.computeIfAbsent(key,ignored -> new Grid[2])[angle]=new Grid(in, sculpture);
                 }
                 return Map.copyOf(result);
             } catch(IOException e) {throw new UncheckedIOException("Cannot read "+path,e);}

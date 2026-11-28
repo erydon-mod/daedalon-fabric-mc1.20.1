@@ -37,8 +37,10 @@ def main():
         temp = Path(temp)
         manifest = temp / 'meshes.tsv'
         manifest.write_text('\n'.join(definitions()) + '\n', encoding='utf-8')
+        sources = ('DecorCollisionCompiler.java', 'DecorCollisionAudit.java', 'SculptureCollision.java',
+                   'SculptureSupportCollision.java')
         subprocess.run(['javac', '--release', '17', '-d', str(temp),
-                        str(ROOT / 'tools/DecorCollisionCompiler.java'), str(ROOT / 'tools/DecorCollisionAudit.java')], check=True)
+                        *(str(ROOT / 'tools' / source) for source in sources)], check=True)
         result = temp / 'collision.gz'
         subprocess.run(['java', '-Xmx1G', '-cp', str(temp), 'DecorCollisionCompiler',
                         str(MESH), str(manifest), str(result)], check=True)

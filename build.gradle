@@ -285,6 +285,8 @@ tasks.register('verifyDaedalonAssets', Exec) {
                 include 'generate_decor_collision.py'
                 include 'DecorCollisionCompiler.java'
                 include 'DecorCollisionAudit.java'
+                include 'SculptureCollision.java'
+                include 'SculptureSupportCollision.java'
                 include 'author_coffered_panels.py'
                 include 'coffered_panel_*.py'
                 include 'generate_lantern_flame_texture.py'

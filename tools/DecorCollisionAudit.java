@@ -25,6 +25,7 @@ public final class DecorCollisionAudit {
         Counts total=new Counts();
         Counts detailed=new Counts();
         Counts compact=new Counts();
+        Counts sculptures=new Counts();
         int profiles = grids.size();
         List<double[]> owlVertices = new ArrayList<>();
         List<DecorCollisionCompiler.Triangle> owlFaces = new ArrayList<>();
@@ -55,8 +56,13 @@ public final class DecorCollisionAudit {
                                 suffix.isEmpty()?"0":suffix,c.rays,c.hits,c.missed,c.extra,c.percentile(.50),c.percentile(.95),c.percentile(.99)));
                         total.merge(c);
                         int budget=DecorCollisionCompiler.collisionBoxBudget(key);
-                        if (budget==0) detailed.merge(c);
-                        if (budget>1) compact.merge(c);
+                        if (DecorCollisionCompiler.isSculpture(key)) {
+                            sculptures.merge(c);
+                            if (!DecorCollisionCompiler.withinBoxBudget(grid.n, grid.cells, budget)) {
+                                throw new AssertionError("Sculpture box budget exceeded: " + key + suffix);
+                            }
+                        } else if (budget>1) compact.merge(c);
+                        else if (budget==0) detailed.merge(c);
                     }
                 }
             }
@@ -88,6 +94,10 @@ public final class DecorCollisionAudit {
                 100.0*compact.extra/compact.rays,compact.percentile(.95));
         if(compact.extra>compact.rays*.20 || compact.percentile(.95)>.55)
             throw new AssertionError("Compact collision fit regression");
+        System.out.printf(Locale.ROOT,"Sculptures: %.1f%% extra rays; depth error p50 %.3f, p95 %.3f blocks%n",
+                100.0*sculptures.extra/sculptures.rays,sculptures.percentile(.50),sculptures.percentile(.95));
+        if (sculptures.extra>sculptures.rays*.13 || sculptures.percentile(.50)>.18 || sculptures.percentile(.95)>.70)
+            throw new AssertionError("Sculpture collision fit regression");
     }
 
     private static Map<String,Grid> read(Path path) throws IOException {
