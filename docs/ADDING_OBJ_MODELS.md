@@ -533,7 +533,8 @@ the lowest rim at Y=0, and the
 horizontal centre. The 6m default owns the public block/item aliases, while
 4m and 8m use internal mesh variants. Each mesh is shared by 54 stone/aged
 finishes and bronze. Keep the box projection span at 8m for constant density.
-Prepare `monopteros_item` at the default dimensions with a 2,000-face budget.
+The default dome provides the cached flat icon for all item views. The item has
+no separate OBJ, and direct Fabric item rendering uses a flat material fallback.
 
 `python tools/generate_monopteros_shape.py --check` verifies the measured
 hollow shell. `MonopterosGeometry` caches quarter-block collision cells once

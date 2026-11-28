@@ -26,7 +26,17 @@ class MonopterosSafetyTests(unittest.TestCase):
             definition=load_json(MESH_ROOT/(name+'.json'))
             self.assertFalse(definition['fit_to_block']);self.assertEqual([.5,0,.5],definition['translate'])
             self.assertEqual(8,definition['box_projection_span'])
-        self.assertLessEqual(parse_obj(MESH_ROOT/'monopteros_item.obj')['faces'],2040)
+
+    def test_item_uses_the_flat_model_path_without_a_dedicated_obj(self):
+        for suffix in ('obj', 'json', 'mtl'):
+            self.assertFalse((MESH_ROOT / f'monopteros_item.{suffix}').exists())
+        model_root = REPO_ROOT / 'src/main/java/com/oliver/daedalon/client/model/obj'
+        loader = (model_root / 'ObjMeshModelLoadingPlugin.java').read_text(encoding='utf-8')
+        self.assertNotIn('monopteros_item.json', loader)
+        baked = (model_root / 'ObjMeshBakedModel.java').read_text(encoding='utf-8')
+        self.assertIn('modelId.getPath().endsWith("_monopteros_dome")', baked)
+        self.assertIn('emitFlatItemFace(emitter, Direction.SOUTH)', baked)
+        self.assertIn('emitFlatItemFace(emitter, Direction.NORTH)', baked)
 
     def test_stone_aged_and_bronze_resources(self):
         ids=GENERATOR.family_block_ids('monopteros_dome');self.assertEqual(55,len(ids))

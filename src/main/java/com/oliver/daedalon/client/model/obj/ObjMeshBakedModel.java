@@ -1027,6 +1027,13 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
 
     @Override
     public void emitItemQuads(ItemStack stack, Supplier<Random> randomSupplier, RenderContext context) {
+        if (modelId.getPath().endsWith("_monopteros_dome")) {
+            // ItemRenderer draws the cached silhouette. Direct Fabric callers get a flat material fallback.
+            QuadEmitter emitter = context.getEmitter();
+            emitFlatItemFace(emitter, Direction.SOUTH);
+            emitFlatItemFace(emitter, Direction.NORTH);
+            return;
+        }
         context.pushTransform(textureTransform);
         try {
             if (itemMesh != null && context.itemTransformationMode() != ModelTransformationMode.GUI) {
@@ -1037,6 +1044,13 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         } finally {
             context.popTransform();
         }
+    }
+
+    private void emitFlatItemFace(QuadEmitter emitter, Direction face) {
+        emitter.square(face, 0, 0, 1, 1, .5F);
+        emitter.spriteBake(particleSprite, MutableQuadView.BAKE_LOCK_UV);
+        emitter.color(-1, -1, -1, -1);
+        emitter.emit();
     }
 
     @Override

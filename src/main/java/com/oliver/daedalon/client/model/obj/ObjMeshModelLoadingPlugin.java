@@ -355,8 +355,7 @@ public final class ObjMeshModelLoadingPlugin {
             }
             families.add(new MeshFamily("Monopteros " + diameter + "m",
                     id("models/mesh/monopteros_" + diameter + "m.json"),
-                    id("block/mesh/monopteros_display"), variants,
-                    diameter == 6 ? id("models/mesh/monopteros_item.json") : null));
+                    id("block/mesh/monopteros_display"), variants));
         }
         for (String bench : List.of("exedra", "hedra", "anthophoros_planter")) {
             String mesh = bench.equals("anthophoros_planter") ? "anthophoros" : bench;

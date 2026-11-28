@@ -33,7 +33,6 @@
     "scaling": "width/depth proportional; height independently aligned to whole blocks",
     "target_faces": 15386,
     "decimation": false,
-    "item_target_faces": 2000,
     "material_variants": 55,
     "box_projection_span": 8,
     "authored_uv_search": false,
@@ -119,30 +118,14 @@
       ],
       "obj_sha256": "cfa7131c5813a48e6b0eb50a9db8f53ea114401c687a7c976adc574c217758fe",
       "mtl_sha256": "ffa501e8db667fc486f2641f788f4c7bc96af4b565484aee6bf908f475e2a894"
-    },
-    {
-      "definition": "monopteros_item.json",
-      "obj": "monopteros_item.obj",
-      "mtl": "monopteros_item.mtl",
-      "display": "monopteros_display.json",
-      "vertices": 1000,
-      "uvs": 0,
-      "normals": 2423,
-      "faces": 2000,
-      "bounds": [
-        [
-          -3.004723,
-          0.002431,
-          -3.017909
-        ],
-        [
-          2.980528,
-          3.995438,
-          2.999981
-        ]
-      ],
-      "obj_sha256": "fdbbeb79474fcb55baa81425535ed79c6a8d9659c54f496fe01278944704d663",
-      "mtl_sha256": "ffa501e8db667fc486f2641f788f4c7bc96af4b565484aee6bf908f475e2a894"
     }
-  ]
+  ],
+  "item_rendering": {
+    "type": "cached flat icon",
+    "outline_source": "monopteros_6m.obj",
+    "retired_obj": "monopteros_item.obj",
+    "retired_obj_sha256": "fdbbeb79474fcb55baa81425535ed79c6a8d9659c54f496fe01278944704d663",
+    "retired_obj_vertices": 1000,
+    "retired_obj_triangles": 2000
+  }
 }

@@ -50,7 +50,7 @@ class PackagedCatalogueSafetyTests(unittest.TestCase):
 
     def test_item_only_medallion_is_hash_locked_without_changing_world_mesh_manifest(self) -> None:
         combined = audit.MESH_EXPECTATIONS | audit.ITEM_ONLY_MESH_EXPECTATIONS
-        self.assertEqual(115, len(audit.MESH_EXPECTATIONS))
+        self.assertEqual(114, len(audit.MESH_EXPECTATIONS))
         self.assertEqual({"olympian_god_medallion"}, set(audit.ITEM_ONLY_MESH_EXPECTATIONS))
         self.assertEqual({value["obj"] for value in combined.values()}, {path.name for path in MESH_ROOT.glob("*.obj")})
         self.assertEqual({value["definition"] for value in combined.values()}, {path.name for path in MESH_ROOT.glob("*.json")})

@@ -94,7 +94,7 @@ class ClassicalDecorSafetyTests(unittest.TestCase):
         )
 
     def test_exact_world_and_item_mesh_manifests_and_hashes(self) -> None:
-        self.assertEqual(115, len(MESH_EXPECTATIONS))
+        self.assertEqual(114, len(MESH_EXPECTATIONS))
         self.assertEqual(
             {expectation["obj"] for expectation in MESH_EXPECTATIONS.values()} | {"olympian_god_medallion.obj"},
             {path.name for path in MESH_ROOT.glob("*.obj")},
