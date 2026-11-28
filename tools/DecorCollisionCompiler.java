@@ -117,6 +117,8 @@ public final class DecorCollisionCompiler {
         int resolution = name.contains("frieze") || name.contains("panel") || name.startsWith("urn_")
                 || name.startsWith("lantern_") || name.startsWith("finial_") ? 64 : 32;
         if(name.contains("statue") || name.startsWith("bust_")) resolution=48;
+        // These sculptures share the same grid for picking, collision and the per-frame outline.
+        if (name.equals("horse_standing_statue") || name.equals("horse_rearing_statue")) resolution = 12;
         if(name.startsWith("glaux_")) resolution=64;
         if(name.contains("byzantine_frieze") || name.endsWith("_panel")) resolution=96;
         boolean chain = name.startsWith("lantern_suspension_") && name.contains("chain");
