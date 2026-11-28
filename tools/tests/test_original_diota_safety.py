@@ -338,7 +338,7 @@ class OriginalDiotaSafetyTests(unittest.TestCase):
     def test_shared_rendering_policy_and_unchanged_other_vessels(self):
         definition = load_json(MESH_ROOT / "urn_diota.json")
         self.assertEqual("cylindrical", definition["uv_projection"])
-        self.assertEqual(2, definition["cylindrical_u_repeats"])
+        self.assertEqual(1.5, definition["cylindrical_u_repeats"])
         self.assertEqual(4, definition["texture_u_tiles"])
         self.assertEqual({"bronze_handles": "axis_stabilized_box"},
                          definition["material_uv_projections"])

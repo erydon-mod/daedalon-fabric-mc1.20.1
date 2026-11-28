@@ -5,7 +5,7 @@
   "repair_degenerate_uvs": true,
   "force_uv_projection": true,
   "uv_projection": "cylindrical",
-  "cylindrical_u_repeats": 2.0,
+  "cylindrical_u_repeats": 1.0,
   "texture_u_tiles": 4,
   "face_oriented_uvs": true,
   "smooth_normals": true,

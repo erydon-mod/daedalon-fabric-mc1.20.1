@@ -4,7 +4,7 @@
   "flip_v": true,
   "repair_degenerate_uvs": true,
   "force_uv_projection": true,
-  "uv_projection": "axis_stabilized_box",
+  "uv_projection": "monopteros_roof",
   "box_projection_span": 8.0,
   "face_oriented_uvs": true,
   "smooth_normals": true,

@@ -3,22 +3,18 @@ package com.oliver.daedalon.client.model.obj;
 import com.google.gson.JsonParser;
 import com.oliver.daedalon.block.PanelBlock;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
-import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.ResourcePack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,13 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
 final class PanelGeometryTest {
     private static final float EPSILON = 3.0e-6F;
     private static final Path MANIFEST = Path.of("docs/evidence/coffered-panels-source.json");
-    private static final Class<?> PROJECTOR = nested("UvProjector");
-    private static final Method NORMAL = method(ObjMeshBakedModel.class, "geometricNormal", List.class, List.class);
-    private static final Method CLOSEST = method(ObjMeshBakedModel.class, "closestAxis", ObjMeshData.Vec3.class);
-    private static final Method PROJECTOR_CREATE = method(PROJECTOR, "create", ObjMeshDefinition.class,
-            List.class, ObjMeshData.Bounds.class);
-    private static final Method PROJECT_UVS = method(ObjMeshBakedModel.class, "projectUvs", float[].class,
-            float[].class, List.class, List.class, String.class, ObjMeshData.Vec3.class, Direction.class, PROJECTOR);
     private static final List<Phase> PHASES = List.of(new Phase(new BlockPos(-7, 83, 11), 5),
             new Phase(new BlockPos(-6, 83, 11), 0), new Phase(new BlockPos(-5, 83, 11), 1),
             new Phase(new BlockPos(-4, 83, 11), 2), new Phase(new BlockPos(-3, 83, 11), 3),
@@ -42,7 +31,7 @@ final class PanelGeometryTest {
     private record Phase(BlockPos pos, int column) { }
 
     @Test void preparedGeometryKeepsCollisionNormalsAndTextureDensityInEverySizeFacingAndMount() throws Exception {
-        ResourceManager resources = resources();
+        ResourceManager resources = MeshTestResources.reference();
         var layout = WorldTexturePhase.detailedSurface();
         Triangle quad = new Triangle();
         int checkedModels = 0;
@@ -61,16 +50,15 @@ final class PanelGeometryTest {
             assertTrue(mesh.sourceTriangleCount() > 0);
             if (model.supplied) assertTrue(mesh.sourceTriangleCount() <= 6000, "New panels exceed the agreed triangle cap");
             assertBounds(model, mesh.originalBounds());
-            Object projector = PROJECTOR_CREATE.invoke(null, definition, mesh.positions(), mesh.originalBounds());
+            var mapper = new MeshTestResources.FaceMapper(definition, mesh, mesh.positions(), layout);
             int checkedFaces = 0;
             for (var face : mesh.faces()) {
                 assertEquals("none", face.material());
                 assertTrue(face.isTriangle());
-                var normal = (ObjMeshData.Vec3) NORMAL.invoke(null, mesh.positions(), face.vertices());
-                if (normal == null) continue;
-                Direction nominal = (Direction) CLOSEST.invoke(null, normal);
-                float[] u = new float[3], v = new float[3];
-                PROJECT_UVS.invoke(null, u, v, mesh.positions(), face.vertices(), face.material(), normal, nominal, projector);
+                var mapped = mapper.read(face);
+                if (mapped == null) continue;
+                Direction nominal = mapped.nominal();
+                float[] u = mapped.u(), v = mapped.v();
                 quad.set(mesh, face, nominal, u, v);
                 float[][] sourceNormals = quad.copyNormals();
                 double[] sourceNormal = quad.geometricNormal();
@@ -225,23 +213,4 @@ final class PanelGeometryTest {
 
     private static double length(float[] vector) { return Math.sqrt(dot(vector, new double[]{vector[0], vector[1], vector[2]})); }
     private static double dot(float[] a, double[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-    private static Class<?> nested(String name) {
-        try { return Class.forName(ObjMeshBakedModel.class.getName() + "$" + name); }
-        catch (ClassNotFoundException exception) { throw new AssertionError(exception); }
-    }
-    private static Method method(Class<?> owner, String name, Class<?>... arguments) {
-        try { Method result = owner.getDeclaredMethod(name, arguments); result.setAccessible(true); return result; }
-        catch (ReflectiveOperationException exception) { throw new AssertionError(exception); }
-    }
-    private static ResourceManager resources() {
-        ResourcePack pack = (ResourcePack) Proxy.newProxyInstance(ResourcePack.class.getClassLoader(), new Class<?>[]{ResourcePack.class},
-                (proxy, method, args) -> method.getName().equals("getName") ? "actual panel source assets" : null);
-        return (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(), new Class<?>[]{ResourceManager.class},
-                (proxy, method, args) -> {
-                    if (!method.getName().equals("getResource")) throw new AssertionError(method.getName());
-                    Identifier id = (Identifier) args[0];
-                    Path path = Path.of("src/main/resources/assets", id.getNamespace(), id.getPath());
-                    return Files.isRegularFile(path) ? Optional.of(new Resource(pack, () -> Files.newInputStream(path))) : Optional.empty();
-                });
-    }
 }

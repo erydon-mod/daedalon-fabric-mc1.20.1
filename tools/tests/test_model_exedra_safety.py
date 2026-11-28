@@ -36,7 +36,7 @@ class ExedraSafetyTests(unittest.TestCase):
             self.assertFalse(definition['fit_to_block'])
             self.assertEqual([1.0, 1.0, 1.0], definition['scale'])
             self.assertEqual([0.5, 0.0, 0.5], definition['translate'])
-            self.assertEqual('axis_stabilized_box', definition['uv_projection'])
+            self.assertEqual('box', definition['uv_projection'])
             self.assertEqual(4.0, definition['box_projection_span'])
             self.assertTrue(definition['force_uv_projection'])
         self.assertEqual(topology[0], topology[1])

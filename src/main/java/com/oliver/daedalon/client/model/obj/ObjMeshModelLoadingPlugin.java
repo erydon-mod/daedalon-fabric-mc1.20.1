@@ -801,13 +801,13 @@ public final class ObjMeshModelLoadingPlugin {
                     data,
                     "OBJ source data was released before shared geometry was baked"
             );
-            baked = ObjMeshBakedModel.bakeGeometry(definition, sourceData);
+            baked = ObjMeshBakedModel.bakeGeometry(definition, sourceData, worldTexturePhase);
             data = null;
             if (itemData != null) {
                 // One optional small 3D item mesh per family, shared by every material.
                 // Placed geometry and the full-detail GUI template still use baked.mesh().
                 ObjMeshBakedModel.GeometryBakeResult itemBake =
-                        ObjMeshBakedModel.bakeGeometry(itemDefinition, itemData);
+                        ObjMeshBakedModel.bakeGeometry(itemDefinition, itemData, worldTexturePhase);
                 if (!itemBake.materialNames().equals(baked.materialNames())) {
                     throw new IllegalStateException("Item mesh must retain the world's material tags: " + itemDefinition.objId());
                 }

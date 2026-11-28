@@ -155,11 +155,11 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                         .find();
     }
 
-    static GeometryBakeResult bakeGeometry(ObjMeshDefinition definition, ObjMeshData data) {
-        return bakeGeometry(definition, data, false);
+    static GeometryBakeResult bakeGeometry(ObjMeshDefinition definition, ObjMeshData data, WorldTexturePhase.Layout layout) {
+        return bakeGeometry(definition, data, layout, false);
     }
 
-    private static GeometryBakeResult bakeGeometry(ObjMeshDefinition definition, ObjMeshData data, boolean largeLouterion) {
+    private static GeometryBakeResult bakeGeometry(ObjMeshDefinition definition, ObjMeshData data, WorldTexturePhase.Layout layout, boolean largeLouterion) {
         long started = System.nanoTime();
         Renderer renderer = RendererAccess.INSTANCE.getRenderer();
         if (renderer == null) {
@@ -173,7 +173,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             transformedPositions.add(largeLouterion ? scaleLouterion(fitted) : fitted);
         }
         ObjMeshData.Bounds transformedBounds = ObjMeshData.Bounds.of(transformedPositions);
-        UvProjector uvProjector = UvProjector.create(definition, transformedPositions, transformedBounds);
+        UvProjector uvProjector = UvProjector.create(definition, transformedPositions, transformedBounds, layout);
         SmoothNormals smoothNormals = definition.smoothNormals()
                 ? SmoothNormals.create(transformedPositions, data.faces(), definition.smoothAngleDegrees())
                 : null;
@@ -220,7 +220,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         long estimatedVertexBytes = (long) (data.finalQuadCount() + (frieze ? displayFaces : 0))
                 * (definition.doubleSided() ? 2 : 1) * 4L * ESTIMATED_BYTES_PER_VERTEX;
         Mesh largeMesh = !largeLouterion && definition.objId().getPath().equals("models/mesh/basin_louterion.obj")
-                ? bakeGeometry(definition, data, true).mesh() : null;
+                ? bakeGeometry(definition, data, layout, true).mesh() : null;
         return new GeometryBakeResult(
                 data.objId(),
                 mesh,
@@ -688,6 +688,10 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             finally { context.popTransform(); }
         }
         int worldPhaseIndex = friezeParts != null ? 0 : worldTexturePhase.index(pos.getX(), pos.getY(), pos.getZ());
+        var block = state.getBlock();
+        if (block instanceof StatueBlock || block instanceof UrnBlock || block instanceof BenchBlock || block instanceof FinialBlock) {
+            worldPhaseIndex = WorldTexturePhase.carvingOrigin(worldPhaseIndex);
+        }
         context.pushTransform(worldTextureTransforms[worldPhaseIndex]);
         boolean positionPushed=false;
         try {
@@ -1035,12 +1039,18 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
     }
 
     float guiTextureU(int materialIndex, float u) {
+        if (textureTransform.isFixedDiotaHandle(materialIndex)) {
+            return DiotaHandleUv.sample(u, textureTransform.materialSprites().get(materialIndex).getContents().getWidth());
+        }
         return materialUsesWorldPhase(materialIndex)
                 ? worldTexturePhase.mapU(u, 0)
                 : u;
     }
 
     float guiTextureV(int materialIndex, float v) {
+        if (textureTransform.isFixedDiotaHandle(materialIndex)) {
+            return DiotaHandleUv.sample(v, textureTransform.materialSprites().get(materialIndex).getContents().getHeight());
+        }
         return materialUsesWorldPhase(materialIndex)
                 ? worldTexturePhase.mapV(v)
                 : v;
@@ -1136,12 +1146,16 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             RenderMaterial glazingMaterial,
             int glazingTag,
             RenderMaterial flameMaterial,
-            int flameTag
+            int flameTag,
+            int fixedHandleTag
     )
             implements RenderContext.QuadTransform {
         private TextureTransform(List<Sprite> sprites,List<Boolean> phases,WorldTexturePhase.Layout layout,int phase,boolean repeat,List<Identifier> textureIds) {
             this(sprites,phases,layout,phase,repeat,ordinaryLanternMaterial(textureIds),glazingMaterial(textureIds),textureIds.indexOf(LanternGlazing.TEXTURE),
-                    flameMaterial(textureIds),textureIds.indexOf(LanternFlame.TEXTURE));
+                    flameMaterial(textureIds),textureIds.indexOf(LanternFlame.TEXTURE),DiotaHandleUv.tag(textureIds));
+        }
+        private boolean isFixedDiotaHandle(int tag) {
+            return tag >= 0 && tag == fixedHandleTag;
         }
         private static RenderMaterial ordinaryLanternMaterial(List<Identifier> textures) {
             if(!textures.contains(LanternGlazing.LEAD_TEXTURE)) return null;
@@ -1207,6 +1221,11 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                             worldTexturePhase.mapU(quad.u(vertex), phaseIndex),
                             worldTexturePhase.mapV(quad.v(vertex))
                     );
+                }
+            } else if (isFixedDiotaHandle(materialTag)) {
+                int width = sprite.getContents().getWidth(), height = sprite.getContents().getHeight();
+                for (int vertex = 0; vertex < 4; vertex++) {
+                    quad.uv(vertex, DiotaHandleUv.sample(quad.u(vertex), width), DiotaHandleUv.sample(quad.v(vertex), height));
                 }
             }
             // Frieze projection can land exactly on the sprite's outside edge.
@@ -2114,9 +2133,12 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         private final float planarProjectionSpan;
         private final float boxProjectionSpan;
         private final boolean fountainBasin;
+        private final MonopterosRoofUv domeRoof;
+        private final float textureWindowAspect;
 
         private UvProjector(ObjMeshDefinition definition,
                             ObjMeshData.Bounds bounds,
+                            WorldTexturePhase.Layout layout,
                             float centerU,
                             float centerV,
                             float planarProjectionSpan,
@@ -2125,15 +2147,20 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             this.bounds = bounds;
             this.centerU = centerU;
             this.centerV = centerV;
+            this.textureWindowAspect = (float) layout.sourceColumns() / layout.sourceRows();
             this.planarProjectionSpan = planarProjectionSpan;
             this.boxProjectionSpan = boxProjectionSpan;
+            this.domeRoof = definition.uvProjection() == ObjMeshDefinition.UvProjection.MONOPTEROS_ROOF
+                    || definition.materialUvProjections().containsValue(ObjMeshDefinition.UvProjection.MONOPTEROS_ROOF)
+                    ? new MonopterosRoofUv(bounds, boxProjectionSpan) : null;
             String path = definition.objId().getPath();
             this.fountainBasin = path.startsWith("models/mesh/fountain_") && path.endsWith("_basin.obj");
         }
 
         private static UvProjector create(ObjMeshDefinition definition,
                                           List<ObjMeshData.Vec3> positions,
-                                          ObjMeshData.Bounds bounds) {
+                                          ObjMeshData.Bounds bounds,
+                                          WorldTexturePhase.Layout layout) {
             float minU = Float.POSITIVE_INFINITY;
             float maxU = Float.NEGATIVE_INFINITY;
             float minV = Float.POSITIVE_INFINITY;
@@ -2150,7 +2177,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             if (!Float.isFinite(span) || span <= 0.0F) {
                 span = bounds.largestSpan();
             }
-            return new UvProjector(definition, bounds,
+            return new UvProjector(definition, bounds, layout,
                     (minU + maxU) * 0.5F, (minV + maxV) * 0.5F,
                     // Separately authored sizes may share a projection span to
                     // retain material density. Never shrink below their bounds:
@@ -2163,9 +2190,12 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                                                    String materialName,
                                                    ObjMeshData.Vec3 geometricNormal,
                                                    Direction nominalFace) {
-            ObjMeshData.Vec3 centroid = centroid(positions, refs);
             ObjMeshDefinition.UvProjection mode = definition.materialUvProjections()
                     .getOrDefault(materialName, definition.uvProjection());
+            if (mode == ObjMeshDefinition.UvProjection.STABLE_BOX) {
+                return new ProjectionChoice(ProjectionKind.BOX, stableBoxFace(geometricNormal), false, 1);
+            }
+            ObjMeshData.Vec3 centroid = centroid(positions, refs);
             if (mode == ObjMeshDefinition.UvProjection.GLOBAL_PLANAR) {
                 return new ProjectionChoice(ProjectionKind.PLANAR, nominalFace, false, 1);
             }
@@ -2174,7 +2204,10 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                     && isInsideShieldRegion(centroid)) {
                 return new ProjectionChoice(ProjectionKind.PLANAR, nominalFace, false, 1);
             }
-            if (mode == ObjMeshDefinition.UvProjection.AXIS_STABILIZED_BOX) {
+            if (mode == ObjMeshDefinition.UvProjection.MONOPTEROS_ROOF && domeRoof.includes(centroid, geometricNormal)) {
+                return new ProjectionChoice(ProjectionKind.ROOF_DISC, Direction.UP, false, 1);
+            }
+            if (mode == ObjMeshDefinition.UvProjection.AXIS_STABILIZED_BOX || mode == ObjMeshDefinition.UvProjection.MONOPTEROS_ROOF) {
                 // Meshy left small slopes in otherwise flat undersides. A side projection can
                 // collapse their texture to a narrow strip. Keep the dominant face in this band.
                 Direction projectionFace = fountainBasin && isFountainBaseFace(positions, refs)
@@ -2193,7 +2226,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                             ProjectionKind.BOX,
                             Direction.UP,
                             false,
-                            definition.textureUTiles()
+                            textureWindowAspect
                     );
                 }
                 float capNormalThreshold = mode == ObjMeshDefinition.UvProjection.CYLINDRICAL_WITH_RADIAL_CAPS
@@ -2205,7 +2238,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                             ProjectionKind.BOX,
                             capFace,
                             false,
-                            definition.textureUTiles()
+                            textureWindowAspect
                     );
                 }
                 if (minimumHorizontalRadius(positions, refs) < CYLINDRICAL_MIN_RADIUS) {
@@ -2213,7 +2246,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                             ProjectionKind.BOX,
                             nominalFace,
                             false,
-                            definition.textureUTiles()
+                            textureWindowAspect
                     );
                 }
                 return new ProjectionChoice(
@@ -2274,6 +2307,10 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                              int index,
                              ObjMeshData.Vec3 position,
                              ProjectionChoice projection) {
+            if (projection.kind() == ProjectionKind.ROOF_DISC) {
+                domeRoof.project(position, u, v, index);
+                return;
+            }
             if (projection.kind() == ProjectionKind.PLANAR) {
                 u[index] = clampUv(0.5F + (dot(position, GLOBAL_U_AXIS) - centerU) / planarProjectionSpan);
                 v[index] = clampUv(0.5F - (dot(position, GLOBAL_V_AXIS) - centerV) / planarProjectionSpan);
@@ -2366,6 +2403,17 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                     && shieldDepth <= SHIELD_MAX_DEPTH;
         }
 
+        private static Direction stableBoxFace(ObjMeshData.Vec3 normal) {
+            // The two triangles of a bevel can straddle a diagonal's axis tie.
+            // Compare the unit-normal components with a small shared tolerance,
+            // using X, then Y, then Z priority for the entire flat cut.
+            float x = Math.abs(normal.x()), y = Math.abs(normal.y()), z = Math.abs(normal.z());
+            float threshold = Math.max(x, Math.max(y, z)) - 0.02F;
+            if (x >= threshold) return normal.x() >= 0 ? Direction.EAST : Direction.WEST;
+            if (y >= threshold) return normal.y() >= 0 ? Direction.UP : Direction.DOWN;
+            return normal.z() >= 0 ? Direction.SOUTH : Direction.NORTH;
+        }
+
         private Direction axialProjectionFace(ObjMeshData.Vec3 centroid,
                                                ObjMeshData.Vec3 geometricNormal,
                                                Direction nominalFace) {
@@ -2447,6 +2495,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         }
 
         private enum ProjectionKind {
+            ROOF_DISC,
             PLANAR,
             BOX,
             CYLINDRICAL
@@ -2455,7 +2504,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         private record ProjectionChoice(ProjectionKind kind,
                                         Direction face,
                                         boolean unwrapRearSeam,
-                                        int textureUTiles) {
+                                        float textureUTiles) {
         }
     }
 

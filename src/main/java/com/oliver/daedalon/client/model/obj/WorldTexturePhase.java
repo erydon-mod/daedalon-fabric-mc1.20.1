@@ -9,6 +9,13 @@ final class WorldTexturePhase {
     static final int REPEAT_PERIOD = 6;
     static final int SHEET_COLUMNS = REPEAT_PERIOD * 2;
     static final int SHEET_ROWS = REPEAT_PERIOD;
+    // Each step picks a different part of the stone, skipping the neighbouring
+    // sheet column in both directions, including when the sequence repeats.
+    private static final int[] CARVING_ORIGINS = {0, 2, 4, 1, 5, 3};
+
+    static int carvingOrigin(int positionIndex) {
+        return CARVING_ORIGINS[positionIndex];
+    }
 
     private WorldTexturePhase() {
     }

@@ -4,6 +4,12 @@ This is the repeatable path established by the Spartan and Zeus pilots. A new
 statue should be data plus one measured profile; shared code supplies all
 materials, aged variants, sizes, facings, texture density, and geometry caches.
 
+Placed statues, busts, urns, benches, planters and finials pick from six stone
+origins in the order 0, 2, 4, 1, 5, 3. Each one-block move selects a different
+part of the stone. All parts of one carving share its placement origin, including
+its mounted finial base. Items use origin zero. See the [catalogue UV review](MODEL_UV_REVIEW.md)
+for measured density, placement coverage and remaining surface seams.
+
 ## Per-model inputs
 
 1. Record the source/provenance, licence, SHA-256, vertex/face counts, bounds,
@@ -457,7 +463,10 @@ and transforms the imported custom normals with the inverse transpose.
 
 The three prepared meshes use `fit_to_block=false`, unit scale, and
 `translate=[0.5,0,0.5]`. All use `box_projection_span=4` to keep one material
-density across widths without escaping the repeat sprite. Its default value
+density across widths without escaping the repeat sprite. Exedra and Hedra both
+use `uv_projection=box` on every width and the held item. It keeps the stone
+grain continuous across upward-facing seat triangles, including the shallow
+slopes around the seat edge. The span's default value
 of zero preserves existing families; the renderer always bounds the selected
 span below by the actual model extent for atlas safety.
 
@@ -538,7 +547,9 @@ height aligns independently to a whole block. Preserve the hollow underside,
 the lowest rim at Y=0, and the
 horizontal centre. The 6m default owns the public block/item aliases, while
 4m and 8m use internal mesh variants. Each mesh is shared by 54 stone/aged
-finishes and bronze. Keep the box projection span at 8m for constant density.
+finishes and bronze. Keep the projection span at 8m for consistent density.
+The `monopteros_roof` mapping uses a continuous disc on the outer shell, with its
+lower edge at the eave. The fascia, underside and steep rib sides use axial projection.
 The default dome provides the cached flat icon for all item views. The item has
 no separate OBJ, and direct Fabric item rendering uses a flat material fallback.
 

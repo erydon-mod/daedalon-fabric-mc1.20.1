@@ -158,7 +158,7 @@ class GuiItemPerformanceSafetyTests(unittest.TestCase):
         self.assertIn("this.materialTextures = data.materialTextures();", shared_geometry)
         self.assertIn("ObjMeshData sourceData = Objects.requireNonNull(", bake_method)
         self.assertIn(
-            "baked = ObjMeshBakedModel.bakeGeometry(definition, sourceData);",
+            "baked = ObjMeshBakedModel.bakeGeometry(definition, sourceData, worldTexturePhase);",
             bake_method,
         )
         self.assertIn("data = null;", bake_method)

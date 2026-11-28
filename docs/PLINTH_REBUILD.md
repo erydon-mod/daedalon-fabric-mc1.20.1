@@ -52,9 +52,13 @@ fountain attachment behaviour remain in place.
 Prepared corner normals preserve crisp planes and smooth intended curves;
 `smooth_normals=false` keeps those authored normals in the renderer. The single
 `none` material, span 6 and shared repeat sheets preserve one texture tile per
-metre at every size. Axis-stabilized projection is used by default; Astragalos
-uses normal-based box projection so paired base triangles share one UV basis.
-Material-specific meshes or textures are unnecessary.
+metre at every size. Kion uses radial side projection around its flutes.
+Astragalos uses normal-based box projection for its base. Bathron, Stephanos
+and Triphyllon use the geometric surface normal on their flat bevels, with a
+0.02 tolerance between unit-normal components when choosing a projection axis.
+This keeps the grain continuous across the diagonal between the two triangles
+of a flat stone panel. The tests replay the shared corner coordinates from
+both the authored and packaged meshes.
 
 The physical tests inspect shipped triangles for valid normals, nonzero area,
 sealed architectural cores, flat support planes, exact dimensions, retained

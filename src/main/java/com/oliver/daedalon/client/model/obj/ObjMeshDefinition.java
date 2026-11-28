@@ -274,7 +274,9 @@ record ObjMeshDefinition(Identifier definitionId,
 
     enum UvProjection {
         BOX("box"),
+        STABLE_BOX("stable_box"),
         AXIS_STABILIZED_BOX("axis_stabilized_box"),
+        MONOPTEROS_ROOF("monopteros_roof"),
         CYLINDRICAL("cylindrical"),
         CYLINDRICAL_WITH_RADIAL_CAPS("cylindrical_with_radial_caps"),
         GLOBAL_PLANAR("global_planar"),
@@ -301,8 +303,8 @@ record ObjMeshDefinition(Identifier definitionId,
                 }
             }
             throw new IOException("OBJ mesh definition " + definitionId
-                    + " field 'uv_projection' must be 'box', 'axis_stabilized_box', 'cylindrical',"
-                    + " 'cylindrical_with_radial_caps',"
+                    + " field 'uv_projection' must be 'box', 'stable_box', 'axis_stabilized_box', 'cylindrical',"
+                    + " 'monopteros_roof', 'cylindrical_with_radial_caps',"
                     + " 'global_planar', or 'planar_with_box_fallback'");
         }
     }

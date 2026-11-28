@@ -7,13 +7,12 @@ final class ObjGuiMetalLighting {
     private static final float RADIANCE_RANGE = 4.0F;
     private static final Identifier BRONZE = new Identifier("daedalon", "block/bronze");
     private static final Identifier SILVER = new Identifier("daedalon", "block/silver");
-    private static final Identifier BRONZE_HANDLES = new Identifier("daedalon", "block/urn_diota_bronze_handles");
 
     private ObjGuiMetalLighting() { }
 
     static boolean isMetalTexture(Identifier texture) {
         // Keep classification independent of model-plugin/registry bootstrap.
-        return BRONZE.equals(texture) || SILVER.equals(texture) || BRONZE_HANDLES.equals(texture);
+        return BRONZE.equals(texture) || SILVER.equals(texture) || DiotaHandleUv.TEXTURE.equals(texture);
     }
 
     static int reflection(float normalX, float normalY, float normalZ) {

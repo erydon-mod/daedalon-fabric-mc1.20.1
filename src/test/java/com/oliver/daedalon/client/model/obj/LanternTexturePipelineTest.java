@@ -19,9 +19,9 @@ final class LanternTexturePipelineTest {
                 (proxy,method,args)->{throw new AssertionError("The flame marker must only be assigned, never read here");});
         var constructor=Class.forName(ObjMeshBakedModel.class.getName()+"$TextureTransform")
                 .getDeclaredConstructor(List.class,List.class,WorldTexturePhase.Layout.class,int.class,boolean.class,
-                        RenderMaterial.class,RenderMaterial.class,int.class,RenderMaterial.class,int.class);
+                        RenderMaterial.class,RenderMaterial.class,int.class,RenderMaterial.class,int.class,int.class);
         constructor.setAccessible(true);
-        var transform=(RenderContext.QuadTransform)constructor.newInstance(sprites,List.of(false,false,false,true,false),WorldTexturePhase.blockSurface(),2,false,null,translucent,1,emissive,4);
+        var transform=(RenderContext.QuadTransform)constructor.newInstance(sprites,List.of(false,false,false,true,false),WorldTexturePhase.blockSurface(),2,false,null,translucent,1,emissive,4,-1);
         for(int tag=0;tag<5;tag++) {
             Spy quad=new Spy(ShaderTerrainNormalBridge.encodeObjTag(tag));
             assertTrue(transform.transform(quad.view));

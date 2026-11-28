@@ -49,7 +49,7 @@ public final class GlauxObjBridge {
         private Prepared(Map<String,Source> sources){this.sources=sources;}
         public synchronized BakedModel staticModel(String kind,BakedModel metadata,Function<SpriteIdentifier,Sprite> getter,Identifier modelId) {
             ObjMeshBakedModel.GeometryBakeResult geometry=staticGeometry.get(kind);
-            if(geometry==null){Source source=java.util.Objects.requireNonNull(sources.remove(kind),"Missing Glaux source "+kind);geometry=ObjMeshBakedModel.bakeGeometry(source.definition,source.data);staticGeometry.put(kind,geometry);}
+            if(geometry==null){Source source=java.util.Objects.requireNonNull(sources.remove(kind),"Missing Glaux source "+kind);geometry=ObjMeshBakedModel.bakeGeometry(source.definition,source.data,WorldTexturePhase.blockSurface());staticGeometry.put(kind,geometry);}
             if(kind.equals("item")&&itemIcon==null){
                 itemIcon=ObjGuiIconTemplate.create(geometry.mesh(),
                         metadata.getTransformation().getTransformation(ModelTransformationMode.GUI),
@@ -74,7 +74,7 @@ public final class GlauxObjBridge {
             for(Map.Entry<String,List<ObjMeshData.Face>> group:groups.entrySet()) {
                 ObjMeshData original=source.data;
                 ObjMeshData part=new ObjMeshData(original.objId(),original.positions(),original.textureCoordinates(),original.normals(),group.getValue(),original.mtlIds(),original.materialTextures(),group.getValue().size(),0,0,0,1,1,original.originalBounds(),0);
-                Mesh raw=ObjMeshBakedModel.bakeGeometry(source.definition,part).mesh();
+                Mesh raw=ObjMeshBakedModel.bakeGeometry(source.definition,part,WorldTexturePhase.blockSurface()).mesh();
                 MeshBuilder textured=java.util.Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer()).meshBuilder();
                 raw.forEach(quad->{
                     for(int v=0;v<4;v++)if(!Float.isFinite(quad.u(v))||!Float.isFinite(quad.v(v))||quad.u(v)<0||quad.u(v)>1||quad.v(v)<0||quad.v(v)>1)

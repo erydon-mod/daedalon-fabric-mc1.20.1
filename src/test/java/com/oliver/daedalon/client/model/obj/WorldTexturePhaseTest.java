@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class WorldTexturePhaseTest {
     private static final float EPSILON = 1.0E-6F;
@@ -55,6 +56,22 @@ final class WorldTexturePhaseTest {
         assertEquals(1, layout.index(0, 0, 1));
         assertEquals(5, layout.index(-1, 0, 0));
         assertEquals(0, layout.index(6, 0, 0));
+    }
+
+    @Test
+    void independentCarvingsSampleSixDifferentNonAdjacentColumns() {
+        var layout = WorldTexturePhase.detailedSurface();
+        var origins = new java.util.HashSet<Integer>();
+        for (int x = -3; x < 3; x++) {
+            int origin = WorldTexturePhase.carvingOrigin(layout.index(x, -7, 2));
+            origins.add(origin);
+            for (int[] step : new int[][]{{1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1}}) {
+                int next = WorldTexturePhase.carvingOrigin(layout.index(x + step[0], -7 + step[1], 2 + step[2]));
+                int distance = Math.floorMod(next - origin, WorldTexturePhase.REPEAT_PERIOD);
+                assertTrue(distance >= 2 && distance <= 4);
+            }
+        }
+        assertEquals(6, origins.size());
     }
 
     @Test
