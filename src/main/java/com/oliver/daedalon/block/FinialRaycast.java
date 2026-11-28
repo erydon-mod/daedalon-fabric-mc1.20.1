@@ -87,7 +87,7 @@ public final class FinialRaycast {
     }
 
     public static void update(BlockView world, BlockPos owner, BlockState state) {
-        Box bounds = DecorOverhangs.candidate(state) ? DecorOverhangs.bounds(world,owner,state) : null;
+        Box bounds = DecorOverhangs.candidate(state) ? DecorOverhangs.bounds(state) : null;
         var index = index(world,bounds!=null);
         if (index == null) return;
         long key = owner.asLong();

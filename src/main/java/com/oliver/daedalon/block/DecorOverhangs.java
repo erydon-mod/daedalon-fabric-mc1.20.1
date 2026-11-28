@@ -13,6 +13,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
@@ -33,13 +34,16 @@ public final class DecorOverhangs {
                 || b instanceof GlauxBlock || b instanceof LanternChainBlock || DecorAssemblyShapes.isAssembly(state);
     }
 
-    static Box bounds(BlockView world,BlockPos owner,BlockState state) {
+    // Chunk-load callbacks run before the chunk is available to world lookups.
+    // Index the decoration's own geometry in local coordinates, including both shapes.
+    static Box bounds(BlockState state) {
         Box box;
-        if (DecorAssemblyShapes.isAssembly(state)) box=DecorAssemblyShapes.bounds(world,owner,state);
-        else if (state.getBlock() instanceof FriezeBlock) box=new Box(-EPSILON,0,-EPSILON,1+EPSILON,1,1+EPSILON);
+        var block = state.getBlock();
+        if (DecorAssemblyShapes.isAssembly(state)) box=DecorAssemblyShapes.bounds(EmptyBlockView.INSTANCE, BlockPos.ORIGIN, state);
+        else if (block instanceof FriezeBlock) box=new Box(-EPSILON,0,-EPSILON,1+EPSILON,1,1+EPSILON);
         else {
-            var outline=state.getOutlineShape(world,owner,ShapeContext.absent());
-            var collision=state.getCollisionShape(world,owner,ShapeContext.absent());
+            var outline = block.getOutlineShape(state, EmptyBlockView.INSTANCE, BlockPos.ORIGIN, ShapeContext.absent());
+            var collision = block.getCollisionShape(state, EmptyBlockView.INSTANCE, BlockPos.ORIGIN, ShapeContext.absent());
             if (outline.isEmpty() && collision.isEmpty()) return null;
             box=outline.isEmpty() ? collision.getBoundingBox() : outline.getBoundingBox();
             if (outline!=collision && !collision.isEmpty()) box=box.union(collision.getBoundingBox());

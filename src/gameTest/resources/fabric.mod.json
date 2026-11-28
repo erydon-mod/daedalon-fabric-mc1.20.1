@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "name": "Daedalon fountain regression tests",
   "environment": "server",
+  "mixins": ["daedalon-gametest.mixins.json"],
   "entrypoints": {
     "main": [
       "com.oliver.daedalon.gametest.LargeColumnFixture",

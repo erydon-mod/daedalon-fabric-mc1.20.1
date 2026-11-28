@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
@@ -20,11 +21,64 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.BlockView;
 import net.minecraft.world.RaycastContext;
+import net.minecraft.world.World;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Exercises the real world iterator and DDA, including direct editor writes and occupied proxy cells. */
 public final class DecorOverhangGameTests {
     private static final int FLAGS=Block.NOTIFY_LISTENERS|Block.FORCE_STATE;
+    private static final ThreadLocal<AtomicInteger> COLLISION_READS = new ThreadLocal<>();
+
+    /** Simulates a global collision hook which reads the owner block from the supplied world. */
+    public static void onCollisionShape(BlockView view, BlockPos pos) {
+        AtomicInteger reads = COLLISION_READS.get();
+        if (reads != null && view instanceof World world) {
+            reads.incrementAndGet();
+            world.getBlockState(pos);
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void chunkLoadIndexesBenchWithoutReenteringTheWorld(TestContext context) {
+        var world = context.getWorld();
+        var base = context.getAbsolutePos(new BlockPos(4, 26, 4));
+        var owner = new BlockPos((base.getX() & ~15) + 15, base.getY(), base.getZ());
+        var bench = Registries.BLOCK.get(new Identifier("daedalon", "aganite_hedra")).getDefaultState()
+                .with(BenchBlock.FACING, Direction.SOUTH).with(BenchBlock.WIDTH, 4);
+        var chunk = world.getWorldChunk(owner);
+        world.setBlockState(owner, bench, FLAGS);
+        try {
+            var cell = owner.east();
+            var above = Vec3d.ofCenter(cell).add(0, 2, 0);
+            var below = above.add(0, -4, 0);
+            var air = Blocks.AIR.getDefaultState();
+            FinialRaycast.forgetChunk(world, chunk.getPos().x, chunk.getPos().z);
+            context.assertTrue(FinialRaycast.closest(world, above, below, cell, air, null) == null,
+                    "The owner must be absent from the index before reloading the chunk");
+            var reads = new AtomicInteger();
+            COLLISION_READS.set(reads);
+            try {
+                bench.getCollisionShape(world, owner, ShapeContext.absent());
+                context.assertTrue(reads.getAndSet(0) > 0, "The test collision hook must see an ordinary live-world query");
+                // This already-published chunk lets a buggy callback return instead of hanging the test server.
+                FinialRaycast.loadChunk(world, chunk);
+                context.assertTrue(reads.get() == 0, "Chunk indexing let a collision hook request a chunk still being loaded");
+            } finally {
+                COLLISION_READS.remove();
+            }
+            var expected = bench.getOutlineShape(world, owner).raycast(above, below, owner);
+            var hit = FinialRaycast.closest(world, above, below, cell, air, null);
+            context.assertTrue(expected != null && hit != null && hit.getBlockPos().equals(owner)
+                            && hit.getPos().squaredDistanceTo(expected.getPos()) < 1e-10,
+                    "Chunk load must rebuild the selectable bench surface in the neighbouring chunk");
+        } finally {
+            world.removeBlock(owner, false);
+        }
+        context.complete();
+    }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,tickLimit=400)
     public void overlappingBenchesOccludeAndTieBySurface(TestContext context) {
