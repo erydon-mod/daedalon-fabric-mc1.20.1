@@ -573,13 +573,13 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         try {
             if (blockView == null || state.getBlock() instanceof GlauxBlock) {
                 // The Glaux wrapper samples after its facing rotation. Model probes can omit the world.
-                emitTerrainQuads(blockView, state, pos, randomSupplier, context);
+                emitTerrainQuads(blockView, state, pos, randomSupplier, context, null);
             } else {
                 try (var lighting = DecorSurfaceLighting.acquire(blockView, pos)) {
                     // Transforms run in reverse order. Include every component after its final pose.
                     context.pushTransform(lighting);
                     try {
-                        emitTerrainQuads(blockView, state, pos, randomSupplier, context);
+                        emitTerrainQuads(blockView, state, pos, randomSupplier, context, lighting);
                     } finally {
                         context.popTransform();
                     }
@@ -611,7 +611,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                                   BlockState state,
                                   BlockPos pos,
                                   Supplier<Random> randomSupplier,
-                                  RenderContext context) {
+                                  RenderContext context,
+                                  DecorSurfaceLighting lighting) {
         if (lanternParts != null && state.getBlock() instanceof LanternChainBlock) {
             emitLanternSuspension(state.get(LanternBlock.SIZE),false,state.get(LanternBlock.CANOPY),context,pos,-1);
             return;
@@ -702,7 +703,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             }
             if (state.getBlock() instanceof FountainBasinBlock basin && FountainBasinBlock.baseRise(state) != 0) {
                 // The base is already one block high at the final size; only the original basin rises/scales.
-                FountainRaisedBaseMesh.emit(basin.style(), state.get(FountainBasinBlock.SIZE), pos, context);
+                FountainRaisedBaseMesh.emit(basin.style(), state.get(FountainBasinBlock.SIZE), context, lighting);
             }
             if(positionTransform!=null) { context.pushTransform(positionTransform); positionPushed=true; }
             if (state.getBlock() instanceof SizedDecorBlock && state.get(SizedDecorBlock.SIZE) == SizedDecorBlock.Size.LARGE) {

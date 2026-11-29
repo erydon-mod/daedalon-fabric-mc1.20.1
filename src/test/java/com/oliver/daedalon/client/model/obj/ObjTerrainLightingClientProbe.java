@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
+import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -33,6 +34,10 @@ import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.LightType;
 
 import java.lang.reflect.Proxy;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.function.Consumer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -110,6 +115,12 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
         require(representatives.size() >= 90 && cases >= 300, "Registry sweep is missing expected families or sizes");
         require(highest >= 4.99 && furthest >= 3.99 && tallStacks > 0 && emissiveFaces > 0,
                 "Missing large model, stacked-basin or emissive-lantern geometry");
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("indium")) {
+            var basin = Registries.BLOCK.get(new net.minecraft.util.Identifier("daedalon", "aganite_georgian_fountain_basin")).getDefaultState();
+            var model = ObjMeshBakedModel.unwrapAttachedModel(client.getBlockRenderManager().getModel(basin));
+            require(model instanceof ObjMeshBakedModel, "Missing Georgian fountain terrain model");
+            verifyRaisedBaseLight((FabricBakedModel) model, basin);
+        }
         System.out.printf("DAEDALON_OBJ_LIGHTING_CHECKS_OK models=%d states=%d litVertices=%d emissiveFaces=%d "
                         + "tallFountainStates=%d highest=%.3f furthest=%.3f sodiumSnapshot=%s%n",
                 representatives.size(), cases, vertices, emissiveFaces, tallStacks, highest, furthest, sodiumSnapshot);
@@ -162,11 +173,105 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
                 });
     }
 
+    static void verifyRaisedBaseLight(FabricBakedModel model, BlockState basin) {
+        BlockState raised = basin.with(FountainBasinBlock.RAISED_BASE, true)
+                .with(FountainBasinBlock.WATERLOGGED, false);
+        fixture(model, raised, Blocks.STONE.getDefaultState(),     0, 15,  96, 240);
+        fixture(model, raised, Blocks.STONE.getDefaultState(),     0, 15, 240, 240);
+        fixture(model, raised.with(FountainBasinBlock.WATERLOGGED, true),
+                Blocks.STONE.getDefaultState(),                     0, 15,  96, 240);
+        fixture(model, raised, Blocks.AIR.getDefaultState(),       0, 15,  96, 120);
+        fixture(model, raised, Blocks.STONE_SLAB.getDefaultState(),0, 15,  96, 120);
+        fixture(model, raised, Blocks.STONE.getDefaultState(),     0,  4,  16,  32);
+        fixture(model, raised, Blocks.STONE.getDefaultState(),     0,  0,   0,   0);
+        fixture(model, raised, Blocks.WATER.getDefaultState(),     6,  8,  32, 112);
+    }
+
+    private static void fixture(FabricBakedModel model, BlockState state, BlockState below,
+                                int lowerSky, int upperSky, int nativeSky, int expectedFoot) {
+        var world = (BlockRenderView) Proxy.newProxyInstance(BlockRenderView.class.getClassLoader(),
+                new Class<?>[]{BlockRenderView.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getBlockState" -> {
+                        BlockPos p = (BlockPos) args[0];
+                        yield ORIGIN.equals(p) ? state
+                                : p.getY() < ORIGIN.getY() ? below : Blocks.AIR.getDefaultState();
+                    }
+                    case "getBlockEntity" -> null;
+                    case "getFluidState" -> {
+                        BlockPos p = (BlockPos) args[0];
+                        yield ORIGIN.equals(p) ? state.getFluidState()
+                                : p.getY() < ORIGIN.getY() ? below.getFluidState() : Fluids.EMPTY.getDefaultState();
+                    }
+                    case "getLightLevel" -> args[0] == LightType.BLOCK ? 4
+                            : ((BlockPos) args[1]).getY() < ORIGIN.getY() ? lowerSky : upperSky;
+                    case "getBottomY" -> -64;
+                    case "getHeight" -> 384;
+                    case "getColor" -> 0x3f76e4;
+                    default -> throw new AssertionError("Unexpected D5 view operation: " + method);
+                });
+
+        var capture = new Capture(state);
+        int[] seen = new int[3]; // foot, underside, upper geometry
+        int nativePacked = (nativeSky << 16) | 96;
+        capture.lightCheck = q -> {
+            if (q.material().emissive()) return;
+            var face = q.nominalFace();
+            for (int v = 0; v < 4; v++) {
+                float y = q.y(v);
+                boolean foot = y == 0 && face != null && face.getAxis().isHorizontal();
+                if (foot) seen[0]++;
+                if (y == 0 && face == net.minecraft.util.math.Direction.DOWN) seen[1]++;
+                if (y > 1.05F) seen[2]++;
+                if (y < 0) continue;
+                int baselineSky = Math.round(16 * (lowerSky
+                        + (upperSky - lowerSky) * Math.min(1, .5F + y)));
+                int expectedSky = foot ? expectedFoot : Math.max(nativeSky, baselineSky);
+                require((q.lightmap(v) & 0xffff) == 64, "D5 changed sampled block light");
+                // The exact installed merge called by both non-emissive shadeQuad branches.
+                // Its return value is the packed integer passed to Vertex.light.
+                int encoded = indiumBrightness(q.lightmap(v), nativePacked);
+                int expected = (expectedSky << 16) | 96;
+                require(encoded == expected, String.format(
+                        "D5 %s y=%.4f floor=%s nativeSky=%d expected=0x%08X actual=0x%08X",
+                        face, y, below, nativeSky, expected, encoded));
+            }
+        };
+        model.emitBlockQuads(world, state, ORIGIN, () -> Random.create(0), capture.context);
+        capture.flush();
+        require(capture.transforms.isEmpty(), "Unbalanced D5 transforms");
+        require(seen[0] > 0 && seen[1] > 0 && seen[2] > 0, "D5 fixture missed required geometry");
+        System.out.printf("DAEDALON_RAISED_BASE_LIGHT_OK floor=%s sky=%d/%d nativeSky=%d footSky=%d vertices=%d/%d/%d%n",
+                below, lowerSky, upperSky, nativeSky, expectedFoot, seen[0], seen[1], seen[2]);
+    }
+
+    // Retain the optional renderer's exact merge without making it a compilation requirement.
+    private static final class IndiumMerge {
+        private static final MethodHandle BRIGHTNESS = find();
+
+        private static MethodHandle find() {
+            try {
+                return MethodHandles.publicLookup().findStatic(Class.forName("link.infra.indium.renderer.helper.ColorHelper"),
+                        "maxBrightness", MethodType.methodType(int.class, int.class, int.class));
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError("Indium lightmap merge unavailable", exception);
+            }
+        }
+    }
+
+    private static int indiumBrightness(int sampled, int nativeLight) {
+        try {
+            return (int) IndiumMerge.BRIGHTNESS.invokeExact(sampled, nativeLight);
+        } catch (Throwable failure) {
+            throw new AssertionError("Could not evaluate Indium lightmap merge", failure);
+        }
+    }
+
     private static void require(boolean condition, String detail) {
         if (!condition) throw new AssertionError(detail);
     }
 
     private static final class Capture {
+        private Consumer<MutableQuadView> lightCheck;
         private final BlockState state;
         private final Renderer renderer = Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer());
         private final ArrayDeque<RenderContext.QuadTransform> transforms = new ArrayDeque<>();
@@ -193,6 +298,10 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
             mesh.forEach(source -> {
                 quad.copyFrom(source);
                 for (var transform : transforms) if (!transform.transform(quad)) return;
+                if (lightCheck != null) {
+                    lightCheck.accept(quad);
+                    return;
+                }
                 if (quad.material().emissive()) {
                     emissiveFaces++;
                     return;

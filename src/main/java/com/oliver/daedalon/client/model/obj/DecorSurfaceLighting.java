@@ -1,5 +1,6 @@
 package com.oliver.daedalon.client.model.obj;
 
+import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.util.math.BlockPos;
@@ -23,6 +24,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
 
     private final int[] samples = new int[CACHE_VOLUME];
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private final RenderContext.QuadTransform raisedBaseFoot = this::seedRaisedBaseFootSky;
     private DecorSurfaceLighting nested;
     private BlockRenderView world;
     private ToIntBiFunction<LightType, BlockPos> readLight;
@@ -93,6 +95,54 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
                 lastZ = z;
             }
             quad.lightmap(vertex, brighter(quad.lightmap(vertex), local));
+        }
+        return true;
+    }
+
+    void emitRaisedBase(Mesh base, RenderContext context) {
+        context.pushTransform(raisedBaseFoot);
+        try {
+            base.outputTo(context.getEmitter());
+        } finally {
+            context.popTransform();
+        }
+    }
+
+    private boolean seedRaisedBaseFootSky(MutableQuadView quad) {
+        var face = quad.nominalFace();
+        if (face == null || !face.getAxis().isHorizontal() || quad.material().emissive()) return true;
+
+        for (int v = 0; v < 4; v++) {
+            if (quad.y(v) != 0.0F) continue;
+            float x = quad.x(v) - .5F, z = quad.z(v) - .5F;
+            int x0 = MathHelper.floor(x), z0 = MathHelper.floor(z);
+            float fx = x - x0, fz = z - z0;
+            float sky = 0;
+            boolean corrected = false;
+            for (int dx = 0; dx <= 1; dx++) {
+                for (int dz = 0; dz <= 1; dz++) {
+                    float weight = (dx == 0 ? 1 - fx : fx) * (dz == 0 ? 1 - fz : fz);
+                    if (weight == 0) continue;
+                    int sx = x0 + dx, sz = z0 + dz;
+                    int lower = sample(sx, -1, sz) >>> 4;
+                    int upper = sample(sx, 0, sz) >>> 4;
+                    // Only fix the exposed-floor discontinuity. Keep attenuated sky
+                    // and the original samples through openings/non-full supports.
+                    if (lower == 0 && upper == 15) {
+                        cursor.set(originX + sx, originY - 1, originZ + sz);
+                        var floor = world.getBlockState(cursor);
+                        if (floor.getFluidState().isEmpty() && floor.isOpaqueFullCube(world, cursor)) {
+                            lower = upper;
+                            corrected = true;
+                        }
+                    }
+                    sky += (lower + upper) * weight;
+                }
+            }
+            // At y=0 each layer has weight 1/2. Encode sky only; leave block light alone.
+            if (corrected) {
+                quad.lightmap(v, brighter(quad.lightmap(v), Math.round(sky * 8) << 16));
+            }
         }
         return true;
     }

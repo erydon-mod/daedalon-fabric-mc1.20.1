@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,8 +18,14 @@ final class FountainRaisedBaseMesh {
 
     private FountainRaisedBaseMesh() { }
 
-    static void emit(FountainBasinBlock.Style style, FountainBasinBlock.Size size, BlockPos anchor, RenderContext context) {
-        CACHE.computeIfAbsent(KEYS[style.ordinal()][size.ordinal()], FountainRaisedBaseMesh::create).outputTo(context.getEmitter());
+    static void emit(FountainBasinBlock.Style style, FountainBasinBlock.Size size,
+                     RenderContext context, DecorSurfaceLighting lighting) {
+        Mesh base = CACHE.computeIfAbsent(KEYS[style.ordinal()][size.ordinal()], FountainRaisedBaseMesh::create);
+        if (lighting == null) {
+            base.outputTo(context.getEmitter());
+        } else {
+            lighting.emitRaisedBase(base, context);
+        }
     }
 
     private static Key[][] keys() {
