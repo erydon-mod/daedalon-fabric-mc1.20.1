@@ -60,6 +60,9 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".client.iris.XHFPTerrainVertexMixin")) {
             return loader.isModLoaded("iris") && loader.isModLoaded("sodium");
         }
+        if (mixinClassName.contains(".client.conquest.")) {
+            return loader.isModLoaded("conquest");
+        }
         if (mixinClassName.contains(".client.axiom.")) {
             return loader.isModLoaded("axiom");
         }
