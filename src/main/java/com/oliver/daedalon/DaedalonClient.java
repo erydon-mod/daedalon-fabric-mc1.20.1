@@ -2,6 +2,7 @@ package com.oliver.daedalon;
 
 import com.oliver.daedalon.client.CollectionResourcePackNotice;
 import com.oliver.daedalon.client.fountain.FountainParticles;
+import com.oliver.daedalon.client.model.EntasisBakedModel;
 import com.oliver.daedalon.client.model.obj.ObjGuiIconCache;
 import com.oliver.daedalon.client.model.obj.ObjMeshModelLoadingPlugin;
 import com.oliver.daedalon.client.model.obj.MonopterosRenderBounds;
@@ -23,6 +24,7 @@ public final class DaedalonClient implements ClientModInitializer {
         CollectionResourcePackNotice.register();
         ObjGuiIconCache.register();
         ObjMeshModelLoadingPlugin.register();
+        EntasisBakedModel.register();
         MonopterosRenderBounds.register();
         ClientChunkEvents.CHUNK_LOAD.register(FinialRaycast::loadChunk);
         ClientChunkEvents.CHUNK_UNLOAD.register(FinialRaycast::unloadChunk);

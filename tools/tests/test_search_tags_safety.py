@@ -51,9 +51,9 @@ class SearchTagSafetyTests(unittest.TestCase):
         return result
 
     def test_tag_graph_has_parity_and_only_finite_public_memberships(self) -> None:
-        self.assertEqual(5196, len(self.block_refs))
+        self.assertEqual(5197, len(self.block_refs))
         self.assertEqual(56, len(self.selector_refs))
-        self.assertEqual(5252, len(self.public_refs))
+        self.assertEqual(5253, len(self.public_refs))
         self.assertEqual(self.block_refs, self.members("daedalon_blocks"))
         self.assertEqual(self.public_refs, self.members("daedalon_items"))
         for name in self.tags["blocks"]:

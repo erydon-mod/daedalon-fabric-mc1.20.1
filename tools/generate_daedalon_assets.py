@@ -401,6 +401,9 @@ STATUE_DISPLAY_MODELS = {
     **{family: ("statue_north" if family in {"hermes", "hephaestus", "hestia"} else "zeus_statue")
        for family in CANONICAL_STATUE_FAMILIES},
 }
+ENTASIS_COLUMN = "entasis_column"
+ENTASIS_PILOT_MATERIAL = "aganite"
+ENTASIS_PILOT_ID = f"{ENTASIS_PILOT_MATERIAL}_{ENTASIS_COLUMN}"
 ALL_FAMILIES = (
     "amphora",
     "konche",
@@ -415,6 +418,7 @@ ALL_FAMILIES = (
     "stamnos",
     *CORBEL_FAMILIES,
     *CAPITAL_FAMILIES,
+    ENTASIS_COLUMN,
     *BUST_FAMILIES,
     *NEW_DECOR_FAMILIES,
     "spartan",
@@ -509,6 +513,8 @@ def generate_olympian_god_items(check: bool, changed: list[Path]) -> None:
 
 
 def family_block_ids(family: str) -> list[str]:
+    if family == ENTASIS_COLUMN:
+        return [ENTASIS_PILOT_ID]
     result: list[str] = []
     if family == "spartan":
         for material in MATERIALS:
@@ -591,6 +597,13 @@ def family_block_ids(family: str) -> list[str]:
         return add_metals(family, result)
 
     raise ValueError(f"No ID grammar registered for family: {family}")
+
+
+def stone_ids_for_material(family: str, ids: list[str], material: str) -> list[str]:
+    if family == ENTASIS_COLUMN:
+        return ids if material == ENTASIS_PILOT_MATERIAL else []
+    index = MATERIALS.index(material) * 2
+    return ids[index:index + 2]
 
 
 def remove_obsolete_unpublished_urn_assets(
@@ -772,6 +785,8 @@ def remove_creative_only_loot(
 
 
 def blockstate(family: str, block_id: str) -> dict[str, object]:
+    if family == ENTASIS_COLUMN:
+        return {"variants": {"": {"model": f"{NAMESPACE}:block/{block_id}"}}}
     model = f"{NAMESPACE}:mesh/{block_id}"
     if family in LANTERN_FAMILIES:
         # Mount, size and direction select cached parts of the same family OBJ.
@@ -870,6 +885,8 @@ def blockstate(family: str, block_id: str) -> dict[str, object]:
 
 
 def display_parent(family: str) -> str:
+    if family == ENTASIS_COLUMN:
+        return f"{NAMESPACE}:block/{ENTASIS_PILOT_ID}"
     if family in LANTERN_FAMILIES:
         return f"{NAMESPACE}:block/mesh/lantern_display"
     if family in PANEL_FAMILIES:
@@ -939,6 +956,16 @@ def generate_models_and_loot(
             write(RESOURCES / f"assets/{NAMESPACE}/blockstates/{helper}.json",
                   json_bytes({"variants": {"": {"model": model}}}), check, changed)
     for family in families:
+        if family == ENTASIS_COLUMN:
+            write(
+                RESOURCES / f"assets/{NAMESPACE}/models/block/{ENTASIS_PILOT_ID}.json",
+                json_bytes({
+                    "parent": "minecraft:block/block",
+                    "textures": {"particle": f"{NAMESPACE}:block/{ENTASIS_PILOT_MATERIAL}_block"},
+                }),
+                check,
+                changed,
+            )
         for block_id in family_block_ids(family):
             write(
                 RESOURCES / f"assets/{NAMESPACE}/blockstates/{block_id}.json",
@@ -972,6 +999,13 @@ def translated_name(language: str, family: str, material: str, aged: bool) -> st
         else "Negro" if material == BLACK_FINISH and language == "es_es"
         else material.capitalize()
     )
+    if family == ENTASIS_COLUMN:
+        name = {
+            "en_us": "Reeded Entasis Column",
+            "de_de": "Gerippte Entasissäule",
+            "es_es": "Columna de Junquillos con Éntasis",
+        }[language]
+        return f"{material_name} {name}"
     if family in LANTERN_FAMILIES:
         name = LANTERN_FAMILIES[family][{"en_us": 1, "de_de": 2, "es_es": 3}[language]]
         if language == "de_de":
@@ -1092,6 +1126,9 @@ SEARCH_WORD_TRANSLATIONS = {
     "coffer": ("Kassette", "casetón"),
     "coffered": ("kassettiert", "artesonado"),
     "column": ("Säule", "columna"),
+    "entasis": ("Entasis", "éntasis"),
+    "reeded": ("gerippt", "con junquillos"),
+    "shaft": ("Schaft", "fuste"),
     "composite": ("Komposit", "compuesto"),
     "corbel": ("Konsole", "ménsula"),
     "corinthian": ("korinthisch", "corintio"),
@@ -1327,9 +1364,9 @@ def search_vocabulary(
                       if tag not in ("daedalon_blocks", "daedalon_items") and refs and refs <= values)
 
     material_ids = {
-        material: [block_id for ids in ids_by_family.values()
-                   for block_id in ids[index * 2:index * 2 + 2]]
-        for index, material in enumerate(MATERIALS)
+        material: [block_id for family, ids in ids_by_family.items()
+                   for block_id in stone_ids_for_material(family, ids, material)]
+        for material in MATERIALS
     }
     material_ids.update({
         metal: [item_id for ids in ids_by_family.values() for item_id in ids
@@ -1361,6 +1398,7 @@ CATALOGUE_FORM_NAMES = {
     "busts": ("Busts", "Büsten", "Bustos"),
     "urns": ("Urns", "Urnen", "Urnas"),
     "capitals": ("Capitals", "Kapitelle", "Capiteles"),
+    "columns": ("Columns", "Säulen", "Columnas"),
     "corbels": ("Corbels", "Konsolen", "Ménsulas"),
     "plinths": ("Plinths", "Sockel", "Pedestales"),
     "finials": ("Finials", "Zierelemente", "Remates"),
@@ -1502,16 +1540,12 @@ def generate_languages(
         for size, label in zip(("standard", "double"), size_labels[1:]):
             entries[f"option.daedalon.capital.size.{size}"] = label
         for family in families:
+            ids = family_block_ids(family)
             for material in MATERIALS:
-                ids = family_block_ids(family)
-                normal = ids[MATERIALS.index(material) * 2]
-                aged = ids[MATERIALS.index(material) * 2 + 1]
-                entries[f"block.{NAMESPACE}.{normal}"] = translated_name(
-                    language, family, material, False
-                )
-                entries[f"block.{NAMESPACE}.{aged}"] = translated_name(
-                    language, family, material, True
-                )
+                for index, block_id in enumerate(stone_ids_for_material(family, ids, material)):
+                    entries[f"block.{NAMESPACE}.{block_id}"] = translated_name(
+                        language, family, material, aged=index == 1
+                    )
             for metal, metal_families in METAL_FAMILIES.items():
                 if family in metal_families:
                     block_id = metal_block_id(family, metal)
@@ -1966,17 +2000,16 @@ def generate_tags(
     if "byzantine" in relation_tags:
         relation_tags["guilloche"] = list(relation_tags["byzantine"])
 
+    if ENTASIS_COLUMN in ids_by_family:
+        direct_tags[ENTASIS_COLUMN] = [f"{NAMESPACE}:{ENTASIS_PILOT_ID}"]
+        for tag in ("column", "entasis", "column_shaft", "reeded"):
+            relation_tags[tag] = [f"#{NAMESPACE}:{ENTASIS_COLUMN}"]
+
     for material in MATERIALS:
-        material_refs: list[str] = []
-        for family in families:
-            family_ids = ids_by_family[family]
-            material_index = MATERIALS.index(material) * 2
-            material_refs.extend(
-                (
-                    f"{NAMESPACE}:{family_ids[material_index]}",
-                    f"{NAMESPACE}:{family_ids[material_index + 1]}",
-                )
-            )
+        material_refs = [
+            f"{NAMESPACE}:{block_id}" for family, ids in ids_by_family.items()
+            for block_id in stone_ids_for_material(family, ids, material)
+        ]
         direct_tags[material] = material_refs
         for material_tag in MATERIAL_TAGS[material]:
             direct_tags.setdefault(material_tag, []).extend(material_refs)

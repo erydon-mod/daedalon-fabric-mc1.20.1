@@ -1,0 +1,102 @@
+package com.oliver.daedalon.gametest;
+
+import com.oliver.daedalon.block.EntasisColumnBlock;
+import com.oliver.daedalon.block.EntasisProfile;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.registry.Registries;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+
+public final class EntasisColumnGameTests {
+    private static final String COLUMN_ID = "daedalon:aganite_entasis_column";
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void itemPlacementRescalesShortShaftAndKeepsOneFoot(TestContext context) {
+        EntasisColumnBlock column = column();
+        var world = context.getWorld();
+        var player = context.createMockCreativeServerPlayerInWorld();
+        BlockPos bottom = context.getAbsolutePos(new BlockPos(2, 2, 2));
+        world.setBlockState(bottom.down(), Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+
+        for (int height = 1; height <= 3; height++) {
+            BlockPos support = bottom.up(height - 2);
+            var hit = new BlockHitResult(Vec3d.ofCenter(support).add(0, 0.5, 0), Direction.UP, support, false);
+            player.setStackInHand(Hand.MAIN_HAND, column.asItem().getDefaultStack());
+            var placement = new ItemPlacementContext(player, Hand.MAIN_HAND, player.getMainHandStack(), hit);
+            context.assertTrue(((BlockItem) column.asItem()).place(placement).isAccepted(),
+                    "The column item should place at height " + height);
+            assertStack(context, bottom, height);
+        }
+
+        BlockState base = world.getBlockState(bottom);
+        BlockState middle = world.getBlockState(bottom.up());
+        BlockState top = world.getBlockState(bottom.up(2));
+        double baseWidth = base.getCollisionShape(world, bottom).getBoundingBox().getXLength();
+        double middleWidth = middle.getCollisionShape(world, bottom.up()).getBoundingBox().getXLength();
+        double topWidth = top.getCollisionShape(world, bottom.up(2)).getBoundingBox().getXLength();
+        context.assertTrue(baseWidth > middleWidth && middleWidth > topWidth && baseWidth < 1,
+                "Cached collision should narrow from the moulded foot to the top of the shaft");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void tallShaftRecalculatesAcrossTheEightBlockLimitAndWhenSplit(TestContext context) {
+        var world = context.getWorld();
+        BlockPos bottom = context.getAbsolutePos(new BlockPos(2, 2, 2));
+        for (int y = 0; y < 11; y++) {
+            setBlock(context, bottom.up(y), COLUMN_ID);
+            assertStack(context, bottom, y + 1);
+        }
+
+        context.assertTrue(world.breakBlock(bottom.up(10), false), "Breaking the top should succeed");
+        assertStack(context, bottom, 10);
+
+        BlockPos cut = bottom.up(4);
+        setBlock(context, cut, "minecraft:stone");
+        assertStack(context, bottom, 4);
+        assertStack(context, cut.up(), 5);
+        setBlock(context, cut, COLUMN_ID);
+        assertStack(context, bottom, 10);
+
+        setBlock(context, bottom.up(5), COLUMN_ID + "[slice=0,base=true]");
+        assertStack(context, bottom, 10);
+        context.complete();
+    }
+
+    private static EntasisColumnBlock column() {
+        return (EntasisColumnBlock) Registries.BLOCK.get(new Identifier(COLUMN_ID));
+    }
+
+    private static void setBlock(TestContext context, BlockPos pos, String block) {
+        var world = context.getWorld();
+        var server = world.getServer();
+        int result = server.getCommandManager().executeWithPrefix(server.getCommandSource().withWorld(world).withSilent(),
+                "setblock " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + block);
+        context.assertTrue(result == 1, "Expected the setblock command to succeed at " + pos);
+    }
+
+    private static void assertStack(TestContext context, BlockPos bottom, int height) {
+        EntasisColumnBlock block = column();
+        int taperHeight = Math.min(8, height);
+        int taperStart = height - taperHeight;
+        for (int y = 0; y < height; y++) {
+            BlockState state = context.getWorld().getBlockState(bottom.up(y));
+            int slice = y < taperStart ? EntasisProfile.STRAIGHT : EntasisProfile.slice(taperHeight, y - taperStart);
+            context.assertTrue(state.isOf(block)
+                    && state.get(EntasisColumnBlock.SLICE) == slice
+                    && state.get(EntasisColumnBlock.BASE) == (y == 0),
+                    "Incorrect slice or foot at cell " + y + " of a " + height + "-block shaft");
+        }
+    }
+}

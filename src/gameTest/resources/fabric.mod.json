@@ -27,6 +27,7 @@
       "com.oliver.daedalon.gametest.RaisedFountainGameTests",
       "com.oliver.daedalon.gametest.DebugControlGameTests",
       "com.oliver.daedalon.gametest.CapitalGameTests",
+      "com.oliver.daedalon.gametest.EntasisColumnGameTests",
       "com.oliver.daedalon.gametest.ExedraGameTests",
       "com.oliver.daedalon.gametest.DiagonalDecorGameTests",
       "com.oliver.daedalon.gametest.HedraGameTests",

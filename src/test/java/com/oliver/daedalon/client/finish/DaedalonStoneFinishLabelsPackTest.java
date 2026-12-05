@@ -29,8 +29,8 @@ class DaedalonStoneFinishLabelsPackTest {
                 if (index.isStandardStone(path)) finishes.put(path, "mirror");
             }
         }
-        // Both Hippos poses add the 27 fresh stones to the existing catalogue.
-        int stoneCount = 2484 + 2 * 27;
+        // Both Hippos poses add 27 fresh stones each, and the entasis pilot adds one.
+        int stoneCount = 2484 + 2 * 27 + 1;
         assertEquals(stoneCount, finishes.size());
         finishes.put("glacium_hedra", "honed");
         finishes.put("latmion_zeus_statue", "polished");
@@ -48,7 +48,8 @@ class DaedalonStoneFinishLabelsPackTest {
             assertEquals(language.equals("ja_jp") ? "ガノーシス" : "Ganosis", original.get("finish.daedalon.mirror"));
             for (var pair : Map.of("glacium_hedra", "honed", "latmion_zeus_statue", "polished",
                     "statue_spartan_promachos_glacium", "mirror", "glacium_olympian_god_statue", "mirror",
-                    "glacium_horse_rearing_statue", "mirror", "glacium_horse_standing_statue", "mirror").entrySet()) {
+                    "glacium_horse_rearing_statue", "mirror", "glacium_horse_standing_statue", "mirror",
+                    "aganite_entasis_column", "mirror").entrySet()) {
                 String key = DaedalonStoneFinishLabelsPack.translationKey(original, pair.getKey());
                 String name = original.get(key);
                 String expected = name + " (" + original.get("finish.daedalon." + pair.getValue()) + ")";

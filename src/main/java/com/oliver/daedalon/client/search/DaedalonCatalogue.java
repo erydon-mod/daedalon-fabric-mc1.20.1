@@ -15,7 +15,7 @@ import java.util.function.Function;
 
 /** Immutable browser groups, assembled once from the shared bundled catalogue. */
 public final class DaedalonCatalogue {
-    public static final List<String> FORMS = List.of("statues", "busts", "urns", "capitals", "corbels",
+    public static final List<String> FORMS = List.of("statues", "busts", "urns", "capitals", "columns", "corbels",
             "plinths", "finials", "friezes", "panels", "benches", "planters", "domes", "basins",
             "fountains", "monuments", "lanterns");
 

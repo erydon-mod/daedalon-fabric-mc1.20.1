@@ -1,6 +1,7 @@
 package com.oliver.daedalon.item;
 
 import com.oliver.daedalon.block.DecorOrientation;
+import com.oliver.daedalon.block.EntasisColumnBlock;
 import com.oliver.daedalon.block.BenchBlock;
 import com.oliver.daedalon.block.HedraBlock;
 import com.oliver.daedalon.block.HedraOrientation;
@@ -37,7 +38,8 @@ public final class DaedalonDebugProperties {
             return List.of(com.oliver.daedalon.glaux.GlauxBlock.FACING);
         if (state.getBlock() instanceof CapitalPartBlock || state.getBlock() instanceof FountainBasinPartBlock
                 || state.getBlock() instanceof MonopterosPartBlock || state.getBlock() instanceof ObeliskPartBlock
-                || state.getBlock() instanceof LanternPartBlock || state.getBlock() instanceof LanternChainBlock) return List.of();
+                || state.getBlock() instanceof LanternPartBlock || state.getBlock() instanceof LanternChainBlock
+                || state.getBlock() instanceof EntasisColumnBlock) return List.of();
         boolean manual = state.getBlock() instanceof FriezeBlock
                 && state.get(FriezeBlock.MANUAL_CORNER) != FriezeBlock.CornerMode.AUTOMATIC;
         boolean repeating = !(state.getBlock() instanceof FriezeBlock frieze) || frieze.style().sections() > 1;

@@ -5,6 +5,7 @@ import com.oliver.daedalon.block.BustBlock;
 import com.oliver.daedalon.block.CapitalBlock;
 import com.oliver.daedalon.block.CapitalPartBlock;
 import com.oliver.daedalon.block.CorbelBlock;
+import com.oliver.daedalon.block.EntasisColumnBlock;
 import com.oliver.daedalon.block.ExedraBlock;
 import com.oliver.daedalon.block.HedraBlock;
 import com.oliver.daedalon.block.AnthophorosBlock;
@@ -71,7 +72,7 @@ public final class ModBlocks {
                     + PlinthBlock.Style.values().length + LanternBlock.Style.values().length
                     + (int) java.util.Arrays.stream(FixedDecorBlock.Style.values()).filter(FixedDecorBlock.Style::isFinial).count();
     private static final int EXPECTED_BLOCK_COUNT =
-            STONE_VARIANTS_PER_FAMILY * FAMILY_COUNT + DecorMetal.values().length * METAL_FAMILY_COUNT + 3
+            STONE_VARIANTS_PER_FAMILY * FAMILY_COUNT + DecorMetal.values().length * METAL_FAMILY_COUNT + 4
                     + ArchitecturalFinish.values().length * FriezeBlock.Style.values().length
                     + (int) java.util.Arrays.stream(ArchitecturalFinish.values()).filter(ArchitecturalFinish::supportsPanel).count() * PanelBlock.Style.values().length;
 
@@ -136,6 +137,7 @@ public final class ModBlocks {
         for (CapitalBlock.Style style : CapitalBlock.Style.values()) {
             registerCapitals(style);
         }
+        registerBlock("aganite_entasis_column", new EntasisColumnBlock(decorSettings()));
         for (FixedDecorBlock.Style style : FixedDecorBlock.Style.values()) {
             registerFixedDecor(style);
         }
