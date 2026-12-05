@@ -20,10 +20,11 @@ import net.minecraft.util.math.Vec3d;
 
 public final class EntasisColumnGameTests {
     private static final String COLUMN_ID = "daedalon:aganite_entasis_column";
+    private static final String AGED_COLUMN_ID = "daedalon:aganite_aged_entasis_column";
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
     public void itemPlacementRescalesShortShaftAndKeepsOneFoot(TestContext context) {
-        EntasisColumnBlock column = column();
+        EntasisColumnBlock column = column(COLUMN_ID);
         var world = context.getWorld();
         var player = context.createMockCreativeServerPlayerInWorld();
         BlockPos bottom = context.getAbsolutePos(new BlockPos(2, 2, 2));
@@ -36,7 +37,7 @@ public final class EntasisColumnGameTests {
             var placement = new ItemPlacementContext(player, Hand.MAIN_HAND, player.getMainHandStack(), hit);
             context.assertTrue(((BlockItem) column.asItem()).place(placement).isAccepted(),
                     "The column item should place at height " + height);
-            assertStack(context, bottom, height);
+            assertStack(context, bottom, height, COLUMN_ID);
         }
 
         BlockState base = world.getBlockState(bottom);
@@ -56,26 +57,45 @@ public final class EntasisColumnGameTests {
         BlockPos bottom = context.getAbsolutePos(new BlockPos(2, 2, 2));
         for (int y = 0; y < 11; y++) {
             setBlock(context, bottom.up(y), COLUMN_ID);
-            assertStack(context, bottom, y + 1);
+            assertStack(context, bottom, y + 1, COLUMN_ID);
         }
 
         context.assertTrue(world.breakBlock(bottom.up(10), false), "Breaking the top should succeed");
-        assertStack(context, bottom, 10);
+        assertStack(context, bottom, 10, COLUMN_ID);
 
         BlockPos cut = bottom.up(4);
         setBlock(context, cut, "minecraft:stone");
-        assertStack(context, bottom, 4);
-        assertStack(context, cut.up(), 5);
+        assertStack(context, bottom, 4, COLUMN_ID);
+        assertStack(context, cut.up(), 5, COLUMN_ID);
         setBlock(context, cut, COLUMN_ID);
-        assertStack(context, bottom, 10);
+        assertStack(context, bottom, 10, COLUMN_ID);
 
         setBlock(context, bottom.up(5), COLUMN_ID + "[slice=0,base=true]");
-        assertStack(context, bottom, 10);
+        assertStack(context, bottom, 10, COLUMN_ID);
         context.complete();
     }
 
-    private static EntasisColumnBlock column() {
-        return (EntasisColumnBlock) Registries.BLOCK.get(new Identifier(COLUMN_ID));
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void agedColumnsTaperIndependentlyWhenStackedOnFreshStone(TestContext context) {
+        BlockPos bottom = context.getAbsolutePos(new BlockPos(2, 2, 2));
+        setBlock(context, bottom, COLUMN_ID);
+        setBlock(context, bottom.up(), COLUMN_ID);
+
+        BlockPos agedBottom = bottom.up(2);
+        for (int y = 0; y < 9; y++) {
+            setBlock(context, agedBottom.up(y), AGED_COLUMN_ID);
+            assertStack(context, agedBottom, y + 1, AGED_COLUMN_ID);
+        }
+        assertStack(context, bottom, 2, COLUMN_ID);
+
+        setBlock(context, agedBottom, COLUMN_ID);
+        assertStack(context, bottom, 3, COLUMN_ID);
+        assertStack(context, agedBottom.up(), 8, AGED_COLUMN_ID);
+        context.complete();
+    }
+
+    private static EntasisColumnBlock column(String blockId) {
+        return (EntasisColumnBlock) Registries.BLOCK.get(new Identifier(blockId));
     }
 
     private static void setBlock(TestContext context, BlockPos pos, String block) {
@@ -86,8 +106,8 @@ public final class EntasisColumnGameTests {
         context.assertTrue(result == 1, "Expected the setblock command to succeed at " + pos);
     }
 
-    private static void assertStack(TestContext context, BlockPos bottom, int height) {
-        EntasisColumnBlock block = column();
+    private static void assertStack(TestContext context, BlockPos bottom, int height, String blockId) {
+        EntasisColumnBlock block = column(blockId);
         int taperHeight = Math.min(8, height);
         int taperStart = height - taperHeight;
         for (int y = 0; y < height; y++) {

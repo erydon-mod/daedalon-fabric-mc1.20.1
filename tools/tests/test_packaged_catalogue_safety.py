@@ -24,7 +24,7 @@ class PackagedCatalogueSafetyTests(unittest.TestCase):
 
     def test_real_catalogue_includes_item_only_selectors_and_all_assembly_parts(self) -> None:
         actual = audit.validate_catalogue_resources(self.entries)
-        self.assertEqual((5203, 5256, 5035), tuple(len(actual[key]) for key in ("blockstates", "items", "loot")))
+        self.assertEqual((5204, 5257, 5036), tuple(len(actual[key]) for key in ("blockstates", "items", "loot")))
         self.assertIn("bronze_olympian_god_statue.json", actual["items"])
         self.assertIn("olympian_god_display.json", actual["items"])
         self.assertIn("obeliskos_part.json", actual["blockstates"])

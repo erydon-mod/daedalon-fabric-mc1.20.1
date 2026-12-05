@@ -34,8 +34,9 @@ class DaedalonStoneFinishLabelsPackTest {
         assertEquals(stoneCount, finishes.size());
         finishes.put("glacium_hedra", "honed");
         finishes.put("latmion_zeus_statue", "polished");
+        finishes.put("aganite_entasis_column", "polished");
         // A malformed/overbroad optional provider must not rename unrelated finishes.
-        for (String path : List.of("glacium_aged_hedra", "white_gothic_wall_panel",
+        for (String path : List.of("glacium_aged_hedra", "aganite_aged_entasis_column", "white_gothic_wall_panel",
                 "bronze_zeus_statue", "silver_gothic_frieze", "emblem", "glacium_capital_part")) {
             finishes.put(path, "mirror");
         }
@@ -49,13 +50,13 @@ class DaedalonStoneFinishLabelsPackTest {
             for (var pair : Map.of("glacium_hedra", "honed", "latmion_zeus_statue", "polished",
                     "statue_spartan_promachos_glacium", "mirror", "glacium_olympian_god_statue", "mirror",
                     "glacium_horse_rearing_statue", "mirror", "glacium_horse_standing_statue", "mirror",
-                    "aganite_entasis_column", "mirror").entrySet()) {
+                    "aganite_entasis_column", "polished").entrySet()) {
                 String key = DaedalonStoneFinishLabelsPack.translationKey(original, pair.getKey());
                 String name = original.get(key);
                 String expected = name + " (" + original.get("finish.daedalon." + pair.getValue()) + ")";
                 assertEquals(expected, labels.get(key).getAsString(), language + ": " + pair.getKey());
             }
-            for (String path : List.of("glacium_aged_hedra", "white_gothic_wall_panel",
+            for (String path : List.of("glacium_aged_hedra", "aganite_aged_entasis_column", "white_gothic_wall_panel",
                     "bronze_zeus_statue", "silver_gothic_frieze", "emblem", "glacium_capital_part")) {
                 assertFalse(labels.has("block.daedalon." + path), path);
             }

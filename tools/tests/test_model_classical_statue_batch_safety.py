@@ -37,8 +37,8 @@ class ClassicalStatueBatchSafetyTests(unittest.TestCase):
         self.assertEqual(23, len(self.families))
         self.assertEqual(1288, len(self.block_ids))
         self.assertEqual(1288, len(set(self.block_ids)))
-        self.assertEqual(5197, len(all_block_ids()))
-        self.assertEqual(5197, len(set(all_block_ids())))
+        self.assertEqual(5198, len(all_block_ids()))
+        self.assertEqual(5198, len(set(all_block_ids())))
         for family in self.families:
             expected: list[str] = []
             for material in GENERATOR.MATERIALS:

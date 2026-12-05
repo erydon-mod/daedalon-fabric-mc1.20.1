@@ -72,7 +72,7 @@ public final class ModBlocks {
                     + PlinthBlock.Style.values().length + LanternBlock.Style.values().length
                     + (int) java.util.Arrays.stream(FixedDecorBlock.Style.values()).filter(FixedDecorBlock.Style::isFinial).count();
     private static final int EXPECTED_BLOCK_COUNT =
-            STONE_VARIANTS_PER_FAMILY * FAMILY_COUNT + DecorMetal.values().length * METAL_FAMILY_COUNT + 4
+            STONE_VARIANTS_PER_FAMILY * FAMILY_COUNT + DecorMetal.values().length * METAL_FAMILY_COUNT + 5
                     + ArchitecturalFinish.values().length * FriezeBlock.Style.values().length
                     + (int) java.util.Arrays.stream(ArchitecturalFinish.values()).filter(ArchitecturalFinish::supportsPanel).count() * PanelBlock.Style.values().length;
 
@@ -138,6 +138,7 @@ public final class ModBlocks {
             registerCapitals(style);
         }
         registerBlock("aganite_entasis_column", new EntasisColumnBlock(decorSettings()));
+        registerBlock("aganite_aged_entasis_column", new EntasisColumnBlock(decorSettings()));
         for (FixedDecorBlock.Style style : FixedDecorBlock.Style.values()) {
             registerFixedDecor(style);
         }

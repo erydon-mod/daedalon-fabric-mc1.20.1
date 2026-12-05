@@ -404,6 +404,7 @@ STATUE_DISPLAY_MODELS = {
 ENTASIS_COLUMN = "entasis_column"
 ENTASIS_PILOT_MATERIAL = "aganite"
 ENTASIS_PILOT_ID = f"{ENTASIS_PILOT_MATERIAL}_{ENTASIS_COLUMN}"
+ENTASIS_PILOT_AGED_ID = f"{ENTASIS_PILOT_MATERIAL}_aged_{ENTASIS_COLUMN}"
 ALL_FAMILIES = (
     "amphora",
     "konche",
@@ -514,7 +515,7 @@ def generate_olympian_god_items(check: bool, changed: list[Path]) -> None:
 
 def family_block_ids(family: str) -> list[str]:
     if family == ENTASIS_COLUMN:
-        return [ENTASIS_PILOT_ID]
+        return [ENTASIS_PILOT_ID, ENTASIS_PILOT_AGED_ID]
     result: list[str] = []
     if family == "spartan":
         for material in MATERIALS:
@@ -885,8 +886,6 @@ def blockstate(family: str, block_id: str) -> dict[str, object]:
 
 
 def display_parent(family: str) -> str:
-    if family == ENTASIS_COLUMN:
-        return f"{NAMESPACE}:block/{ENTASIS_PILOT_ID}"
     if family in LANTERN_FAMILIES:
         return f"{NAMESPACE}:block/mesh/lantern_display"
     if family in PANEL_FAMILIES:
@@ -956,17 +955,23 @@ def generate_models_and_loot(
             write(RESOURCES / f"assets/{NAMESPACE}/blockstates/{helper}.json",
                   json_bytes({"variants": {"": {"model": model}}}), check, changed)
     for family in families:
-        if family == ENTASIS_COLUMN:
-            write(
-                RESOURCES / f"assets/{NAMESPACE}/models/block/{ENTASIS_PILOT_ID}.json",
-                json_bytes({
-                    "parent": "minecraft:block/block",
-                    "textures": {"particle": f"{NAMESPACE}:block/{ENTASIS_PILOT_MATERIAL}_block"},
-                }),
-                check,
-                changed,
-            )
         for block_id in family_block_ids(family):
+            if family == ENTASIS_COLUMN:
+                parent = f"{NAMESPACE}:block/{block_id}"
+                texture = f"{ENTASIS_PILOT_MATERIAL}_block"
+                if block_id == ENTASIS_PILOT_AGED_ID:
+                    texture += "_aged"
+                write(
+                    RESOURCES / f"assets/{NAMESPACE}/models/block/{block_id}.json",
+                    json_bytes({
+                        "parent": "minecraft:block/block",
+                        "textures": {"particle": f"{NAMESPACE}:block/{texture}"},
+                    }),
+                    check,
+                    changed,
+                )
+            else:
+                parent = display_parent(family)
             write(
                 RESOURCES / f"assets/{NAMESPACE}/blockstates/{block_id}.json",
                 json_bytes(blockstate(family, block_id)),
@@ -975,7 +980,7 @@ def generate_models_and_loot(
             )
             write(
                 RESOURCES / f"assets/{NAMESPACE}/models/item/{block_id}.json",
-                json_bytes({"parent": display_parent(family)}),
+                json_bytes({"parent": parent}),
                 check,
                 changed,
             )
@@ -1005,7 +1010,11 @@ def translated_name(language: str, family: str, material: str, aged: bool) -> st
             "de_de": "Gerippte Entasissäule",
             "es_es": "Columna de Junquillos con Éntasis",
         }[language]
-        return f"{material_name} {name}"
+        if language == "de_de":
+            return f"{material_name} {'Gealterte ' if aged else ''}{name}"
+        if language == "es_es":
+            return f"{material_name} {name}{' Envejecida' if aged else ''}"
+        return f"{material_name} {'Aged ' if aged else ''}{name}"
     if family in LANTERN_FAMILIES:
         name = LANTERN_FAMILIES[family][{"en_us": 1, "de_de": 2, "es_es": 3}[language]]
         if language == "de_de":
@@ -2001,7 +2010,7 @@ def generate_tags(
         relation_tags["guilloche"] = list(relation_tags["byzantine"])
 
     if ENTASIS_COLUMN in ids_by_family:
-        direct_tags[ENTASIS_COLUMN] = [f"{NAMESPACE}:{ENTASIS_PILOT_ID}"]
+        direct_tags[ENTASIS_COLUMN] = [f"{NAMESPACE}:{block_id}" for block_id in ids_by_family[ENTASIS_COLUMN]]
         for tag in ("column", "entasis", "column_shaft", "reeded"):
             relation_tags[tag] = [f"#{NAMESPACE}:{ENTASIS_COLUMN}"]
 

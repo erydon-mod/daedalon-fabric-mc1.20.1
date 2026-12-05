@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "daedalon:aganite_entasis_column"
+    "daedalon:aganite_entasis_column",
+    "daedalon:aganite_aged_entasis_column"
   ]
 }

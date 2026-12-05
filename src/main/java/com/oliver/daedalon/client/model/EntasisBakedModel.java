@@ -33,9 +33,12 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Supplier;
 
 public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
-    private static final SpriteIdentifier STONE = new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
+    private static final SpriteIdentifier AGANITE = new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
             new Identifier("daedalon", "block/statue_spartan_promachos_aganite"));
+    private static final SpriteIdentifier AGED_AGANITE = new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
+            new Identifier("daedalon", "block/statue_spartan_promachos_aganite_aged"));
     private static final int ITEM_SLICE = EntasisProfile.slice(1, 0);
+    private static final int VARIANTS = 2 * (EntasisProfile.MAX_SLICE + 1);
     private static final int NORMAL_TAG = ShaderTerrainNormalBridge.encodeObjTag(0);
     private static final int REPEAT = 6;
     private static final int SHEET_COLUMNS = 2 * REPEAT;
@@ -51,12 +54,18 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
 
     public static void register() {
         ModelLoadingPlugin.register(plugin -> {
+            var variants = new AtomicReferenceArray<Variant>(VARIANTS);
             var caches = new IdentityHashMap<Sprite, ModelCache>();
             plugin.modifyModelAfterBake().register((model, context) -> {
-                if (!(context.id() instanceof ModelIdentifier id) || !id.getNamespace().equals("daedalon")
-                        || !id.getPath().equals("aganite_entasis_column")) return model;
-                Sprite stone = context.textureGetter().apply(STONE);
-                return new EntasisBakedModel(model, caches.computeIfAbsent(stone, ModelCache::new));
+                if (!(context.id() instanceof ModelIdentifier id) || !id.getNamespace().equals("daedalon")) return model;
+                SpriteIdentifier texture = switch (id.getPath()) {
+                    case "aganite_entasis_column" -> AGANITE;
+                    case "aganite_aged_entasis_column" -> AGED_AGANITE;
+                    default -> null;
+                };
+                if (texture == null) return model;
+                Sprite stone = context.textureGetter().apply(texture);
+                return new EntasisBakedModel(model, caches.computeIfAbsent(stone, sprite -> new ModelCache(sprite, variants)));
             });
         });
     }
@@ -94,9 +103,8 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
     @Override
     public List<BakedQuad> getQuads(BlockState state, Direction face, Random random) {
         if (face != null) return List.of();
-        return (state == null ? cache.variant(ITEM_SLICE, true)
-                : cache.variant(state.get(EntasisColumnBlock.SLICE), state.get(EntasisColumnBlock.BASE)))
-                .vanilla(cache.sprite);
+        return state == null ? cache.vanilla(ITEM_SLICE, true)
+                : cache.vanilla(state.get(EntasisColumnBlock.SLICE), state.get(EntasisColumnBlock.BASE));
     }
 
     @Override public boolean useAmbientOcclusion() { return false; }
@@ -107,14 +115,16 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
     @Override public ModelTransformation getTransformation() { return metadata.getTransformation(); }
     @Override public ModelOverrideList getOverrides() { return metadata.getOverrides(); }
 
-    /** One cache per stitched material per reload. A placed column only selects a saved slice. */
+    /** Shares geometry across materials and binds the atlas sprite for each finish. */
     private static final class ModelCache {
         private final Sprite sprite;
-        private final AtomicReferenceArray<Variant> variants = new AtomicReferenceArray<>(2 * (EntasisProfile.MAX_SLICE + 1));
+        private final AtomicReferenceArray<Variant> variants;
+        private final AtomicReferenceArray<List<BakedQuad>> vanilla = new AtomicReferenceArray<>(VARIANTS);
         private final RenderContext.QuadTransform[][] textures = new RenderContext.QuadTransform[REPEAT][REPEAT];
 
-        private ModelCache(Sprite sprite) {
+        private ModelCache(Sprite sprite, AtomicReferenceArray<Variant> variants) {
             this.sprite = sprite;
+            this.variants = variants;
             float minU = sprite.getMinU();
             float minV = sprite.getMinV();
             float uScale = (sprite.getMaxU() - minU) / SHEET_COLUMNS;
@@ -135,7 +145,7 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
         }
 
         private Variant variant(int slice, boolean base) {
-            int index = slice * 2 + (base ? 1 : 0);
+            int index = variantIndex(slice, base);
             Variant variant = variants.get(index);
             if (variant == null) {
                 var created = new Variant(EntasisGeometry.build(slice, base));
@@ -143,6 +153,21 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
                 if (variant == null) variant = created;
             }
             return variant;
+        }
+
+        private List<BakedQuad> vanilla(int slice, boolean base) {
+            int index = variantIndex(slice, base);
+            List<BakedQuad> value = vanilla.get(index);
+            if (value == null) {
+                var created = variant(slice, base).bakeVanilla(sprite);
+                value = vanilla.compareAndExchange(index, null, created);
+                if (value == null) value = created;
+            }
+            return value;
+        }
+
+        private static int variantIndex(int slice, boolean base) {
+            return slice * 2 + (base ? 1 : 0);
         }
 
         private void emit(Variant variant, int column, int row, RenderContext context) {
@@ -166,7 +191,6 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
     private static final class Variant {
         private final List<EntasisGeometry.Face> geometry;
         private volatile Mesh mesh;
-        private volatile List<BakedQuad> vanilla;
 
         private Variant(List<EntasisGeometry.Face> geometry) {
             this.geometry = geometry;
@@ -193,13 +217,7 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
             return mesh;
         }
 
-        private List<BakedQuad> vanilla(Sprite sprite) {
-            List<BakedQuad> value = vanilla;
-            return value == null ? prepareVanilla(sprite) : value;
-        }
-
-        private synchronized List<BakedQuad> prepareVanilla(Sprite sprite) {
-            if (vanilla != null) return vanilla;
+        private List<BakedQuad> bakeVanilla(Sprite sprite) {
             var result = new ArrayList<BakedQuad>(geometry.size());
             for (var face : geometry) {
                 int[] vertices = new int[32];
@@ -209,8 +227,7 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
                 writeVanilla(vertices, 24, face.d(), sprite);
                 result.add(new BakedQuad(vertices, -1, face.direction(), sprite, true));
             }
-            vanilla = List.copyOf(result);
-            return vanilla;
+            return List.copyOf(result);
         }
 
         private static void emitVertex(QuadEmitter quad, int index, EntasisGeometry.Vertex vertex) {

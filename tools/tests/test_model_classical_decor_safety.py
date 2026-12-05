@@ -39,8 +39,8 @@ class ClassicalDecorSafetyTests(unittest.TestCase):
 
     def test_exact_public_id_manifest(self) -> None:
         block_ids = all_block_ids()
-        self.assertEqual(5197, len(block_ids))
-        self.assertEqual(5197, len(set(block_ids)))
+        self.assertEqual(5198, len(block_ids))
+        self.assertEqual(5198, len(set(block_ids)))
         self.assertIn("glaux", block_ids)
         self.assertEqual(616, len(self.urn_ids))
         self.assertEqual(280, len(self.plinth_ids))
