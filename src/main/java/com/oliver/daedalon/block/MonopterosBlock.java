@@ -59,8 +59,12 @@ public final class MonopterosBlock extends Block {
         for (BlockPos offset:MonopterosGeometry.offsets(size)) {
             BlockPos part = pos.add(offset);
             BlockState existing = world.getBlockState(part);
-            if (existing.isAir() || MonopterosPartBlock.isOrphaned(world, part, existing)) {
-                world.setBlockState(part,ModBlocks.monopterosPart().stateForOffset(offset),Block.NOTIFY_ALL);
+            BlockState updated = ModBlocks.monopterosPart().stateForOffset(offset, size);
+            if (existing == updated) continue;
+            if (MonopterosPartBlock.isOwnedBy(existing, part, pos)) {
+                world.setBlockState(part, updated, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            } else if (existing.isAir() || MonopterosPartBlock.isOrphaned(world, part, existing)) {
+                world.setBlockState(part, updated, Block.NOTIFY_ALL);
             }
         }
     }
@@ -77,6 +81,9 @@ public final class MonopterosBlock extends Block {
         return getOutlineShape(state,world,pos,context);
     }
     @Override public VoxelShape getCullingShape(BlockState state,BlockView world,BlockPos pos) { return VoxelShapes.empty(); }
+    @Override public boolean hasSidedTransparency(BlockState state) {
+        return MonopterosLightOcclusion.canOcclude(state);
+    }
     public enum Diameter implements StringIdentifiable {
         FOUR(4,3),SIX(6,4),EIGHT(8,5);
         public final int metres;

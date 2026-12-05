@@ -2,9 +2,11 @@ package com.oliver.daedalon.gametest;
 
 import com.oliver.daedalon.block.MonopterosBlock;
 import com.oliver.daedalon.block.MonopterosPartBlock;
+import com.oliver.daedalon.block.LanternBlock;
 import com.oliver.daedalon.item.DaedalonDebugProperties;
 import com.oliver.daedalon.registry.DecorMaterial;
 import com.oliver.daedalon.registry.ModBlocks;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -20,14 +22,131 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
+import net.minecraft.world.LightType;
 import net.minecraft.world.RaycastContext;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 public final class MonopterosGameTests {
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "monopteros_lighting", tickLimit = 160)
+    public void roofBlocksLanternLightAndTheOpenUndersideStaysLit(TestContext context) {
+        var world = context.getWorld();
+        var dome = Registries.BLOCK.get(new Identifier("daedalon", "aganite_monopteros_dome"));
+        var lantern = Registries.BLOCK.get(new Identifier("daedalon", "aganite_georgian_lantern"))
+                .getDefaultState().with(LanternBlock.SIZE, LanternBlock.Size.SMALL);
+        var fixtures = new ArrayList<DomeLightFixture>();
+        BlockPos start = context.getAbsolutePos(new BlockPos(104, 40, 104));
+        for (var size : MonopterosBlock.Diameter.values()) {
+            var fixture = new DomeLightFixture(start.east(32 * size.ordinal()), size);
+            fixtures.add(fixture);
+            world.removeBlock(fixture.anchor(), false);
+            world.removeBlock(fixture.outsideLamp(), false);
+            world.setBlockState(fixture.insideLamp(), lantern, Block.NOTIFY_ALL);
+        }
+
+        context.runAtTick(20, () -> {
+            for (var fixture : fixtures) {
+                checkLight(context, fixture.insideLamp(), 15, "Interior lantern lights the fixture", fixture);
+                checkLight(context, fixture.crown(), fixture.openCrownLight(), "Uncovered crown gets direct block light", fixture);
+                checkLight(context, fixture.opening(), 13, "Open underside receives the lantern", fixture);
+                world.setBlockState(fixture.anchor(),
+                        dome.getDefaultState().with(MonopterosBlock.DIAMETER, fixture.size()), Block.NOTIFY_ALL);
+            }
+        });
+        context.runAtTick(45, () -> {
+            for (var fixture : fixtures) {
+                int crown = world.getLightLevel(LightType.BLOCK, fixture.crown());
+                context.assertTrue(crown <= fixture.openCrownLight() - 5,
+                        fixture.size() + "m roof should stop direct light through the stone, crown light was " + crown);
+                checkLight(context, fixture.opening(), 13, "Light still reaches the underside through the opening", fixture);
+                checkLight(context, fixture.insideLamp().up(), 14, "The lantern lights the cavity", fixture);
+                System.out.printf("Monopteros %sm block light at crown: %d uncovered, %d with roof; opening: 13%n",
+                        fixture.size(), fixture.openCrownLight(), crown);
+                world.removeBlock(fixture.insideLamp(), false);
+                world.setBlockState(fixture.outsideLamp(), Blocks.GLOWSTONE.getDefaultState(), Block.NOTIFY_ALL);
+            }
+        });
+        context.runAtTick(70, () -> {
+            for (var fixture : fixtures) {
+                checkLight(context, fixture.crown(), 13, "An exterior lamp can still light the crown", fixture);
+                world.removeBlock(fixture.outsideLamp(), false);
+                world.removeBlock(fixture.anchor(), false);
+                world.setBlockState(fixture.insideLamp(), lantern, Block.NOTIFY_ALL);
+            }
+        });
+        context.runAtTick(95, () -> {
+            for (var fixture : fixtures) {
+                checkLight(context, fixture.crown(), fixture.openCrownLight(), "Removing the dome clears the old light barrier", fixture);
+                world.removeBlock(fixture.insideLamp(), false);
+            }
+            context.complete();
+        });
+    }
+
+    private static void checkLight(TestContext context, BlockPos pos, int expected, String stage, DomeLightFixture fixture) {
+        int actual = context.getWorld().getLightLevel(LightType.BLOCK, pos);
+        context.assertTrue(actual == expected, fixture.size() + "m: " + stage + " (expected " + expected + ", got " + actual + ")");
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "monopteros_lighting", tickLimit = 160)
+    public void savedRoofPartsUpgradeAndResizeWithoutLeavingOldLight(TestContext context) {
+        var world = context.getWorld();
+        var dome = Registries.BLOCK.get(new Identifier("daedalon", "aganite_monopteros_dome"));
+        BlockPos nearby = context.getAbsolutePos(new BlockPos(176, 40, 220));
+        BlockPos anchor = new BlockPos(nearby.getX() | 15, nearby.getY(), nearby.getZ());
+        var fixture = new DomeLightFixture(anchor, MonopterosBlock.Diameter.SIX);
+        world.removeBlock(anchor, false);
+        world.setBlockState(anchor, dome.getDefaultState(), Block.NOTIFY_ALL);
+        var chunks = new HashSet<ChunkPos>();
+        for (BlockPos part : parts(world, anchor)) {
+            chunks.add(new ChunkPos(part));
+            world.setBlockState(part, world.getBlockState(part).with(MonopterosPartBlock.LIGHT_PROFILE, 0),
+                    Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+        }
+        context.assertTrue(chunks.size() >= 2, "The legacy roof must span a chunk edge");
+        world.setBlockState(fixture.insideLamp(), Blocks.GLOWSTONE.getDefaultState(), Block.NOTIFY_ALL);
+        context.runAtTick(20, () -> {
+            checkLight(context, fixture.crown(), fixture.openCrownLight(), "Legacy parts initially pass direct light", fixture);
+            for (ChunkPos chunk : chunks) {
+                var pos = new BlockPos(chunk.getStartX(), anchor.getY(), chunk.getStartZ());
+                ServerChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(world, world.getWorldChunk(pos));
+            }
+        });
+        context.runAtTick(45, () -> {
+            context.assertTrue(parts(world, anchor).stream().allMatch(
+                    pos -> world.getBlockState(pos).get(MonopterosPartBlock.LIGHT_PROFILE) == 2),
+                    "Saved helpers on both sides of the chunk edge should adopt the owner's 6m profile");
+            context.assertTrue(world.getLightLevel(LightType.BLOCK, fixture.crown()) <= 7,
+                    "Upgrading an already lit roof should remove old light above the crown");
+            world.setBlockState(anchor, dome.getDefaultState()
+                    .with(MonopterosBlock.DIAMETER, MonopterosBlock.Diameter.EIGHT), Block.NOTIFY_ALL);
+        });
+        context.runAtTick(70, () -> {
+            context.assertTrue(parts(world, anchor).stream().allMatch(
+                    pos -> world.getBlockState(pos).get(MonopterosPartBlock.LIGHT_PROFILE) == 3),
+                    "Resizing should refresh existing helpers as well as create new ones");
+            context.assertTrue(world.getLightLevel(LightType.BLOCK, anchor.up(5)) <= 6,
+                    "The enlarged roof should block direct light through its new crown");
+            checkLight(context, fixture.opening(), 13, "The larger roof keeps the opening lit", fixture);
+            world.removeBlock(fixture.insideLamp(), false);
+            world.removeBlock(anchor, false);
+            context.complete();
+        });
+    }
+
+    private record DomeLightFixture(BlockPos anchor, MonopterosBlock.Diameter size) {
+        BlockPos insideLamp() { return anchor.up(); }
+        BlockPos opening() { return anchor.down(); }
+        BlockPos crown() { return anchor.up(size.height); }
+        BlockPos outsideLamp() { return crown().up(2); }
+        int openCrownLight() { return 16 - size.height; }
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
     public void domesDoNotEmitBreakParticles(TestContext context) {
         for (BlockState part : ModBlocks.monopterosPart().getStateManager().getStates()) {

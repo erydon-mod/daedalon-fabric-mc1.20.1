@@ -17,6 +17,7 @@ public final class ShaderTerrainNormalBridge {
     private static final int STATIONARY_WATER_TAG = CONTAINED_WATER_TAG | 1;
     private static final int GLAZING_OBJ_TAG_SIGNATURE = 0x0DB00000;
     private static final int FLAME_OBJ_TAG_SIGNATURE = 0x0DB10000;
+    private static final int MONOPTEROS_OBJ_TAG_SIGNATURE = 0x0DB20000;
     private static final int OBJ_TAG_SIGNATURE_MASK = 0xFFFF0000;
     private static final int OBJ_MATERIAL_TAG_MASK = 0x0000FFFF;
     private static final Logger LOGGER = LoggerFactory.getLogger("Daedalon/ObjShaderNormals");
@@ -35,7 +36,16 @@ public final class ShaderTerrainNormalBridge {
 
     public static boolean isObjQuad(int tag) {
         int signature = tag & OBJ_TAG_SIGNATURE_MASK;
-        return signature == OBJ_TAG_SIGNATURE || signature == GLAZING_OBJ_TAG_SIGNATURE || signature == FLAME_OBJ_TAG_SIGNATURE;
+        return signature == OBJ_TAG_SIGNATURE || signature == GLAZING_OBJ_TAG_SIGNATURE || signature == FLAME_OBJ_TAG_SIGNATURE
+                || signature == MONOPTEROS_OBJ_TAG_SIGNATURE;
+    }
+
+    static int markMonopterosObjQuad(int tag) {
+        return MONOPTEROS_OBJ_TAG_SIGNATURE | decodeObjMaterialTag(tag);
+    }
+
+    static boolean isMonopterosObjQuad(int tag) {
+        return (tag & OBJ_TAG_SIGNATURE_MASK) == MONOPTEROS_OBJ_TAG_SIGNATURE;
     }
 
     public static int encodeGlazingObjTag(int materialTag) {

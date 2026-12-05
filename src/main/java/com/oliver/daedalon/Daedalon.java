@@ -3,6 +3,7 @@ package com.oliver.daedalon;
 import com.oliver.daedalon.compat.FamilyReleaseCompatibility;
 import com.oliver.daedalon.block.FinialRaycast;
 import com.oliver.daedalon.block.LouterionChunkRepair;
+import com.oliver.daedalon.block.MonopterosLightUpgrade;
 import com.oliver.daedalon.registry.ModBlockEntities;
 import com.oliver.daedalon.registry.ModBlocks;
 import com.oliver.daedalon.registry.ModItemGroups;
@@ -33,6 +34,7 @@ public final class Daedalon implements ModInitializer {
         ModParticles.register();
         FinialRaycast.registerServer();
         LouterionChunkRepair.register();
+        MonopterosLightUpgrade.register();
     }
 
     private static void logStartupTextLogo() {

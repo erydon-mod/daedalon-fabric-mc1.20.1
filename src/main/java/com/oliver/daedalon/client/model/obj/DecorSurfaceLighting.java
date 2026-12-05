@@ -1,5 +1,7 @@
 package com.oliver.daedalon.client.model.obj;
 
+import com.oliver.daedalon.block.MonopterosBlock;
+import com.oliver.daedalon.client.model.obj.MonopterosSurfaceLighting.Side;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -21,12 +23,14 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     private static final int CACHE_DIAMETER = 2 * CACHE_RADIUS;
     private static final int CACHE_VOLUME = CACHE_DIAMETER * CACHE_DIAMETER * CACHE_DIAMETER;
     private static final int LIGHT_BITS = 8;
+    private static final int NO_BLOCK_SAMPLE = 1 << LIGHT_BITS;
 
     private final int[] samples = new int[CACHE_VOLUME];
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
     private final RenderContext.QuadTransform raisedBaseFoot = this::seedRaisedBaseFootSky;
     private DecorSurfaceLighting nested;
     private BlockRenderView world;
+    private MonopterosBlock.Diameter dome;
     private ToIntBiFunction<LightType, BlockPos> readLight;
     private int originX, originY, originZ;
     private int stamp;
@@ -44,7 +48,9 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
             if (lighting.nested == null) lighting.nested = new DecorSurfaceLighting();
             lighting = lighting.nested;
         }
+        var state = world.getBlockState(pos);
         lighting.world = world;
+        lighting.dome = state.getBlock() instanceof MonopterosBlock ? state.get(MonopterosBlock.DIAMETER) : null;
         lighting.start(pos);
         return lighting;
     }
@@ -78,18 +84,24 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     @Override
     public void close() {
         world = null;
+        dome = null;
     }
 
     @Override
     public boolean transform(MutableQuadView quad) {
         if (quad.material().emissive()) return true;
+        Side side = Side.ALL;
+        if (dome != null && ShaderTerrainNormalBridge.isObjQuad(quad.tag())) {
+            side = MonopterosSurfaceLighting.surface(dome, quad);
+            quad.tag(ShaderTerrainNormalBridge.markMonopterosObjQuad(quad.tag()));
+        }
         float lastX = Float.NaN, lastY = Float.NaN, lastZ = Float.NaN;
         int local = 0;
         for (int vertex = 0; vertex < 4; vertex++) {
             float x = quad.x(vertex), y = quad.y(vertex), z = quad.z(vertex);
             // Fabric stores triangles with the final vertex repeated.
             if (x != lastX || y != lastY || z != lastZ) {
-                local = lightAt(x, y, z);
+                local = side == Side.ALL ? lightAt(x, y, z) : domeLightAt(dome, side, x, y, z);
                 lastX = x;
                 lastY = y;
                 lastZ = z;
@@ -169,13 +181,31 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     }
 
     public int lightAt(float x, float y, float z) {
+        return lightAt(null, Side.ALL, x, y, z);
+    }
+
+    int domeLightAt(MonopterosBlock.Diameter diameter, Side side, float x, float y, float z) {
+        int light = lightAt(diameter, side, x, y, z);
+        if ((light & NO_BLOCK_SAMPLE) == 0) return light;
+        // A few underside vertices in the steepest part of the dome have no
+        // interior corner in their immediate lattice. Sample towards the cavity.
+        int inside = side == Side.INSIDE
+                ? lightAt(diameter, side, stepToCentre(x), y - 1, stepToCentre(z)) : 0;
+        return (light & 0xFFFF0000) | (inside & 0xFF);
+    }
+
+    private static float stepToCentre(float value) {
+        return value < .5f ? Math.min(.5f, value + 1) : Math.max(.5f, value - 1);
+    }
+
+    private int lightAt(MonopterosBlock.Diameter diameter, Side side, float x, float y, float z) {
         // Light values are located at block centers. Interpolate each channel separately.
         x -= .5F;
         y -= .5F;
         z -= .5F;
         int cellX = MathHelper.floor(x), cellY = MathHelper.floor(y), cellZ = MathHelper.floor(z);
         float fx = x - cellX, fy = y - cellY, fz = z - cellZ;
-        float block = 0, sky = 0;
+        float block = 0, sky = 0, blockWeight = 0;
         for (int dx = 0; dx <= 1; dx++) {
             float xWeight = dx == 0 ? 1 - fx : fx;
             if (xWeight == 0) continue;
@@ -186,12 +216,18 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
                     float weight = xyWeight * (dz == 0 ? 1 - fz : fz);
                     if (weight == 0) continue;
                     int light = sample(cellX + dx, cellY + dy, cellZ + dz);
-                    block += (light & 15) * weight;
+                    if (side == Side.ALL || (side == Side.INSIDE) == MonopterosSurfaceLighting.insideSample(
+                            diameter, cellX + dx, cellY + dy, cellZ + dz)) {
+                        block += (light & 15) * weight;
+                        blockWeight += weight;
+                    }
                     sky += (light >> 4) * weight;
                 }
             }
         }
-        return Math.round(block * 16) | (Math.round(sky * 16) << 16);
+        int blockChannel = side == Side.ALL ? Math.round(block * 16)
+                : blockWeight == 0 ? NO_BLOCK_SAMPLE : Math.round(block * 16 / blockWeight);
+        return blockChannel | (Math.round(sky * 16) << 16);
     }
 
     private int sample(int x, int y, int z) {

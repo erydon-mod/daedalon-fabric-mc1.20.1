@@ -22,13 +22,21 @@ public final class MonopterosPartBlock extends Block {
     public static final IntProperty X=IntProperty.of("offset_x",0,8);
     public static final IntProperty Y=IntProperty.of("offset_y",0,5);
     public static final IntProperty Z=IntProperty.of("offset_z",0,8);
+    public static final IntProperty LIGHT_PROFILE = IntProperty.of("light_profile", 0, MonopterosBlock.Diameter.values().length);
     public MonopterosPartBlock(Settings settings) {
         // Invisible selection cells never emit breaking debris.
         super(settings.dynamicBounds().noBlockBreakParticles());
+        setDefaultState(getDefaultState().with(LIGHT_PROFILE, 0));
     }
-    @Override protected void appendProperties(StateManager.Builder<Block,BlockState> builder) { builder.add(X,Y,Z); }
+    @Override protected void appendProperties(StateManager.Builder<Block,BlockState> builder) { builder.add(X,Y,Z,LIGHT_PROFILE); }
     public BlockState stateForOffset(BlockPos offset) {
         return getDefaultState().with(X,offset.getX()+4).with(Y,offset.getY()).with(Z,offset.getZ()+4);
+    }
+    BlockState stateForOffset(BlockPos offset, MonopterosBlock.Diameter diameter) {
+        return withLightProfile(stateForOffset(offset), diameter);
+    }
+    static BlockState withLightProfile(BlockState state, MonopterosBlock.Diameter diameter) {
+        return state.with(LIGHT_PROFILE, diameter.ordinal() + 1);
     }
     public static BlockPos anchorPos(BlockPos pos,BlockState state) { return pos.add(4-state.get(X),-state.get(Y),4-state.get(Z)); }
     public static BlockPos resolveAnchorPos(BlockView world,BlockPos pos,BlockState state) {
@@ -61,6 +69,10 @@ public final class MonopterosPartBlock extends Block {
     @Override public VoxelShape getCullingShape(BlockState state,BlockView world,BlockPos pos) { return VoxelShapes.empty(); }
     @Override public int getOpacity(BlockState state,BlockView world,BlockPos pos) { return 0; }
     @Override public boolean isTransparent(BlockState state,BlockView world,BlockPos pos) { return true; }
+    @Override public boolean hasSidedTransparency(BlockState state) {
+        // A mask change should trigger a light update without changing culling or requiring an owner lookup.
+        return MonopterosLightOcclusion.canOcclude(state);
+    }
     @Override public BlockRenderType getRenderType(BlockState state) { return BlockRenderType.INVISIBLE; }
     @Override public ItemStack getPickStack(BlockView world,BlockPos pos,BlockState state) {
         BlockPos anchor=resolveAnchorPos(world,pos,state);

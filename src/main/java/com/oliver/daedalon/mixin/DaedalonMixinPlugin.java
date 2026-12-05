@@ -23,6 +23,9 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         FabricLoader loader = FabricLoader.getInstance();
         if (mixinClassName.contains(".compat.lithium.")) return loader.isModLoaded("lithium");
+        if (mixinClassName.contains(".compat.starlight.")) {
+            return matches(loader, "starlight", "1.1.3-1.20.1+fabric.981937a");
+        }
         if (mixinClassName.startsWith("com.oliver.daedalon.client.compat.packed.mixin.")) {
             // These mixins use Sodium's private 0.5.13 draw layout and the reviewed Iris 1.7.6 shader programs.
             boolean supported = matches(loader, "sodium", "0.5.13+mc1.20.1")
@@ -50,8 +53,12 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".client.sodium.")) {
             return loader.isModLoaded("sodium");
         }
-        if (mixinClassName.endsWith(".client.indium.TerrainRenderContextMixin")) {
+        if (mixinClassName.contains(".client.indium.")) {
             return loader.isModLoaded("indium") && loader.isModLoaded("sodium");
+        }
+        if (mixinClassName.contains(".client.indigo.")) {
+            return loader.isModLoaded("fabric-renderer-indigo")
+                    && !(loader.isModLoaded("indium") && loader.isModLoaded("sodium"));
         }
         if (mixinClassName.endsWith(".client.iris.WorldRenderingSettingsMixin")
                 || mixinClassName.endsWith(".client.iris.ComplementaryWaterProgramMixin")) {

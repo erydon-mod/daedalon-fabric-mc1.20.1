@@ -14,6 +14,11 @@
     "DecorWorldIndexMixin",
     "DecorCollisionsMixin",
     "compat.lithium.DecorCollisionsMixin",
+    "MonopterosLightProviderMixin",
+    "compat.starlight.MonopterosLightStateMixin",
+    "compat.starlight.MonopterosLightEngineMixin",
+    "compat.starlight.MonopterosLightRecalculationMixin",
+    "compat.starlight.MonopterosSkyLightEngineMixin",
     "EntityMixin",
     "ServerPlayerInteractionManagerMixin",
     "ServerPlayNetworkHandlerMixin"
@@ -51,6 +56,8 @@
     "client.axiom.ChunkedBlockRegionMixin",
     "client.axiom.BuilderToolSelectionStateMixin",
     "client.indium.TerrainRenderContextMixin",
+    "client.indium.MonopterosLightMergeMixin",
+    "client.indigo.MonopterosLightMergeMixin",
     "client.iris.ComplementaryWaterProgramMixin",
     "client.iris.XHFPTerrainVertexMixin",
     "client.iris.WorldRenderingSettingsMixin"
