@@ -41,13 +41,6 @@ final class DaedalonGroupRepresentativeTest {
                 assertEquals("bronze", index.entry("glaux").material());
                 continue;
             }
-            if (design.getKey().equals("entasis_column")) {
-                assertEquals(List.of("aganite_entasis_column", "aganite_aged_entasis_column"), source);
-                List<String> collapsed = new ArrayList<>(source);
-                assertFalse(DaedalonCatalogue.preferAppendedGlacium(index, collapsed, Function.identity()));
-                assertEquals(source, collapsed);
-                continue;
-            }
             List<String> preferred = source.stream().filter(path -> {
                 var entry = index.entry(path);
                 return entry.material().equals("glacium") && !entry.aged();

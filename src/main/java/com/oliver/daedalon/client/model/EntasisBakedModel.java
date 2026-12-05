@@ -1,9 +1,12 @@
 package com.oliver.daedalon.client.model;
 
+import com.oliver.daedalon.Daedalon;
 import com.oliver.daedalon.block.EntasisColumnBlock;
 import com.oliver.daedalon.block.EntasisProfile;
 import com.oliver.daedalon.client.model.obj.DecorSurfaceLighting;
+import com.oliver.daedalon.client.model.obj.ObjMeshModelLoadingPlugin;
 import com.oliver.daedalon.client.model.obj.ShaderTerrainNormalBridge;
+import com.oliver.daedalon.registry.DecorMaterial;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
@@ -19,6 +22,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -27,16 +31,13 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockRenderView;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Supplier;
 
 public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
-    private static final SpriteIdentifier AGANITE = new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
-            new Identifier("daedalon", "block/statue_spartan_promachos_aganite"));
-    private static final SpriteIdentifier AGED_AGANITE = new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE,
-            new Identifier("daedalon", "block/statue_spartan_promachos_aganite_aged"));
     private static final int ITEM_SLICE = EntasisProfile.slice(1, 0);
     private static final int VARIANTS = 2 * (EntasisProfile.MAX_SLICE + 1);
     private static final int NORMAL_TAG = ShaderTerrainNormalBridge.encodeObjTag(0);
@@ -55,19 +56,28 @@ public final class EntasisBakedModel implements BakedModel, FabricBakedModel {
     public static void register() {
         ModelLoadingPlugin.register(plugin -> {
             var variants = new AtomicReferenceArray<Variant>(VARIANTS);
-            var caches = new IdentityHashMap<Sprite, ModelCache>();
+            var textures = new HashMap<String, SpriteIdentifier>();
+            var caches = new HashMap<SpriteIdentifier, ModelCache>();
+            for (DecorMaterial material : DecorMaterial.values()) {
+                addTexture(textures, material.id(), false);
+                addTexture(textures, material.id(), true);
+            }
             plugin.modifyModelAfterBake().register((model, context) -> {
-                if (!(context.id() instanceof ModelIdentifier id) || !id.getNamespace().equals("daedalon")) return model;
-                SpriteIdentifier texture = switch (id.getPath()) {
-                    case "aganite_entasis_column" -> AGANITE;
-                    case "aganite_aged_entasis_column" -> AGED_AGANITE;
-                    default -> null;
-                };
+                if (!(context.id() instanceof ModelIdentifier id) || !id.getNamespace().equals(Daedalon.MOD_ID)) return model;
+                SpriteIdentifier texture = textures.get(id.getPath());
                 if (texture == null) return model;
-                Sprite stone = context.textureGetter().apply(texture);
-                return new EntasisBakedModel(model, caches.computeIfAbsent(stone, sprite -> new ModelCache(sprite, variants)));
+                var cache = caches.computeIfAbsent(texture, sprite -> new ModelCache(context.textureGetter().apply(sprite), variants));
+                return new EntasisBakedModel(model, cache);
             });
         });
+    }
+
+    private static void addTexture(Map<String, SpriteIdentifier> textures, String material, boolean aged) {
+        String finish = aged ? "_aged" : "";
+        String path = material + finish + "_entasis_column";
+        if (!(Registries.BLOCK.get(new Identifier(Daedalon.MOD_ID, path)) instanceof EntasisColumnBlock)) return;
+        var texture = new Identifier(Daedalon.MOD_ID, "block/" + ObjMeshModelLoadingPlugin.SPARTAN_BLOCK_PREFIX + material + finish);
+        textures.put(path, new SpriteIdentifier(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE, texture));
     }
 
     @Override

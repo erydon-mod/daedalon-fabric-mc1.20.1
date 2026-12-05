@@ -29,8 +29,8 @@ class DaedalonStoneFinishLabelsPackTest {
                 if (index.isStandardStone(path)) finishes.put(path, "mirror");
             }
         }
-        // Both Hippos poses add 27 fresh stones each, and the entasis pilot adds one.
-        int stoneCount = 2484 + 2 * 27 + 1;
+        // Both Hippos poses and the entasis columns each add 27 fresh stones.
+        int stoneCount = 2484 + 3 * 27;
         assertEquals(stoneCount, finishes.size());
         finishes.put("glacium_hedra", "honed");
         finishes.put("latmion_zeus_statue", "polished");

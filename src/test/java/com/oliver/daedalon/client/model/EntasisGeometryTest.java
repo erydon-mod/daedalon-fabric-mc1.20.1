@@ -6,6 +6,7 @@ import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,6 +15,44 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class EntasisGeometryTest {
     private static final double EPSILON = 1e-7;
+
+    @Test
+    void sixteenPronouncedRoundedReedsFollowTheWiderParabolicShaft() {
+        double fullRadius = 15.0 / 32;
+        double relief = .8125 / 16;
+        var lower = edge(EntasisGeometry.build(EntasisProfile.STRAIGHT, false), false);
+        assertEquals(96 * 2, lower.size());
+        // A side face contributes the two consecutive vertices on its lower edge.
+        long crests = IntStream.range(0, lower.size() / 2)
+                .filter(i -> Math.abs(radius(lower.get(2 * i)) - fullRadius) < EPSILON).count();
+        assertEquals(16, crests);
+        assertEquals(fullRadius - relief, lower.stream().mapToDouble(EntasisGeometryTest::radius).min().orElseThrow(), EPSILON);
+        assertTrue(radius(lower.get(2)) > radius(lower.get(4)), "Reed shoulders round down into the channels");
+        var shoulder = lower.get(2);
+        double tangent = ((shoulder.x() - .5) * shoulder.nz() - (shoulder.z() - .5) * shoulder.nx()) / radius(shoulder);
+        assertTrue(Math.abs(tangent) > .55, "Reed flanks must have distinct surface normals");
+
+        var middle = edge(EntasisGeometry.build(EntasisProfile.slice(8, 4), false), false);
+        double midRadius = middle.stream().mapToDouble(EntasisGeometryTest::radius).max().orElseThrow();
+        assertEquals(14.125 / 32, midRadius, EPSILON);
+        assertEquals(midRadius - relief, middle.stream().mapToDouble(EntasisGeometryTest::radius).min().orElseThrow(), EPSILON);
+        assertEquals(3.5 / 16, 2 * fullRadius - CapitalTransition.JOIN_DIAMETER, EPSILON);
+    }
+
+    @Test
+    void mouldedFootAndSmoothReedStartsStayInsideTheirOwnBlock() {
+        for (int slice = EntasisProfile.STRAIGHT; slice <= EntasisProfile.MAX_SLICE; slice++) {
+            var faces = EntasisGeometry.build(slice, true);
+            var vertices = faces.stream().flatMap(face -> Stream.of(face.a(), face.b(), face.c(), face.d())).toList();
+            assertTrue(vertices.stream().allMatch(vertex -> vertex.x() > 0 && vertex.x() < 1
+                    && vertex.z() > 0 && vertex.z() < 1 && vertex.y() >= 0 && vertex.y() <= 1));
+            var start = vertices.stream().filter(vertex -> vertex.y() == EntasisProfile.MOULDING_TOP).toList();
+            assertFalse(start.isEmpty());
+            for (var vertex : start) {
+                assertEquals(EntasisProfile.radius(slice, EntasisProfile.MOULDING_TOP), radius(vertex), EPSILON);
+            }
+        }
+    }
 
     @Test
     void everyStackJoinSharesPositionNormalAndTextureCoordinates() {
@@ -41,7 +80,7 @@ final class EntasisGeometryTest {
             var cap = faces.stream().filter(face -> face.direction() == Direction.UP && face.a().y() == 1).toList();
             assertFalse(rim.isEmpty());
             assertFalse(cap.isEmpty());
-            for (var vertex : rim) assertEquals(radius, Math.hypot(vertex.x() - .5, vertex.z() - .5), EPSILON);
+            for (var vertex : rim) assertEquals(radius, radius(vertex), EPSILON);
             double area = 0;
             for (var face : cap) {
                 assertEquals(1, face.a().y());
@@ -80,6 +119,10 @@ final class EntasisGeometryTest {
                 .filter(face -> upper ? face.b().y() == 1 : face.a().y() == 0)
                 .flatMap(face -> upper ? Stream.of(face.b(), face.c()) : Stream.of(face.a(), face.d()))
                 .toList();
+    }
+
+    private static double radius(EntasisGeometry.Vertex vertex) {
+        return Math.hypot(vertex.x() - .5, vertex.z() - .5);
     }
 
     private static double triangleArea(EntasisGeometry.Vertex a, EntasisGeometry.Vertex b, EntasisGeometry.Vertex c) {

@@ -54,7 +54,7 @@ public final class ModBlocks {
     private static final int METAL_FAMILY_VARIANTS =
             STONE_VARIANTS_PER_FAMILY + DecorMetal.values().length;
     private static final int FAMILY_COUNT =
-            2 + UrnBlock.UrnStyle.values().length
+            3 + UrnBlock.UrnStyle.values().length
                     + ClassicalStatueBlock.Style.values().length
                     + BustBlock.Style.values().length
                     + CorbelBlock.Style.values().length
@@ -72,7 +72,7 @@ public final class ModBlocks {
                     + PlinthBlock.Style.values().length + LanternBlock.Style.values().length
                     + (int) java.util.Arrays.stream(FixedDecorBlock.Style.values()).filter(FixedDecorBlock.Style::isFinial).count();
     private static final int EXPECTED_BLOCK_COUNT =
-            STONE_VARIANTS_PER_FAMILY * FAMILY_COUNT + DecorMetal.values().length * METAL_FAMILY_COUNT + 5
+            STONE_VARIANTS_PER_FAMILY * FAMILY_COUNT + DecorMetal.values().length * METAL_FAMILY_COUNT + 3
                     + ArchitecturalFinish.values().length * FriezeBlock.Style.values().length
                     + (int) java.util.Arrays.stream(ArchitecturalFinish.values()).filter(ArchitecturalFinish::supportsPanel).count() * PanelBlock.Style.values().length;
 
@@ -137,8 +137,7 @@ public final class ModBlocks {
         for (CapitalBlock.Style style : CapitalBlock.Style.values()) {
             registerCapitals(style);
         }
-        registerBlock("aganite_entasis_column", new EntasisColumnBlock(decorSettings()));
-        registerBlock("aganite_aged_entasis_column", new EntasisColumnBlock(decorSettings()));
+        registerEntasisColumns();
         for (FixedDecorBlock.Style style : FixedDecorBlock.Style.values()) {
             registerFixedDecor(style);
         }
@@ -490,6 +489,13 @@ public final class ModBlocks {
         for (DecorMaterial material : DecorMaterial.values()) {
             registerCapital(material, false, style);
             registerCapital(material, true, style);
+        }
+    }
+
+    private static void registerEntasisColumns() {
+        for (DecorMaterial material : DecorMaterial.values()) {
+            registerBlock(material.id() + "_entasis_column", new EntasisColumnBlock(decorSettings()));
+            registerBlock(material.id() + "_aged_entasis_column", new EntasisColumnBlock(decorSettings()));
         }
     }
 

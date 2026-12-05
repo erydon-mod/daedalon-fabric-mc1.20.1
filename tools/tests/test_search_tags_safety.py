@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from daedalon_test_support import DAEDALON_ASSETS, DAEDALON_DATA, load_json
+from daedalon_test_support import DAEDALON_ASSETS, DAEDALON_DATA, GENERATOR, load_json
 
 
 class SearchTagSafetyTests(unittest.TestCase):
@@ -51,9 +51,9 @@ class SearchTagSafetyTests(unittest.TestCase):
         return result
 
     def test_tag_graph_has_parity_and_only_finite_public_memberships(self) -> None:
-        self.assertEqual(5198, len(self.block_refs))
+        self.assertEqual(5250, len(self.block_refs))
         self.assertEqual(56, len(self.selector_refs))
-        self.assertEqual(5254, len(self.public_refs))
+        self.assertEqual(5306, len(self.public_refs))
         self.assertEqual(self.block_refs, self.members("daedalon_blocks"))
         self.assertEqual(self.public_refs, self.members("daedalon_items"))
         for name in self.tags["blocks"]:
@@ -120,11 +120,21 @@ class SearchTagSafetyTests(unittest.TestCase):
         aged = frozenset(
             ref for ref in self.public_refs if "_aged_" in ref or ref.endswith("_aged")
         )
-        self.assertEqual(2539, len(aged))
+        self.assertEqual(2565, len(aged))
         for name in ("aged", "weathered", "worn"):
             self.assertEqual(aged, self.members(name), name)
         self.assertTrue(aged <= self.members("stone"))
         self.assertFalse(aged & self.members("metal"))
+
+    def test_entasis_search_finds_both_finishes_of_each_stone(self) -> None:
+        expected = {
+            f"daedalon:{material}{'_aged' if aged else ''}_entasis_column"
+            for material in GENERATOR.MATERIALS for aged in (False, True)
+        }
+        self.assertEqual(54, len(expected))
+        for tag in ("entasis", "column_shaft", "reeded"):
+            self.assertEqual(expected, self.members(tag))
+            self.assertEqual(expected, self.members(tag, kind="blocks"))
 
     def test_practical_shape_synonyms_resolve_to_the_intended_families(self) -> None:
         for alias, source in {

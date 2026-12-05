@@ -2,6 +2,7 @@ package com.oliver.daedalon.gametest;
 
 import com.oliver.daedalon.block.EntasisColumnBlock;
 import com.oliver.daedalon.block.EntasisProfile;
+import com.oliver.daedalon.registry.DecorMaterial;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -18,9 +19,32 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.stream.Collectors;
+
 public final class EntasisColumnGameTests {
     private static final String COLUMN_ID = "daedalon:aganite_entasis_column";
-    private static final String AGED_COLUMN_ID = "daedalon:aganite_aged_entasis_column";
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void allStoneFinishesHaveTheirOwnBlockAndItem(TestContext context) {
+        var expected = new HashSet<Identifier>();
+        for (DecorMaterial material : DecorMaterial.values()) {
+            for (String finish : List.of("", "_aged")) {
+                var id = new Identifier("daedalon", material.id() + finish + "_entasis_column");
+                Block block = Registries.BLOCK.get(id);
+                context.assertTrue(block instanceof EntasisColumnBlock, "Missing entasis column " + id);
+                context.assertTrue(Registries.ITEM.get(id) instanceof BlockItem item && item.getBlock() == block,
+                        "Missing matching entasis column item " + id);
+                expected.add(id);
+            }
+        }
+        var actual = Registries.BLOCK.stream().filter(EntasisColumnBlock.class::isInstance)
+                .map(Registries.BLOCK::getId).collect(Collectors.toSet());
+        context.assertTrue(expected.size() == 54 && actual.equals(expected),
+                "Entasis should register exactly one fresh and one aged column for each of 27 stones");
+        context.complete();
+    }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
     public void itemPlacementRescalesShortShaftAndKeepsOneFoot(TestContext context) {
@@ -77,20 +101,22 @@ public final class EntasisColumnGameTests {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
     public void agedColumnsTaperIndependentlyWhenStackedOnFreshStone(TestContext context) {
+        String freshId = "daedalon:glacium_entasis_column";
+        String agedId = "daedalon:glacium_aged_entasis_column";
         BlockPos bottom = context.getAbsolutePos(new BlockPos(2, 2, 2));
-        setBlock(context, bottom, COLUMN_ID);
-        setBlock(context, bottom.up(), COLUMN_ID);
+        setBlock(context, bottom, freshId);
+        setBlock(context, bottom.up(), freshId);
 
         BlockPos agedBottom = bottom.up(2);
         for (int y = 0; y < 9; y++) {
-            setBlock(context, agedBottom.up(y), AGED_COLUMN_ID);
-            assertStack(context, agedBottom, y + 1, AGED_COLUMN_ID);
+            setBlock(context, agedBottom.up(y), agedId);
+            assertStack(context, agedBottom, y + 1, agedId);
         }
-        assertStack(context, bottom, 2, COLUMN_ID);
+        assertStack(context, bottom, 2, freshId);
 
-        setBlock(context, agedBottom, COLUMN_ID);
-        assertStack(context, bottom, 3, COLUMN_ID);
-        assertStack(context, agedBottom.up(), 8, AGED_COLUMN_ID);
+        setBlock(context, agedBottom, freshId);
+        assertStack(context, bottom, 3, freshId);
+        assertStack(context, agedBottom.up(), 8, agedId);
         context.complete();
     }
 

@@ -9,8 +9,8 @@ import java.util.List;
 /** Builds one local section of a reeded column, with matching rings on shared edges. */
 final class EntasisGeometry {
     private static final int REEDS = 16;
-    private static final int SEGMENTS = REEDS * 4;
-    private static final double REED_DEPTH = .20 / 16;
+    private static final int SEGMENTS = REEDS * 6;
+    private static final double REED_DEPTH = .8125 / 16;
     private static final double BASE_REED_START = EntasisProfile.MOULDING_TOP;
     private static final double BASE_REED_END = BASE_REED_START + .125;
     private static final double TOP_REED_FADE = .75;
@@ -98,10 +98,12 @@ final class EntasisGeometry {
         for (int i = 0; i <= SEGMENTS; i++) {
             int ray = i % SEGMENTS;
             double wave = ray * 2 * Math.PI * REEDS / SEGMENTS;
-            double valley = (1 - Math.cos(wave)) * .5;
+            // A rounded, raised crest with broader recessed channels on either side.
+            double crest = (1 + Math.cos(wave)) * .5;
+            double valley = 1 - crest * crest;
             double r = radius - REED_DEPTH * reedStrength * valley;
             double radialSlope = slope - REED_DEPTH * reedSlope * valley;
-            double circumferentialSlope = -REED_DEPTH * reedStrength * .5 * REEDS * Math.sin(wave) / r;
+            double circumferentialSlope = -REED_DEPTH * reedStrength * REEDS * crest * Math.sin(wave) / r;
             double cosine = COSINES[ray], sine = SINES[ray];
             result[i] = vertex(.5 + r * cosine, y, .5 + r * sine, i * 3.0 / SEGMENTS, 1 - y,
                     cosine + circumferentialSlope * sine, -radialSlope, sine - circumferentialSlope * cosine);

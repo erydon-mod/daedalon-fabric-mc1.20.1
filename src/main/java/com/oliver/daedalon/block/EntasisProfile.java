@@ -7,27 +7,27 @@ public final class EntasisProfile {
     public static final int STRAIGHT = 0;
     public static final int MAX_TAPER_BLOCKS = 8;
     public static final int MAX_SLICE = MAX_TAPER_BLOCKS * (MAX_TAPER_BLOCKS + 1) / 2;
-    public static final double FULL_RADIUS = 13.5 / 32;
+    public static final double FULL_RADIUS = 15.0 / 32;
     public static final double TOP_RADIUS = CapitalTransition.JOIN_DIAMETER / 2;
-    public static final double PLINTH_HALF_WIDTH = 7.75 / 16;
+    public static final double PLINTH_HALF_WIDTH = 7.9375 / 16;
     public static final double PLINTH_HEIGHT = 2.0 / 16;
-    public static final double MOULDING_TOP = 5.0 / 16;
+    public static final double MOULDING_TOP = 5.625 / 16;
 
     public record MouldingRing(double height, double radius) { }
 
-    // Upper envelope at full shaft width. Each variant carries the same relief
-    // above its local shaft radius, so the top fillet meets the reed run exactly.
+    // Two rounded bands around a cove, scaled to the space above the square foot.
+    // Each variant preserves their relief and meets the shaft at the top ring.
     public static final List<MouldingRing> MOULDING = List.of(
-            new MouldingRing(PLINTH_HEIGHT, 7.375 / 16),
-            new MouldingRing(9.0 / 64, 7.375 / 16),
-            new MouldingRing(10.0 / 64, 7.625 / 16),
-            new MouldingRing(11.0 / 64, 7.625 / 16),
-            new MouldingRing(12.0 / 64, 7.375 / 16),
-            new MouldingRing(13.0 / 64, 7.0 / 16),
-            new MouldingRing(15.0 / 64, 6.875 / 16),
-            new MouldingRing(16.5 / 64, 7.0 / 16),
-            new MouldingRing(18.0 / 64, 7.0 / 16),
-            new MouldingRing(19.0 / 64, 6.875 / 16),
+            new MouldingRing(PLINTH_HEIGHT, 7.70 / 16),
+            new MouldingRing(2.20 / 16, 7.83 / 16),
+            new MouldingRing(2.50 / 16, 7.83 / 16),
+            new MouldingRing(2.75 / 16, 7.64 / 16),
+            new MouldingRing(3.25 / 16, 7.24 / 16),
+            new MouldingRing(4.00 / 16, 7.14 / 16),
+            new MouldingRing(4.50 / 16, 7.31 / 16),
+            new MouldingRing(4.90 / 16, 7.62 / 16),
+            new MouldingRing(5.10 / 16, 7.72 / 16),
+            new MouldingRing(5.35 / 16, 7.67 / 16),
             new MouldingRing(MOULDING_TOP, FULL_RADIUS));
 
     private static final int[] LENGTHS = new int[MAX_SLICE + 1];

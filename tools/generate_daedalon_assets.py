@@ -402,9 +402,6 @@ STATUE_DISPLAY_MODELS = {
        for family in CANONICAL_STATUE_FAMILIES},
 }
 ENTASIS_COLUMN = "entasis_column"
-ENTASIS_PILOT_MATERIAL = "aganite"
-ENTASIS_PILOT_ID = f"{ENTASIS_PILOT_MATERIAL}_{ENTASIS_COLUMN}"
-ENTASIS_PILOT_AGED_ID = f"{ENTASIS_PILOT_MATERIAL}_aged_{ENTASIS_COLUMN}"
 ALL_FAMILIES = (
     "amphora",
     "konche",
@@ -514,8 +511,6 @@ def generate_olympian_god_items(check: bool, changed: list[Path]) -> None:
 
 
 def family_block_ids(family: str) -> list[str]:
-    if family == ENTASIS_COLUMN:
-        return [ENTASIS_PILOT_ID, ENTASIS_PILOT_AGED_ID]
     result: list[str] = []
     if family == "spartan":
         for material in MATERIALS:
@@ -583,7 +578,7 @@ def family_block_ids(family: str) -> list[str]:
             )
         return add_metals(family, result)
 
-    if family in NEW_DECOR_FAMILIES:
+    if family in NEW_DECOR_FAMILIES or family == ENTASIS_COLUMN:
         for material in MATERIALS:
             result.extend((f"{material}_{family}", f"{material}_aged_{family}"))
         if family in ARCHITECTURAL_FINISH_FAMILIES:
@@ -598,13 +593,6 @@ def family_block_ids(family: str) -> list[str]:
         return add_metals(family, result)
 
     raise ValueError(f"No ID grammar registered for family: {family}")
-
-
-def stone_ids_for_material(family: str, ids: list[str], material: str) -> list[str]:
-    if family == ENTASIS_COLUMN:
-        return ids if material == ENTASIS_PILOT_MATERIAL else []
-    index = MATERIALS.index(material) * 2
-    return ids[index:index + 2]
 
 
 def remove_obsolete_unpublished_urn_assets(
@@ -958,9 +946,9 @@ def generate_models_and_loot(
         for block_id in family_block_ids(family):
             if family == ENTASIS_COLUMN:
                 parent = f"{NAMESPACE}:block/{block_id}"
-                texture = f"{ENTASIS_PILOT_MATERIAL}_block"
-                if block_id == ENTASIS_PILOT_AGED_ID:
-                    texture += "_aged"
+                stem = block_id.removesuffix(f"_{ENTASIS_COLUMN}")
+                material = stem.removesuffix("_aged")
+                texture = f"{material}_block{'_aged' if material != stem else ''}"
                 write(
                     RESOURCES / f"assets/{NAMESPACE}/models/block/{block_id}.json",
                     json_bytes({
@@ -1373,9 +1361,9 @@ def search_vocabulary(
                       if tag not in ("daedalon_blocks", "daedalon_items") and refs and refs <= values)
 
     material_ids = {
-        material: [block_id for family, ids in ids_by_family.items()
-                   for block_id in stone_ids_for_material(family, ids, material)]
-        for material in MATERIALS
+        material: [block_id for ids in ids_by_family.values()
+                   for block_id in ids[index * 2:index * 2 + 2]]
+        for index, material in enumerate(MATERIALS)
     }
     material_ids.update({
         metal: [item_id for ids in ids_by_family.values() for item_id in ids
@@ -1550,11 +1538,10 @@ def generate_languages(
             entries[f"option.daedalon.capital.size.{size}"] = label
         for family in families:
             ids = family_block_ids(family)
-            for material in MATERIALS:
-                for index, block_id in enumerate(stone_ids_for_material(family, ids, material)):
-                    entries[f"block.{NAMESPACE}.{block_id}"] = translated_name(
-                        language, family, material, aged=index == 1
-                    )
+            for index, material in enumerate(MATERIALS):
+                normal, aged = ids[index * 2:index * 2 + 2]
+                entries[f"block.{NAMESPACE}.{normal}"] = translated_name(language, family, material, False)
+                entries[f"block.{NAMESPACE}.{aged}"] = translated_name(language, family, material, True)
             for metal, metal_families in METAL_FAMILIES.items():
                 if family in metal_families:
                     block_id = metal_block_id(family, metal)
@@ -2014,10 +2001,10 @@ def generate_tags(
         for tag in ("column", "entasis", "column_shaft", "reeded"):
             relation_tags[tag] = [f"#{NAMESPACE}:{ENTASIS_COLUMN}"]
 
-    for material in MATERIALS:
+    for index, material in enumerate(MATERIALS):
         material_refs = [
-            f"{NAMESPACE}:{block_id}" for family, ids in ids_by_family.items()
-            for block_id in stone_ids_for_material(family, ids, material)
+            f"{NAMESPACE}:{block_id}" for ids in ids_by_family.values()
+            for block_id in ids[index * 2:index * 2 + 2]
         ]
         direct_tags[material] = material_refs
         for material_tag in MATERIAL_TAGS[material]:
