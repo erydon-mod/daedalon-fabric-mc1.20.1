@@ -89,10 +89,13 @@ final class CapitalOrientationTransformTest {
 
     @Test
     void rotatesPositionsAndNormalsWithoutTouchingUvsOrOtherVertexData() {
-        double diagonal = Math.sqrt(0.5);
-        double[][] expected = {{0.5 + diagonal / 2, 0.5 + diagonal / 2}, {0.5, 1}, {0.5 - diagonal / 2, 0.5 + diagonal / 2}};
-        CapitalOrientation[] turns = {CapitalOrientation.DIAGONAL, CapitalOrientation.STRAIGHT_90, CapitalOrientation.DIAGONAL_135};
-        for (int i = 0; i < turns.length; i++) {
+        double inset = Math.sqrt(0.5) / 2;
+        double high = 0.5 + inset, low = 0.5 - inset;
+        double[][] expected = {{1, 0.5}, {high, high}, {0.5, 1}, {low, high},
+                {0, 0.5}, {low, low}, {0.5, 0}, {high, low}};
+        CapitalOrientation[] turns = CapitalOrientation.values();
+        assertEquals(expected.length, turns.length);
+        for (int i = 1; i < turns.length; i++) {
             float[][] points = {{1, 0.2F, 0.5F}, {1, 0.9F, 0.5F}, {1, 0.8F, 0.9F}, {1, 0.1F, 0.9F}};
             float[][] normals = {{1, 0, 0}, {1, 0, 0}, {1, 0, 0}, {1, 0, 0}};
             Direction[] cull = {Direction.EAST}, nominal = {Direction.EAST};

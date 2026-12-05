@@ -281,7 +281,11 @@
             0,
             45,
             90,
-            135
+            135,
+            180,
+            225,
+            270,
+            315
           ],
           "maximum_uncovered_area_normalized": 0.0,
           "rendered_bottom_blocks": -0.484,
@@ -300,7 +304,11 @@
             0,
             45,
             90,
-            135
+            135,
+            180,
+            225,
+            270,
+            315
           ],
           "maximum_uncovered_area_normalized": 0.0,
           "rendered_bottom_blocks": -0.449,
@@ -319,7 +327,11 @@
             0,
             45,
             90,
-            135
+            135,
+            180,
+            225,
+            270,
+            315
           ],
           "maximum_uncovered_area_normalized": 0.0,
           "rendered_bottom_blocks": -1.366,
@@ -338,7 +350,11 @@
             0,
             45,
             90,
-            135
+            135,
+            180,
+            225,
+            270,
+            315
           ],
           "maximum_uncovered_area_normalized": 0.0,
           "rendered_bottom_blocks": -1.362,

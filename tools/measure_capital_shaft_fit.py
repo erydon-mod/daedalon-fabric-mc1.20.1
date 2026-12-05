@@ -143,7 +143,7 @@ def targets(heights=BAND_HEIGHTS):
 
 
 def orientations(style):
-    return (0, 45, 90, 135) if style == "greek_ionic" else (0, 45)
+    return tuple(range(0, 360, 45)) if style == "greek_ionic" else (0, 45)
 
 
 def covers(region, target, angles):

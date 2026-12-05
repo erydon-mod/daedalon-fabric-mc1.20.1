@@ -1506,9 +1506,12 @@ def generate_languages(
         for key, message in zip(("on", "off"), sound_messages):
             entries[f"message.daedalon.fountain_sound.{key}"] = message
         orientation_labels = {
-            "en_us": ("Orientation", "Straight", "Diagonal (45°)", "Straight (90°)", "Diagonal (135°)"),
-            "de_de": ("Ausrichtung", "Gerade", "Diagonal (45°)", "Gerade (90°)", "Diagonal (135°)"),
-            "es_es": ("Orientación", "Recta", "Diagonal (45°)", "Recta (90°)", "Diagonal (135°)"),
+            "en_us": ("Orientation", "Straight", "Diagonal (45°)", "Straight (90°)", "Diagonal (135°)",
+                      "Straight (180°)", "Diagonal (225°)", "Straight (270°)", "Diagonal (315°)"),
+            "de_de": ("Ausrichtung", "Gerade", "Diagonal (45°)", "Gerade (90°)", "Diagonal (135°)",
+                      "Gerade (180°)", "Diagonal (225°)", "Gerade (270°)", "Diagonal (315°)"),
+            "es_es": ("Orientación", "Recta", "Diagonal (45°)", "Recta (90°)", "Diagonal (135°)",
+                      "Recta (180°)", "Diagonal (225°)", "Recta (270°)", "Diagonal (315°)"),
         }[language]
         entries["property.daedalon.orientation"] = orientation_labels[0]
         compass_labels = {
@@ -1519,7 +1522,9 @@ def generate_languages(
         for direction, label in zip(("north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west"), compass_labels):
             entries[f"option.daedalon.orientation.{direction}"] = label
         entries["property.daedalon.capital_orientation"] = orientation_labels[0]
-        for orientation, label in zip(("straight", "diagonal", "straight_90", "diagonal_135"), orientation_labels[1:]):
+        capital_orientations = ("straight", "diagonal", "straight_90", "diagonal_135",
+                                "straight_180", "diagonal_225", "straight_270", "diagonal_315")
+        for orientation, label in zip(capital_orientations, orientation_labels[1:], strict=True):
             entries[f"option.daedalon.capital.orientation.{orientation}"] = label
         hedra_labels = {
             "en_us": ("East / West", "Diagonal (45°)", "North / South", "Diagonal (135°)"),

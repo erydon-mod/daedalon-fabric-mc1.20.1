@@ -61,7 +61,7 @@ class CapitalColumnFitMeasurementTests(unittest.TestCase):
     def test_active_resource_matches_all_real_sources_and_dense_bands(self):
         evidence = json.loads((fit.ROOT / "docs/evidence/capital-shaft-fit.json").read_text())
         resource = json.loads((fit.ASSETS / "geometry/capital_column_fits.json").read_text())
-        self.assertEqual(1176, fit.verify(evidence, resource))
+        self.assertEqual(1512, fit.verify(evidence, resource))
         self.assertEqual(0, evidence["coverage_tolerance_blocks_normalized"])
         for style in fit.STYLES:
             for head in ("square", "gothic"):

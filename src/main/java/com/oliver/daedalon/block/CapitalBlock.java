@@ -74,8 +74,11 @@ public class CapitalBlock extends Block {
 
     @Override
     public BlockState mirror(BlockState state, BlockMirror mirror) {
-        return mirror == BlockMirror.NONE ? state : state.with(orientationProperty(),
-                orientation(state).turn(-2 * orientation(state).degrees, style == Style.GREEK_IONIC));
+        if (mirror == BlockMirror.NONE) return state;
+        CapitalOrientation orientation = orientation(state);
+        int reflectedAngle = (mirror == BlockMirror.LEFT_RIGHT ? 180 : 0) - orientation.degrees;
+        return state.with(orientationProperty(),
+                orientation.turn(reflectedAngle - orientation.degrees, style == Style.GREEK_IONIC));
     }
 
     // State properties are declared during Block construction, before instance fields exist.
@@ -146,8 +149,13 @@ public class CapitalBlock extends Block {
         Size size = CapitalSupportPlacement.isLargeColumnTop(context.getWorld(), context.getBlockPos())
                 || context.getPlayer() != null && context.getPlayer().isSneaking()
                 ? Size.DOUBLE : Size.STANDARD;
-        BlockState state = CapitalSupportPlacement.fitted(getDefaultState().with(SIZE, size),
-                context.getWorld(), context.getBlockPos());
+        BlockState state = getDefaultState().with(SIZE, size);
+        if (style == Style.GREEK_IONIC && context.getPlayer() != null) {
+            // The authored front points south.
+            int degrees = (int) context.getHorizontalPlayerFacing().getOpposite().asRotation();
+            state = state.with(IONIC_ORIENTATION, CapitalOrientation.STRAIGHT.turn(degrees, true));
+        }
+        state = CapitalSupportPlacement.fitted(state, context.getWorld(), context.getBlockPos());
         return size == Size.STANDARD || canOccupy(context.getWorld(), context.getBlockPos()) ? state : null;
     }
 

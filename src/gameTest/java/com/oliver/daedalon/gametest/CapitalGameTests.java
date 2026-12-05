@@ -195,7 +195,7 @@ public final class CapitalGameTests {
         for (Block block : Registries.BLOCK) {
             if (!(block instanceof CapitalBlock capital)) continue;
             count++;
-            int variants = capital.style() == CapitalBlock.Style.GREEK_IONIC ? 4 : 2;
+            int variants = capital.style() == CapitalBlock.Style.GREEK_IONIC ? 8 : 2;
             context.assertTrue(block.getStateManager().getStates().size() == variants * 2 * CapitalTransition.values().length, "Orientation, size and automatic support are the capital states");
             context.assertTrue(DaedalonDebugProperties.ordered(block.getStateManager().getProperties()).size() == 2,
                     "Only size and orientation are player controls");
@@ -210,12 +210,17 @@ public final class CapitalGameTests {
             for (int step = 1; step <= variants; step++) {
                 Items.DEBUG_STICK.useOnBlock(usage);
                 BlockState current = world.getBlockState(pos);
-                context.assertTrue(capital.orientation(current).ordinal() == step % variants, "Debug cycle must follow 0,45,90,135 degrees");
+                context.assertTrue(capital.orientation(current).ordinal() == step % variants, "Debug cycle must advance in 45-degree steps");
                 var saved = BlockState.CODEC.encodeStart(NbtOps.INSTANCE, current).result().orElseThrow();
                 context.assertTrue(BlockState.CODEC.parse(NbtOps.INSTANCE, saved).result().orElseThrow() == current, "Orientation must survive serialization");
                 context.assertTrue(current.getCollisionShape(world, pos) == current.getCollisionShape(world, pos), "Shapes must be cached");
-                context.assertTrue(current.rotate(BlockRotation.CLOCKWISE_90).rotate(BlockRotation.COUNTERCLOCKWISE_90) == current, "Tool rotations must round trip");
-                context.assertTrue(current.mirror(BlockMirror.LEFT_RIGHT).mirror(BlockMirror.LEFT_RIGHT) == current, "Tool mirrors must round trip");
+                var rotated = current.rotate(BlockRotation.CLOCKWISE_90);
+                context.assertTrue(capital.orientation(rotated).ordinal() == (step + 2) % variants,
+                        "Structure quarter-turns must keep the actual facing");
+                context.assertTrue(rotated.rotate(BlockRotation.COUNTERCLOCKWISE_90) == current, "Tool rotations must round trip");
+                context.assertTrue(capital.orientation(current.mirror(BlockMirror.LEFT_RIGHT)).ordinal() == Math.floorMod(4 - step, variants)
+                                && capital.orientation(current.mirror(BlockMirror.FRONT_BACK)).ordinal() == Math.floorMod(-step, variants),
+                        "Structure mirrors must reflect the facing across the selected axis");
                 context.assertTrue(world.getBlockEntity(pos) == null, "Capital orientation must not require a block entity");
             }
             player.setSneaking(true);
@@ -224,6 +229,34 @@ public final class CapitalGameTests {
             player.setSneaking(false);
         }
         context.assertTrue(count == 324, "All six capital styles and 54 finishes must be tested");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void ionicCapitalPlacementFacesPlayerAtBothSizes(TestContext context) {
+        var world = context.getWorld();
+        BlockPos support = context.getAbsolutePos(new BlockPos(2, 2, 2));
+        BlockPos anchor = support.up();
+        world.setBlockState(support, Blocks.STONE.getDefaultState(), Block.NOTIFY_ALL);
+        var player = context.createMockCreativeServerPlayerInWorld();
+        var capital = (CapitalBlock) Registries.BLOCK.get(new net.minecraft.util.Identifier("daedalon", "aganite_greek_ionic_capital"));
+        var hit = new BlockHitResult(Vec3d.ofBottomCenter(anchor), Direction.UP, support, false);
+        Direction[] fronts = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
+        CapitalOrientation[] turns = {CapitalOrientation.STRAIGHT, CapitalOrientation.STRAIGHT_90,
+                CapitalOrientation.STRAIGHT_180, CapitalOrientation.STRAIGHT_270};
+        for (CapitalBlock.Size size : CapitalBlock.Size.values()) {
+            player.setSneaking(size == CapitalBlock.Size.DOUBLE);
+            for (int quarter = 0; quarter < turns.length; quarter++) {
+                player.setYaw(fronts[quarter].getOpposite().asRotation());
+                player.setStackInHand(Hand.MAIN_HAND, capital.asItem().getDefaultStack());
+                var result = capital.asItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND, hit));
+                BlockState placed = world.getBlockState(anchor);
+                context.assertTrue(result.isAccepted() && placed.isOf(capital) && placed.get(CapitalBlock.SIZE) == size
+                                && capital.orientation(placed) == turns[quarter],
+                        "The placed " + size.asString() + " Ionic capital must face the player at yaw " + player.getYaw());
+                world.removeBlock(anchor, false);
+            }
+        }
         context.complete();
     }
 

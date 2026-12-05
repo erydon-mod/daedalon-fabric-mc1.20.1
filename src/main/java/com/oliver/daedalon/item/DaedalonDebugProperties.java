@@ -169,6 +169,10 @@ public final class DaedalonDebugProperties {
                 case "diagonal" -> 1;
                 case "straight_90" -> 2;
                 case "diagonal_135" -> 3;
+                case "straight_180" -> 4;
+                case "diagonal_225" -> 5;
+                case "straight_270" -> 6;
+                case "diagonal_315" -> 7;
                 default -> 100;
             };
             case "size" -> switch (valueName) {

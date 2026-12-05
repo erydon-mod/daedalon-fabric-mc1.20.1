@@ -100,7 +100,9 @@ final class DaedalonDebugPropertiesTest {
         assertEquals(List.of(CapitalBlock.Size.STANDARD, CapitalBlock.Size.DOUBLE),
                 DaedalonDebugProperties.orderedValues(EnumProperty.of("size", CapitalBlock.Size.class)));
         assertEquals(List.of(CapitalOrientation.STRAIGHT, CapitalOrientation.DIAGONAL,
-                        CapitalOrientation.STRAIGHT_90, CapitalOrientation.DIAGONAL_135),
+                        CapitalOrientation.STRAIGHT_90, CapitalOrientation.DIAGONAL_135,
+                        CapitalOrientation.STRAIGHT_180, CapitalOrientation.DIAGONAL_225,
+                        CapitalOrientation.STRAIGHT_270, CapitalOrientation.DIAGONAL_315),
                 DaedalonDebugProperties.orderedValues(EnumProperty.of("capital_orientation", CapitalOrientation.class)));
         assertEquals(List.of(FriezeBlock.Join.STRAIGHT, FriezeBlock.Join.INNER_LEFT, FriezeBlock.Join.INNER_RIGHT,
                         FriezeBlock.Join.OUTER_LEFT, FriezeBlock.Join.OUTER_RIGHT),
