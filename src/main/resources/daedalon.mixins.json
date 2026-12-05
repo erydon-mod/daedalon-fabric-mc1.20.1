@@ -56,8 +56,8 @@
     "client.axiom.ChunkedBlockRegionMixin",
     "client.axiom.BuilderToolSelectionStateMixin",
     "client.indium.TerrainRenderContextMixin",
-    "client.indium.MonopterosLightMergeMixin",
-    "client.indigo.MonopterosLightMergeMixin",
+    "client.indium.SampledBlockLightMixin",
+    "client.indigo.SampledBlockLightMixin",
     "client.iris.ComplementaryWaterProgramMixin",
     "client.iris.XHFPTerrainVertexMixin",
     "client.iris.WorldRenderingSettingsMixin"

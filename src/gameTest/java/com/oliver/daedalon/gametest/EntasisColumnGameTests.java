@@ -14,10 +14,12 @@ import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShapes;
 
 import java.util.HashSet;
 import java.util.List;
@@ -67,11 +69,20 @@ public final class EntasisColumnGameTests {
         BlockState base = world.getBlockState(bottom);
         BlockState middle = world.getBlockState(bottom.up());
         BlockState top = world.getBlockState(bottom.up(2));
-        double baseWidth = base.getCollisionShape(world, bottom).getBoundingBox().getXLength();
-        double middleWidth = middle.getCollisionShape(world, bottom.up()).getBoundingBox().getXLength();
-        double topWidth = top.getCollisionShape(world, bottom.up(2)).getBoundingBox().getXLength();
+        double baseWidth = base.getOutlineShape(world, bottom).getBoundingBox().getXLength();
+        double middleWidth = middle.getOutlineShape(world, bottom.up()).getBoundingBox().getXLength();
+        double topWidth = top.getOutlineShape(world, bottom.up(2)).getBoundingBox().getXLength();
         context.assertTrue(baseWidth > middleWidth && middleWidth > topWidth && baseWidth < 1,
-                "Cached collision should narrow from the moulded foot to the top of the shaft");
+                "The selection outline should follow the visible taper");
+
+        var shaftCollision = middle.getCollisionShape(world, bottom.up());
+        context.assertTrue(shaftCollision == top.getCollisionShape(world, bottom.up(2))
+                        && shaftCollision.getBoundingBoxes().stream().allMatch(box -> box.minY == 0 && box.maxY == 1),
+                "The shaft collision must use the same full-height footprint at every taper slice");
+        var plinth = VoxelShapes.combine(base.getCollisionShape(world, bottom), shaftCollision,
+                BooleanBiFunction.ONLY_FIRST);
+        context.assertTrue(!plinth.isEmpty() && plinth.getMax(Direction.Axis.Y) == EntasisProfile.PLINTH_HEIGHT,
+                "Only the foot plinth should extend beyond the straight shaft collision");
         context.complete();
     }
 

@@ -9,6 +9,7 @@ import net.minecraft.world.LightType;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.ToIntBiFunction;
@@ -75,6 +76,23 @@ final class DecorSurfaceLightingTest {
     }
 
     @Test
+    void continuousShaftJoinKeepsOneBlockLightSampleDespiteDifferentOwnerBrightness() {
+        ToIntBiFunction<LightType, BlockPos> light = (type, pos) -> type == LightType.SKY ? 6
+                : pos.getY() == ORIGIN.getY() ? 12 : 4;
+        var lower = new DecorSurfaceLighting(light, ORIGIN);
+        var upper = new DecorSurfaceLighting(light, ORIGIN.up());
+        int lowerTop = lower.lightAt(.5f, 1, .5f);
+        int upperBottom = upper.lightAt(.5f, 0, .5f);
+        assertEquals(LightmapTextureManager.pack(8, 6), lowerTop);
+        assertEquals(lowerTop, upperBottom);
+
+        int tag = ShaderTerrainNormalBridge.markSampledBlockLightObjQuad(ShaderTerrainNormalBridge.encodeObjTag(3));
+        assertEquals(3, ShaderTerrainNormalBridge.decodeObjMaterialTag(tag));
+        assertEquals(LightmapTextureManager.pack(8, 11), afterNativeShade(tag, lowerTop, LightmapTextureManager.pack(12, 11)));
+        assertEquals(LightmapTextureManager.pack(8, 14), afterNativeShade(tag, upperBottom, LightmapTextureManager.pack(4, 14)));
+    }
+
+    @Test
     void leavesEmissiveLightToTheRenderer() {
         var lighting = new DecorSurfaceLighting((type, pos) -> {
             throw new AssertionError("Emissive geometry should skip world light");
@@ -86,12 +104,26 @@ final class DecorSurfaceLightingTest {
     }
 
     private static MutableQuadView quad(int[] light, boolean emissive) {
+        return quad(light, emissive, 0);
+    }
+
+    private static int afterNativeShade(int tag, int sampled, int owner) {
+        int[] light = {sampled, sampled, sampled, sampled};
+        var quad = quad(light, false, tag);
+        DecorSurfaceLighting.saveBlockChannel(quad);
+        Arrays.fill(light, DecorSurfaceLighting.brighter(sampled, owner));
+        DecorSurfaceLighting.restoreBlockChannel(quad);
+        return light[0];
+    }
+
+    private static MutableQuadView quad(int[] light, boolean emissive, int tag) {
         float[] x = {-1.5F, -0.5F, 0.5F, 1.5F};
         var material = (RenderMaterial) Proxy.newProxyInstance(RenderMaterial.class.getClassLoader(),
                 new Class<?>[]{RenderMaterial.class}, (proxy, method, args) -> emissive);
         return (MutableQuadView) Proxy.newProxyInstance(MutableQuadView.class.getClassLoader(),
                 new Class<?>[]{MutableQuadView.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "material" -> material;
+                    case "tag" -> tag;
                     case "x" -> x[(int) args[0]];
                     case "y", "z" -> 0.5F;
                     case "lightmap" -> {

@@ -49,22 +49,22 @@ final class MonopterosSurfaceLightingTest {
     @Test
     void rendererDoesNotRestoreTheOwnerBlockLightOrChangeOtherQuads() {
         int obj = ShaderTerrainNormalBridge.encodeObjTag(7);
-        int roof = ShaderTerrainNormalBridge.markMonopterosObjQuad(obj);
+        int roof = ShaderTerrainNormalBridge.markSampledBlockLightObjQuad(obj);
         assertTrue(ShaderTerrainNormalBridge.isObjQuad(roof));
         assertEquals(7, ShaderTerrainNormalBridge.decodeObjMaterialTag(roof));
 
         int[] channels = {32, 8, 0, 17};
         var quad = quad(roof, channels);
-        MonopterosSurfaceLighting.saveBlockChannel(quad);
+        DecorSurfaceLighting.saveBlockChannel(quad);
         int sky = 0x00F00000;
         Arrays.fill(channels, sky | 208);
-        MonopterosSurfaceLighting.restoreBlockChannel(quad);
+        DecorSurfaceLighting.restoreBlockChannel(quad);
         assertArrayEquals(new int[]{sky | 32, sky | 8, sky, sky | 17}, channels);
 
         var ordinary = quad(obj, channels);
-        MonopterosSurfaceLighting.saveBlockChannel(ordinary);
+        DecorSurfaceLighting.saveBlockChannel(ordinary);
         Arrays.fill(channels, sky | 208);
-        MonopterosSurfaceLighting.restoreBlockChannel(ordinary);
+        DecorSurfaceLighting.restoreBlockChannel(ordinary);
         assertArrayEquals(new int[]{sky | 208, sky | 208, sky | 208, sky | 208}, channels);
     }
 

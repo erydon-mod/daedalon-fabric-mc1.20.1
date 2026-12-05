@@ -6,6 +6,7 @@ import com.oliver.daedalon.block.FinialBlock;
 import com.oliver.daedalon.block.FinialSupport;
 import com.oliver.daedalon.block.FriezeBlock;
 import com.oliver.daedalon.block.LanternBlock;
+import com.oliver.daedalon.block.MonopterosBlock;
 import com.oliver.daedalon.block.PlinthBlock;
 import com.oliver.daedalon.block.entity.FountainBasinBlockEntity;
 import com.oliver.daedalon.glaux.GlauxRegistry;
@@ -102,6 +103,9 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
             capture.flush();
             require(capture.transforms.isEmpty(), "Unbalanced terrain transforms: " + state);
             require(capture.vertices > 0, "No locally lit terrain vertices: " + state);
+            if (block instanceof MonopterosBlock) {
+                require(capture.domeInside > 0 && capture.domeOutside > 0, "Missing one face of the hollow dome: " + state);
+            }
             if (basin != null) {
                 require(capture.highest >= basin.layout(state).plinth().connectionY(), "Missing fountain bowls: " + state);
                 if (capture.highest > 2.5) tallStacks++;
@@ -162,6 +166,12 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
                     case "getFluidState" -> ORIGIN.equals(args[0]) ? state.getFluidState() : Fluids.EMPTY.getDefaultState();
                     case "getLightLevel" -> {
                         BlockPos pos = (BlockPos) args[1];
+                        if (args[0] == LightType.BLOCK && state.getBlock() instanceof MonopterosBlock) {
+                            // Give each side a uniform but different light level, so any cross-shell blend is visible.
+                            boolean inside = MonopterosSurfaceLighting.insideSample(state.get(MonopterosBlock.DIAMETER),
+                                    pos.getX() - ORIGIN.getX(), pos.getY() - ORIGIN.getY(), pos.getZ() - ORIGIN.getZ());
+                            yield inside ? 12 : 3;
+                        }
                         yield args[0] == LightType.BLOCK
                                 ? 7 + pos.getX() - ORIGIN.getX() + pos.getZ() - ORIGIN.getZ()
                                 : 4 + pos.getY() - ORIGIN.getY();
@@ -279,6 +289,7 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
         private MeshBuilder pending = renderer.meshBuilder();
         private long vertices;
         private int emissiveFaces;
+        private int domeInside, domeOutside;
         private double highest, furthest;
         private final RenderContext context = (RenderContext) Proxy.newProxyInstance(RenderContext.class.getClassLoader(),
                 new Class<?>[]{RenderContext.class}, (proxy, method, args) -> switch (method.getName()) {
@@ -306,10 +317,18 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
                     emissiveFaces++;
                     return;
                 }
+                int domeBlock = -1;
+                if (state.getBlock() instanceof MonopterosBlock) {
+                    require(ShaderTerrainNormalBridge.preservesBlockLight(quad.tag()), "Missing dome-light marker");
+                    var side = MonopterosSurfaceLighting.surface(state.get(MonopterosBlock.DIAMETER), quad);
+                    if (side == MonopterosSurfaceLighting.Side.INSIDE) domeInside++;
+                    else domeOutside++;
+                    domeBlock = side == MonopterosSurfaceLighting.Side.INSIDE ? 192 : 48;
+                }
                 for (int vertex = 0; vertex < 4; vertex++) {
                     float x = quad.x(vertex), y = quad.y(vertex), z = quad.z(vertex);
-                    // Interpolation is exact for linear fields, giving an independent expected result.
-                    int block = Math.round((6 + x + z) * 16);
+                    // The usual interpolation is exact for linear fields. Dome block light is uniform on each side.
+                    int block = domeBlock >= 0 ? domeBlock : Math.round((6 + x + z) * 16);
                     int sky = Math.round((3.5F + y) * 16);
                     int actual = quad.lightmap(vertex);
                     if (Math.abs((actual & 0xffff) - block) > 1 || Math.abs((actual >>> 16) - sky) > 1) {

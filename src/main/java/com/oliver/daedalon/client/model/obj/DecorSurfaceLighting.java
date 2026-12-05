@@ -18,6 +18,7 @@ import java.util.function.ToIntBiFunction;
 public final class DecorSurfaceLighting implements RenderContext.QuadTransform, AutoCloseable {
     private static final ThreadLocal<DecorSurfaceLighting> THREAD_CACHE =
             ThreadLocal.withInitial(DecorSurfaceLighting::new);
+    private static final ThreadLocal<int[]> SAMPLED_BLOCK_CHANNEL = ThreadLocal.withInitial(() -> new int[4]);
     // All current sizes fit this cache, including an 8m roof and a stacked fountain.
     private static final int CACHE_RADIUS = 8;
     private static final int CACHE_DIAMETER = 2 * CACHE_RADIUS;
@@ -31,6 +32,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     private DecorSurfaceLighting nested;
     private BlockRenderView world;
     private MonopterosBlock.Diameter dome;
+    private boolean preserveBlockLight;
     private ToIntBiFunction<LightType, BlockPos> readLight;
     private int originX, originY, originZ;
     private int stamp;
@@ -43,6 +45,15 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     }
 
     public static DecorSurfaceLighting acquire(BlockRenderView world, BlockPos pos) {
+        return acquire(world, pos, false);
+    }
+
+    /** The renderer must retain local samples when adjacent blocks share one surface. */
+    public static DecorSurfaceLighting acquirePreservingBlockLight(BlockRenderView world, BlockPos pos) {
+        return acquire(world, pos, true);
+    }
+
+    private static DecorSurfaceLighting acquire(BlockRenderView world, BlockPos pos, boolean preserveBlockLight) {
         DecorSurfaceLighting lighting = THREAD_CACHE.get();
         while (lighting.world != null) {
             if (lighting.nested == null) lighting.nested = new DecorSurfaceLighting();
@@ -51,6 +62,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         var state = world.getBlockState(pos);
         lighting.world = world;
         lighting.dome = state.getBlock() instanceof MonopterosBlock ? state.get(MonopterosBlock.DIAMETER) : null;
+        lighting.preserveBlockLight = preserveBlockLight;
         lighting.start(pos);
         return lighting;
     }
@@ -85,15 +97,16 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     public void close() {
         world = null;
         dome = null;
+        preserveBlockLight = false;
     }
 
     @Override
     public boolean transform(MutableQuadView quad) {
         if (quad.material().emissive()) return true;
         Side side = Side.ALL;
-        if (dome != null && ShaderTerrainNormalBridge.isObjQuad(quad.tag())) {
-            side = MonopterosSurfaceLighting.surface(dome, quad);
-            quad.tag(ShaderTerrainNormalBridge.markMonopterosObjQuad(quad.tag()));
+        if ((dome != null || preserveBlockLight) && ShaderTerrainNormalBridge.isObjQuad(quad.tag())) {
+            if (dome != null) side = MonopterosSurfaceLighting.surface(dome, quad);
+            quad.tag(ShaderTerrainNormalBridge.markSampledBlockLightObjQuad(quad.tag()));
         }
         float lastX = Float.NaN, lastY = Float.NaN, lastZ = Float.NaN;
         int local = 0;
@@ -178,6 +191,18 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     public static int brighter(int nativeLight, int localLight) {
         return Math.max(nativeLight & 0xFFFF, localLight & 0xFFFF)
                 | Math.max(nativeLight & 0xFFFF0000, localLight & 0xFFFF0000);
+    }
+
+    public static void saveBlockChannel(MutableQuadView quad) {
+        if (!ShaderTerrainNormalBridge.preservesBlockLight(quad.tag())) return;
+        int[] channels = SAMPLED_BLOCK_CHANNEL.get();
+        for (int i = 0; i < 4; i++) channels[i] = quad.lightmap(i) & 0xFFFF;
+    }
+
+    public static void restoreBlockChannel(MutableQuadView quad) {
+        if (!ShaderTerrainNormalBridge.preservesBlockLight(quad.tag())) return;
+        int[] channels = SAMPLED_BLOCK_CHANNEL.get();
+        for (int i = 0; i < 4; i++) quad.lightmap(i, (quad.lightmap(i) & 0xFFFF0000) | channels[i]);
     }
 
     public int lightAt(float x, float y, float z) {

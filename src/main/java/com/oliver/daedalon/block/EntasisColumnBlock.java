@@ -23,7 +23,11 @@ public final class EntasisColumnBlock extends Block {
             EntasisProfile.MOULDING_TOP, 0.5, 0.75, 1};
     public static final IntProperty SLICE = IntProperty.of("slice", EntasisProfile.STRAIGHT, EntasisProfile.MAX_SLICE);
     public static final BooleanProperty BASE = BooleanProperty.of("base");
-    private static final VoxelShape[][] SHAPES = createShapes();
+    private static final VoxelShape PLINTH = box(EntasisProfile.PLINTH_HALF_WIDTH, EntasisProfile.PLINTH_HALF_WIDTH,
+            0, EntasisProfile.PLINTH_HEIGHT);
+    private static final VoxelShape SHAFT_COLLISION = roundBand(EntasisProfile.FULL_RADIUS, 0, 1);
+    private static final VoxelShape BASE_COLLISION = VoxelShapes.union(SHAFT_COLLISION, PLINTH);
+    private static final VoxelShape[][] OUTLINES = createOutlines();
 
     public EntasisColumnBlock(Settings settings) {
         super(settings);
@@ -111,12 +115,13 @@ public final class EntasisColumnBlock extends Block {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[state.get(BASE) ? 1 : 0][state.get(SLICE)];
+        return OUTLINES[state.get(BASE) ? 1 : 0][state.get(SLICE)];
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return getOutlineShape(state, world, pos, context);
+        // Constant width between blocks keeps the visible taper from becoming a staircase.
+        return state.get(BASE) ? BASE_COLLISION : SHAFT_COLLISION;
     }
 
     @Override
@@ -124,19 +129,17 @@ public final class EntasisColumnBlock extends Block {
         return VoxelShapes.empty();
     }
 
-    private static VoxelShape[][] createShapes() {
+    private static VoxelShape[][] createOutlines() {
         VoxelShape[][] shapes = new VoxelShape[2][EntasisProfile.MAX_SLICE + 1];
         for (int slice = EntasisProfile.STRAIGHT; slice <= EntasisProfile.MAX_SLICE; slice++) {
-            shapes[0][slice] = shaftShape(slice, false);
-            shapes[1][slice] = shaftShape(slice, true);
+            shapes[0][slice] = shaftOutline(slice, false);
+            shapes[1][slice] = shaftOutline(slice, true);
         }
         return shapes;
     }
 
-    private static VoxelShape shaftShape(int slice, boolean base) {
-        VoxelShape shape = base
-                ? box(EntasisProfile.PLINTH_HALF_WIDTH, EntasisProfile.PLINTH_HALF_WIDTH, 0, EntasisProfile.PLINTH_HEIGHT)
-                : VoxelShapes.empty();
+    private static VoxelShape shaftOutline(int slice, boolean base) {
+        VoxelShape shape = base ? PLINTH : VoxelShapes.empty();
         double[] heights = base ? BASE_HEIGHTS : SHAFT_HEIGHTS;
         for (int band = 1; band < heights.length; band++) {
             double bottom = heights[band - 1];
@@ -144,12 +147,14 @@ public final class EntasisColumnBlock extends Block {
             double middle = (bottom + top) * 0.5;
             double radius = EntasisProfile.radius(slice, middle);
             if (base) radius = Math.max(radius, EntasisProfile.baseRadius(middle));
-            // Three intersecting cuboids approximate the round contour without
-            // a collision cuboid for each reed.
-            shape = VoxelShapes.union(shape, box(radius * 0.5, radius, bottom, top),
-                    box(radius * 0.85, radius * 0.85, bottom, top), box(radius, radius * 0.5, bottom, top));
+            shape = VoxelShapes.union(shape, roundBand(radius, bottom, top));
         }
         return shape;
+    }
+
+    private static VoxelShape roundBand(double radius, double bottom, double top) {
+        return VoxelShapes.union(box(radius * 0.5, radius, bottom, top),
+                box(radius * 0.85, radius * 0.85, bottom, top), box(radius, radius * 0.5, bottom, top));
     }
 
     private static VoxelShape box(double halfX, double halfZ, double bottom, double top) {

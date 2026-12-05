@@ -2,14 +2,11 @@ package com.oliver.daedalon.client.model.obj;
 
 import com.oliver.daedalon.block.MonopterosBlock.Diameter;
 import com.oliver.daedalon.block.MonopterosLightOcclusion;
-import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadView;
 
 /** Keeps the two visible faces of the thin roof on their respective sides of the light barrier. */
-public final class MonopterosSurfaceLighting {
+final class MonopterosSurfaceLighting {
     enum Side { ALL, INSIDE, OUTSIDE }
-
-    private static final ThreadLocal<int[]> BLOCK_LIGHT = ThreadLocal.withInitial(() -> new int[4]);
 
     private MonopterosSurfaceLighting() { }
 
@@ -32,17 +29,5 @@ public final class MonopterosSurfaceLighting {
     static boolean insideSample(Diameter diameter, int x, int y, int z) {
         // The cavity is open under the eave. Interior vertices may sample air just below it.
         return MonopterosLightOcclusion.inside(diameter, x + .5, Math.max(0, y + .5), z + .5);
-    }
-
-    public static void saveBlockChannel(MutableQuadView quad) {
-        if (!ShaderTerrainNormalBridge.isMonopterosObjQuad(quad.tag())) return;
-        int[] channels = BLOCK_LIGHT.get();
-        for (int i = 0; i < 4; i++) channels[i] = quad.lightmap(i) & 0xFFFF;
-    }
-
-    public static void restoreBlockChannel(MutableQuadView quad) {
-        if (!ShaderTerrainNormalBridge.isMonopterosObjQuad(quad.tag())) return;
-        int[] channels = BLOCK_LIGHT.get();
-        for (int i = 0; i < 4; i++) quad.lightmap(i, (quad.lightmap(i) & 0xFFFF0000) | channels[i]);
     }
 }
