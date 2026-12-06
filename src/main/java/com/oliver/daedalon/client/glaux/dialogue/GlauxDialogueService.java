@@ -80,6 +80,8 @@ public final class GlauxDialogueService implements AutoCloseable {
     private static final Pattern RUDE = Pattern.compile("\\b(?:fuck\\s+(?:you|off)|you(?:'re| are)?\\s+(?:a |an )?(?:fucking )?(?:idiot|stupid|useless|arsehole|asshole)|stupid\\s+(?:owl|glaux))\\b");
     private static final Pattern SWEAR = Pattern.compile("\\b(?:fuck(?:ing|ed|ers?|s)?|(?:bull)?shit(?:ty|ting|s)?|bloody|damn(?:ed)?|hell|arsehole|asshole|bollocks|wanker|twat|cunt|piss(?:ed|ing)?|bitch)\\b");
     private static final Pattern USEFUL = Pattern.compile("\\b(?:how|what|why|which|where|can i|could i|do i|help me)\\b[\\s\\S]*", Pattern.CASE_INSENSITIVE);
+    private static final String RECALC_WORDS = "re-?calc|recac|recal|reclac|recacl";
+    private static final Pattern COMMAND_WORDS = Pattern.compile("\\b(?:erydon|eryond|swap(?:ping)?|" + RECALC_WORDS + "|showcase|undolast)\\b");
     private final ExecutorService worker;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final LongSupplier clock;
@@ -138,6 +140,7 @@ public final class GlauxDialogueService implements AutoCloseable {
         if (result == null && heldQuestion(n)) result = heldReply(raw, s, c);
         if (result == null && c.held.known && matches(n, "\\b(?:this|that|held)\\b") && matches(n, "\\b(?:which mod|from daedalon|from erydon|from another mod|what mod)\\b")) result = heldReply(raw, s, c);
         if (result == null && isInstalledQuestion(n)) result = installed(raw, n, c);
+        if (result == null) result = erydonCommands(raw, n, s, e);
         if (result == null) result = collection(raw, n, s, c, e);
         if (result == null && matches(n, "\\b(?:simpler|more simply|without jargon|less jargon|explain that|explain the last|last part)\\b")) result = simplify(raw, s, e);
         if (result == null && matches(n, "\\b(?:next step|what next|add next|do next)\\b")) result = s.lastEntry != null && !text(s.lastEntry, "nextStep").isEmpty() ? output(text(s.lastEntry, "nextStep"), Route.ANSWER, "next_step", s.lastQuestion) : local(e, "next_step", raw);
@@ -163,7 +166,8 @@ public final class GlauxDialogueService implements AutoCloseable {
         if (own && matches(n, "\\b(?:start|resume|again|can look|may look|look around|keep an eye)\\b") && matches(n, "\\b(?:look|watch|move|attention|attentive)\\w*\\b") && !matches(n, "\\b(?:not|don t|do not|stop|stay still|motionless)\\b")) { s.attentive = true; return gesture(local(e, "attention_on", raw), Gesture.ATTENTIVE); }
         if (own && matches(n, "\\b(?:height|tall|taller|shorter|metres?|meters?|size|resize|bigger|smaller|shrink|enlarge)\\b") && !matches(n, "\\b(?:not|don t|do not)\\b.{0,20}\\b(?:size|bigger|smaller|resize)\\b")) return local(e, "fixed_height", raw);
         if (c.held.known && c.held.family.equals("glaux") && matches(n, "\\b(?:this|it|owl|glaux)\\b") && matches(n, "\\b(?:height|size|resize|bigger|smaller|shrink|enlarge)\\b")) return local(e, "fixed_height", raw);
-        if (own && matches(n, "\\b(?:color|colour|texture|material|finish|paint|bronze|silver|gold|copper|pewter|stone|white)\\b") && !matches(n, "\\b(?:pack|background|interface|menu|build)\\b")) return local(e, "bronze_only", raw);
+        if (own && matches(n, "\\b(?:color|colour|texture|material|finish|paint|bronze|silver|gold|copper|pewter|stone|white)\\b")
+                && !matches(n, "\\b(?:pack|background|interface|menu|build)\\b|\\b(?:erydon s? swap|swap command|swap overlay|swap metal)\\b")) return local(e, "bronze_only", raw);
         if (matches(n, "\\b(?:stop|don t|do not) (?:keep )?(?:suggesting|recommend(?:ing)?|promot(?:ing|e))\\b|\\bi (?:don t|do not) want (?:any )?(?:new|extra|more|another|additional) (?:mods?|packs?|textures?)\\b")) { s.discoveryDeclined = true; return output("Certainly. We can use your current setup. I will leave extra mods and packs out of this session unless you ask for them.", Route.ANSWER, "stay_local", raw); }
         if (matches(n, "\\b(?:keep|stop|less|minimum|enough|no|without|avoid)\\b.*\\b(?:teasing|banter|jokes)\\b|\\bjust (?:need|want) (?:a )?(?:clear|plain) answer\\b")) { s.teasing = false; return output("Of course. I’ll keep the replies plain and useful.", Route.ANSWER, "tone_banter", raw); }
         if (matches(n, "^(?:bye|goodbye|see you|thanks that s all|that s all|i m off|i am off|see you later)(?: for now| thanks)?$")) return gesture(local(e, "goodbye", raw), Gesture.GOODBYE);
@@ -214,6 +218,75 @@ public final class GlauxDialogueService implements AutoCloseable {
             case "confirm_daedalon" -> { if (selected.value.equals("yes")) { s.subjectProduct = "daedalon"; yield controls(origin, norm(origin), s, c, e, q.intent); } yield handoff(origin, s, "That object needs its own controls. I can take the exact enquiry to my study rather than apply Daedalon’s settings to it."); }
             default -> unknown(origin, s);
         };
+    }
+
+    private Output erydonCommands(String raw, String n, Session s, Engine e) {
+        boolean continued = s.lastIntent.startsWith("erydon_");
+        if (!continued && !COMMAND_WORDS.matcher(n).find()) return null;
+        boolean erydon = matches(n, "\\b(?:erydon|eryond)\\b");
+        boolean command = matches(n, "\\bcommands?\\b");
+        boolean swap = affirmed(raw, "swap(?:ping)?");
+        boolean recalc = affirmed(raw, RECALC_WORDS) || erydon && affirmed(raw, "recalculate");
+        boolean showcase = affirmed(raw, "showcase");
+        boolean undoLast = matches(n, "\\bundolast\\b");
+        boolean otherTool = matches(n, "\\b(?:world ?edit|axiom|vanilla)\\b");
+        boolean slash = matches(raw, "(?i)(?:^|\\s)/(?:erydon|" + RECALC_WORDS + ")\\b");
+        boolean usesSelection = matches(n, "\\b(?:use|read|take|work with)\\b.{0,48}\\bselection\\b");
+        boolean commandFollowup = continued && (!otherTool || usesSelection)
+                && matches(n, "^(?:and\\b|what about\\b|how about\\b|(?:can|could|does|do|will|would|is|why|how|which|what)\\b.{0,65}\\b(?:it|this|that|i)\\b|(?:box|chunk|radius|selection|overlay|metal|finish|undo|cancel|permissions?|examples?|syntax)(?: please)?$)");
+        if (otherTool && !erydon && !slash && !recalc && !commandFollowup) return null;
+
+        String topic = "";
+        if ((swap ? 1 : 0) + (recalc ? 1 : 0) + (showcase ? 1 : 0) > 1)
+            return local(e, "erydon_commands", raw);
+        if (recalc) topic = "recalc";
+        else if (swap && (erydon || command || n.equals("swap") || s.lastIntent.startsWith("erydon_swap")
+                || matches(n, "\\b(?:aganite|latmion|metal overlay|bronze to silver|silver to bronze)\\b|^(?:(?:what is|explain|how do (?:i|you)(?: use)?|show me how to use)(?: the)? swap|swap help)$"))) topic = "swap";
+        else if (showcase && (erydon || command || n.equals("showcase") || s.lastIntent.startsWith("erydon_showcase"))) topic = "showcase";
+        else if (undoLast || erydon && matches(n, "\\bundo\\b")) topic = "swap";
+
+        // Reuse the last command for short follow-ups with a recognizable subject.
+        boolean followup = topic.isEmpty() && commandFollowup;
+        if (followup) {
+            for (String prior : List.of("swap", "recalc", "showcase")) {
+                if (s.lastIntent.startsWith("erydon_" + prior)) { topic = prior; break; }
+            }
+        }
+        String origin = followup ? s.lastQuestion : raw;
+        boolean permission = matches(n, "\\b(?:permissions?|op|operator|admin|cheats|tab completion|unknown command)\\b|\\b(?:doesn t|does not|won t|not) (?:show|appear)\\b");
+        if (permission && (!topic.isEmpty() || erydon && command || followup)) {
+            Output note = local(e, "erydon_command_permissions", origin);
+            String intent = topic.isEmpty() ? "erydon_commands" : "erydon_" + topic;
+            return new Output(note.text, note.route, note.choices, note.gesture, intent, origin, note.entry);
+        }
+
+        String detail = switch (topic) {
+            case "swap" -> {
+                if (undoLast || matches(n, "\\b(?:undo|roll back|rollback|revert)\\b")) yield "_undo";
+                boolean metal = matches(n, "\\b(?:metal|overlay|bronze to silver|silver to bronze)\\b");
+                if (metal || followup && s.lastIntent.startsWith("erydon_swap_metal")) {
+                    if (matches(n, "\\b(?:box|corners?|selection|coordinates|chunk)\\b")) yield "_metal_area";
+                    if (metal || matches(n, "\\b(?:radius|examples?|syntax)\\b")) yield "_metal";
+                }
+                if (matches(n, "\\b(?:box|corners?|selection|rectang\\w*|coordinates)\\b")) yield "_box";
+                if (matches(n, "\\b(?:finish|aged|polished|honed|ganosis)\\b")) yield "_finish";
+                if (matches(n, "\\bchunk\\b")) yield "_chunk";
+                yield "";
+            }
+            case "recalc" -> {
+                if (matches(n, "\\b(?:cancel|stop|undo|revert|queue\\w*)\\b")) yield "_cancel";
+                if (matches(n, "\\b(?:box|corners?|selection|chunk|radius|limits?|range|area|default|how far)\\b")) yield "_scope";
+                if (matches(n, "\\b(?:skipp\\w*|unloaded|manual|locks?|didn t fix|did not fix)\\b")) yield "_skipped";
+                yield "";
+            }
+            case "showcase" -> matches(n, "\\b(?:undo|erase|clear|replace|delet\\w*)\\b") ? "_area" : "";
+            default -> "";
+        };
+        if (!topic.isEmpty() && (!followup || !detail.isEmpty() || matches(n, "\\b(?:examples?|syntax|what does it (?:do|fix)|how (?:do i use it|does it work))\\b")
+                || topic.equals("swap") && matches(n, "\\b(?:shapes?|orientation|facing|properties|settings)\\b")))
+            return local(e, "erydon_" + topic + detail, origin);
+        if (erydon && (command || slash || matches(n, "^erydon help$"))) return local(e, "erydon_commands", raw);
+        return null;
     }
 
     private Output collection(String raw, String n, Session s, Context c, Engine e) {
@@ -614,7 +687,17 @@ public final class GlauxDialogueService implements AutoCloseable {
     private static JsonArray array(JsonObject object, String field, String child) { JsonObject parent = object == null ? null : object.getAsJsonObject(field); return parent != null && parent.has(child) ? parent.getAsJsonArray(child) : new JsonArray(); }
 
     private record Engine(GlauxIntentModel model, Map<String, JsonObject> cards, JsonObject controls, JsonObject knowledge, JsonObject products, JsonObject styles) {
-        static Engine load() throws IOException { JsonObject library = read("answers.json"), knowledge = read("collection.json"); Map<String, JsonObject> cards = new LinkedHashMap<>(); for (JsonElement item : library.getAsJsonArray("entries")) { JsonObject card = item.getAsJsonObject(); cards.put(text(card, "id"), card); } return new Engine(GlauxIntentModel.load(), Map.copyOf(cards), library.getAsJsonObject("controlsBySubject"), knowledge, knowledge.getAsJsonObject("products"), knowledge.getAsJsonObject("stylePrimers")); }
+        static Engine load() throws IOException {
+            JsonObject library = read("answers.json"), knowledge = read("collection.json");
+            Map<String, JsonObject> cards = new LinkedHashMap<>();
+            for (JsonObject notes : List.of(library, read("erydon-commands.json"))) {
+                for (JsonElement item : notes.getAsJsonArray("entries")) {
+                    JsonObject card = item.getAsJsonObject();
+                    cards.put(text(card, "id"), card);
+                }
+            }
+            return new Engine(GlauxIntentModel.load(), Map.copyOf(cards), library.getAsJsonObject("controlsBySubject"), knowledge, knowledge.getAsJsonObject("products"), knowledge.getAsJsonObject("stylePrimers"));
+        }
         static JsonObject read(String name) throws IOException { try (InputStream raw = GlauxDialogueService.class.getResourceAsStream("/assets/daedalon/glaux/brain/" + name)) { if (raw == null) throw new IOException("Glaux notes resource missing"); try (InputStreamReader reader = new InputStreamReader(raw, StandardCharsets.UTF_8)) { return JsonParser.parseReader(reader).getAsJsonObject(); } } }
     }
 }

@@ -24,6 +24,65 @@ class GlauxDialogueServiceTest {
     @AfterAll static void close() { service.close(); }
     private static GlauxDialogueService.Reply ask(String text, GlauxDialogueService.Session session, GlauxDialogueService.Context context) { return service.respond(text, session, context).join(); }
 
+    @Test void erydonCommandsHaveVerifiedExamplesAndRecognizeRecalcMisspellings() {
+        for (String spelling : List.of("recac", "/recalc", "reclac", "re-calc")) {
+            var reply = ask("What does " + spelling + " do?", service.createSession(), UNKNOWN);
+            assertEquals(ANSWER, reply.route(), spelling);
+            assertTrue(reply.text().contains("/erydon recalc radius 8"), reply.text());
+        }
+        var commands = ask("What are Erydon's commands, like swap and recac?", service.createSession(), UNKNOWN);
+        assertEquals(ANSWER, commands.route());
+        for (String name : List.of("Swap", "Recalc", "Showcase")) assertTrue(commands.text().contains(name));
+    }
+
+    @Test void swapFollowupsCoverSelectionsPermissionsAndUndo() {
+        var session = service.createSession();
+        String question = "How do I use swap?";
+        var swap = ask(question, session, UNKNOWN);
+        assertEquals(ANSWER, swap.route());
+        assertTrue(swap.text().contains("/erydon swap radius \"Aganite Family\" \"Latmion Family\" 8"));
+        var selection = ask("Can I use my WorldEdit selection?", session, UNKNOWN);
+        assertTrue(selection.text().contains("/erydon swap box"));
+        assertEquals(question, selection.exactQuestionForWebsite());
+        assertTrue(ask("Do I need to be an op?", session, UNKNOWN).text().contains("permission level 2"));
+        var undo = ask("Can I undo it?", session, UNKNOWN);
+        assertEquals(ANSWER, undo.route());
+        assertTrue(undo.text().contains("/erydon swap undolast"));
+    }
+
+    @Test void recalcScopesAndCancellationDifferFromSwap() {
+        var session = service.createSession();
+        ask("/erydon recalc", session, UNKNOWN);
+        var selection = ask("What about a box?", session, UNKNOWN);
+        assertTrue(selection.text().contains("no box mode"));
+        assertTrue(selection.text().contains("/erydon recalc chunk"));
+        var undo = ask("Can I undo this?", session, UNKNOWN);
+        assertTrue(undo.text().contains("/erydon recalc cancel"));
+        assertTrue(undo.text().contains("repairs it already applied remain"));
+        assertFalse(undo.text().contains("/erydon swap undolast"));
+    }
+
+    @Test void commandHelpDistinguishesOverlayFinishesAndShowcase() {
+        var session = service.createSession();
+        var metal = ask("Glaux, can the swap command change bronze to silver?", session, UNKNOWN);
+        assertTrue(metal.text().contains("/erydon swap overlay radius bronze silver 8"));
+        assertTrue(ask("What about a box?", session, UNKNOWN).text().contains("/erydon swap overlay box bronze silver"));
+        var finish = ask("How can I swap Aganite from polished to aged?", service.createSession(), UNKNOWN);
+        assertTrue(finish.text().contains("\"Aganite Polished\" \"Aganite Aged\""));
+        var showcase = ask("How does the ERYDON showcase work?", service.createSession(), UNKNOWN);
+        assertTrue(showcase.text().contains("/erydon showcase blocktypes georgian"));
+        assertTrue(showcase.text().contains("confirmation command printed in chat"));
+    }
+
+    @Test void commandHelpDoesNotInterceptOtherToolsOrCarryPastANewTopic() {
+        var session = service.createSession();
+        ask("Explain swap", session, UNKNOWN);
+        var worldEdit = ask("How do I swap blocks in WorldEdit?", session, UNKNOWN);
+        assertFalse(worldEdit.text().contains("/erydon swap"));
+        ask("What is Metrakron for?", session, UNKNOWN);
+        assertFalse(ask("Can I undo it?", session, UNKNOWN).text().contains("/erydon swap undolast"));
+    }
+
     @Test void toolThenObjectChoicesRetainOriginalOperation() {
         var s = service.createSession(); String original = "How do I rotate this?";
         var first = ask(original, s, UNKNOWN); assertEquals(CLARIFY, first.route()); assertEquals(3, first.choices().size()); assertTrue(first.choices().get(2).contains("WorldEdit"));
