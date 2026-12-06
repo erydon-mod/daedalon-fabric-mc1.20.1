@@ -27,7 +27,6 @@
     "client.PropertyPickInvoker",
     "client.conquest.ConquestFamilyPickMixin",
     "client.PropertyPickKeyboardMixin",
-    "client.PropertyPickMouseMixin",
     "client.CreativePickMixin",
     "client.StoneFinishResourceManagerMixin",
     "client.BlockItemSearchMixin",

@@ -20,7 +20,7 @@ final class CapitalTexturePipelineTest {
         Sprite sprite = spriteSentinel();
         var material = materialTransform(sprite);
         for (var support : CapitalTransition.values()) {
-            if (support == CapitalTransition.NONE) continue;
+            if (support == CapitalTransition.NONE || support.isPilaster()) continue;
             for (var size : CapitalBlock.Size.values()) {
                 double[][][] rings = CapitalTransitionMesh.rings(support, size);
                 for (int i = 0; i < rings[0].length; i++) {

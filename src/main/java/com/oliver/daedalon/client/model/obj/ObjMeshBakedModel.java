@@ -636,7 +636,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             MonopterosRenderBounds.mark(pos, LARGE_LOUTERION_BOUNDS);
         }
         if (capitalWorldMesh != null && state.getBlock() instanceof CapitalBlock capital
-                && state.get(CapitalBlock.SUPPORT) != com.oliver.daedalon.block.CapitalTransition.NONE) {
+                && CapitalBlock.geometrySupport(state) != com.oliver.daedalon.block.CapitalTransition.NONE) {
             MonopterosRenderBounds.mark(pos, capital.renderedBounds(state));
             // The fitted carving and collar share physical tile coordinates. This cache
             // belongs to the shared source mesh, never to a material or world position.
@@ -682,7 +682,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         }
 
         if (state.getBlock() instanceof CapitalBlock
-                && state.get(CapitalBlock.SUPPORT) != com.oliver.daedalon.block.CapitalTransition.NONE) {
+                && CapitalBlock.geometrySupport(state) != com.oliver.daedalon.block.CapitalTransition.NONE) {
             // The collar resolves its own owner-cell world phase, independently of the carving's existing UVs.
             context.pushTransform(worldTextureTransforms[0]);
             try { CapitalTransitionMesh.emit(state.get(CapitalBlock.SUPPORT), state.get(CapitalBlock.SIZE), pos, context); }

@@ -83,13 +83,12 @@ final class CapitalWorldMeshTest {
         assertEquals(0, floatAreaSquared(a, b, c));
     }
 
-    @Test void cacheStartsEmptyAndHasOnlyFortySupportSizeOrientationSlots() throws Exception {
+    @Test void cacheStartsEmptyAndHasOneSlotPerSupportSizeOrientation() throws Exception {
         Mesh source = (Mesh) Proxy.newProxyInstance(Mesh.class.getClassLoader(), new Class<?>[]{Mesh.class},
                 (proxy, method, args) -> { throw new AssertionError("Constructor must not traverse or copy the source mesh"); });
         CapitalWorldMesh cache = new CapitalWorldMesh(source);
         assertEquals(0, cache.cachedVariantCount());
         var field = CapitalWorldMesh.class.getDeclaredField("variants"); field.setAccessible(true);
-        assertEquals(40, ((AtomicReferenceArray<?>) field.get(cache)).length());
         assertEquals(CapitalTransition.values().length * CapitalBlock.Size.values().length
                 * CapitalOrientation.values().length, ((AtomicReferenceArray<?>) field.get(cache)).length());
     }
@@ -171,7 +170,7 @@ final class CapitalWorldMeshTest {
         report.put("all_48_variant_estimated_vertex_bytes", totalQuads * 144);
         report.put("discarded_area", discardedArea);
         report.put("source_surface_area", originalArea);
-        report.put("cache_policy", "At most forty lazy support/size/orientation variants per shared source geometry; no material or position keys");
+        report.put("cache_policy", "Lazy support/size/orientation variants per shared source geometry; no material or position keys");
         String name = reference ? "capital-world-mesh-reference-audit.json" : "capital-world-mesh-audit.json";
         Path output = Path.of("build/reports/prepublication", name);
         Files.createDirectories(output.getParent());

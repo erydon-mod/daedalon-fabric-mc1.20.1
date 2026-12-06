@@ -33,6 +33,10 @@ final class CapitalTransitionMesh {
         int width = key.size == CapitalBlock.Size.DOUBLE ? 2 : 1;
         var builders = new net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder[width * width];
         for (int i = 0; i < builders.length; i++) builders[i] = RendererAccess.INSTANCE.getRenderer().meshBuilder();
+        if (key.transition.isPilaster()) {
+            if (width == 1) pilaster(builders,key.transition.pilasterFacing());
+            return java.util.Arrays.stream(builders).map(net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder::build).toArray(Mesh[]::new);
+        }
         double[][][] rings = rings(key.transition, key.size);
         int count = rings[0].length;
         double centre = key.size == CapitalBlock.Size.DOUBLE ? 1 : 0.5;
@@ -61,8 +65,17 @@ final class CapitalTransitionMesh {
         return transition.rings(size);
     }
 
+    static void pilaster(net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder[] builders, Direction mount) {
+        com.oliver.daedalon.block.CapitalPilaster.triangles(mount,(a,b,c)->face(builders,1,a,b,c,c,mount));
+    }
+
     private static void face(net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder[] builders, int width,
                              double[] a, double[] b, double[] c, double[] d) {
+        face(builders,width,a,b,c,d,null);
+    }
+
+    private static void face(net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder[] builders, int width,
+                             double[] a, double[] b, double[] c, double[] d, Direction mount) {
         if (c != d) {
             // Shaft flutes make the loft non-planar. Give each triangle its own correct terrain normal.
             face(builders, width, a, b, c, c);
@@ -79,6 +92,14 @@ final class CapitalTransitionMesh {
                 ? (ny >= 0 ? Direction.UP : Direction.DOWN)
                 : Math.abs(nx) >= Math.abs(nz) ? (nx >= 0 ? Direction.EAST : Direction.WEST)
                 : (nz >= 0 ? Direction.SOUTH : Direction.NORTH);
+        if (mount!=null) {
+            var pts=java.util.stream.Stream.of(a,b,c).map(p->CapitalWorldMesh.Vertex.point(p[0],p[1],p[2])).toList();
+            for(var patch:CapitalWorldMesh.splitTriangle(pts.get(0),pts.get(1),pts.get(2),
+                    .5-.5*mount.getOffsetX(),.5-.5*mount.getOffsetZ()))
+                emitPatch(builders,width,patch.projection(),patch.vertices().stream().map(v->v.point()).toList(),
+                        nx,ny,nz,direction);
+            return;
+        }
         Direction horizontal = CapitalProjection.genuineHorizontal(a, b, c);
         if (horizontal != null) {
             emitPatch(builders, width, horizontal, java.util.List.of(a, b, c), nx, ny, nz, direction);

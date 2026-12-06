@@ -21,6 +21,7 @@ public final class LargeColumnFixture implements ModInitializer {
     public static final EnumProperty<Capital> CAPITAL = EnumProperty.of("capital", Capital.class);
     public static Block BLOCK;
     public static Block SQUARE;
+    public static Block PILASTER;
     public static Block GOTHIC;
 
     @Override public void onInitialize() {
@@ -31,13 +32,20 @@ public final class LargeColumnFixture implements ModInitializer {
                         builder.add(X, Z, SECTION);
                     }
                 });
+        PILASTER = Registry.register(Registries.BLOCK, new Identifier("erydon", "test_column_circular_pilaster"),
+                new FixtureColumn() {
+                    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+                        super.appendProperties(builder);
+                        builder.add(net.minecraft.state.property.Properties.HORIZONTAL_FACING);
+                    }
+                });
         SQUARE = Registry.register(Registries.BLOCK, new Identifier("erydon", "test_column_square"),
                 new FixtureColumn());
         GOTHIC = Registry.register(Registries.BLOCK, new Identifier("erydon", "test_column_gothic"),
                 new FixtureColumn());
     }
 
-    private static final class FixtureColumn extends Block {
+    private static class FixtureColumn extends Block {
         private FixtureColumn() {
             super(AbstractBlock.Settings.create().strength(1.5F));
             setDefaultState(getDefaultState().with(PART, Part.CAPITAL).with(CAPITAL, Capital.GEORGIAN));

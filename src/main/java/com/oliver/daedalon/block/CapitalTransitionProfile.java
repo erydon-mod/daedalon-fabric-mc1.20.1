@@ -37,6 +37,8 @@ public final class CapitalTransitionProfile {
             case GOTHIC -> GOTHIC_HEAD;
             case SQUARE_SHAFT, GOTHIC_SHAFT -> Shafts.PROFILES.get(transition.asString()
                     + (size == CapitalBlock.Size.DOUBLE ? "_double" : ""));
+            case PILASTER_NORTH, PILASTER_EAST, PILASTER_SOUTH, PILASTER_WEST ->
+                    throw new IllegalArgumentException("A mounted neck is not a radial loft");
             case NONE -> throw new IllegalArgumentException("An unfitted capital has no collar profile");
         };
     }

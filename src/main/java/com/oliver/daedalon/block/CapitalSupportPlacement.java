@@ -3,6 +3,9 @@ package com.oliver.daedalon.block;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.EnumProperty;
+import net.minecraft.state.property.Properties;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Property;
 import net.minecraft.registry.Registries;
@@ -26,6 +29,7 @@ public final class CapitalSupportPlacement {
         BlockState first = world.getBlockState(anchor.down());
         ColumnSupport column = TRANSITIONS.computeIfAbsent(first.getBlock(), CapitalSupportPlacement::transitionFor);
         CapitalTransition transition = column.transition(first);
+        if (width == 2 && transition.isPilaster()) transition = CapitalTransition.NONE;
         if (transition != CapitalTransition.NONE) {
             for (int x = 0; x < width; x++) for (int z = 0; z < width; z++) {
                 if (x + z > 0) {
@@ -39,18 +43,25 @@ public final class CapitalSupportPlacement {
 
     private static ColumnSupport transitionFor(Block block) {
         Identifier id = Registries.BLOCK.getId(block);
-        CapitalTransition head = !"erydon".equals(id.getNamespace()) ? CapitalTransition.NONE
-                : id.getPath().endsWith("_column_square") ? CapitalTransition.SQUARE
+        if (!"erydon".equals(id.getNamespace())) return new ColumnSupport(CapitalTransition.NONE, null, null, null);
+        CapitalTransition head = id.getPath().endsWith("_column_square") ? CapitalTransition.SQUARE
                 : id.getPath().endsWith("_column_gothic") ? CapitalTransition.GOTHIC : CapitalTransition.NONE;
-        return new ColumnSupport(head, block.getStateManager().getProperty("part"),
-                block.getStateManager().getProperty("capital"));
+        var schema = block.getStateManager();
+        DirectionProperty facing = id.getPath().endsWith("_column_circular_pilaster")
+                && schema.getProperty("facing") instanceof DirectionProperty d
+                && d.getValues().equals(Properties.HORIZONTAL_FACING.getValues()) ? d : null;
+        var part = schema.getProperty("part");
+        // Only a structural discriminator is evidence of a bare non-head part.
+        if (facing != null && !(part instanceof EnumProperty<?> && part.parse("capital").isPresent())) part = null;
+        return new ColumnSupport(head, part, schema.getProperty("capital"), facing);
     }
 
-    private record ColumnSupport(CapitalTransition head, Property<?> part, Property<?> capital) {
+    private record ColumnSupport(CapitalTransition head, Property<?> part, Property<?> capital, DirectionProperty facing) {
         CapitalTransition transition(BlockState state) {
-            if (head == CapitalTransition.NONE) return head;
+            if (head == CapitalTransition.NONE && facing == null) return head;
             boolean shaft = part != null && !"capital".equals(namedValue(state, part))
                     || capital != null && "none".equals(namedValue(state, capital));
+            if (facing != null) return shaft ? CapitalTransition.pilaster(state.get(facing)) : CapitalTransition.NONE;
             return !shaft ? head : head == CapitalTransition.SQUARE
                     ? CapitalTransition.SQUARE_SHAFT : CapitalTransition.GOTHIC_SHAFT;
         }

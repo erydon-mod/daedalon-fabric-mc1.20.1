@@ -24,6 +24,11 @@ final class CapitalFitTest {
             double multiple = size == CapitalBlock.Size.DOUBLE ? 2 : 1;
             for (CapitalTransition support : CapitalTransition.values()) for (CapitalOrientation orientation : CapitalOrientation.values()) {
                 float fit = CapitalFit.scale(style, support, size);
+                if (support.isPilaster()) {
+                    if (size == CapitalBlock.Size.DOUBLE) assertEquals(1, fit);
+                    else assertTrue(fit >= 1 && fit <= CapitalFit.MAX_SCALE);
+                    continue; // The placed, clipped envelope is checked in the structural GameTest.
+                }
                 var box = CapitalFit.bounds(1.317061573, .941511460, orientation, size, fit);
                 assertEquals(multiple, box.maxY, 2e-5, "Capital must meet the same block above");
                 assertEquals(multiple * (1 - fit), box.minY, 2e-5);

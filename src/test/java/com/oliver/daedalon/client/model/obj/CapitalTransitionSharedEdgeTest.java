@@ -28,7 +28,7 @@ final class CapitalTransitionSharedEdgeTest {
         BlockPos anchor = new BlockPos(5, 83, -7);
         var material = WorldTexturePhase.blockSurface();
         for (var support : CapitalTransition.values()) {
-            if (support == CapitalTransition.NONE) continue;
+            if (support == CapitalTransition.NONE || support.isPilaster()) continue;
             for (var size : CapitalBlock.Size.values()) {
                 int width = size == CapitalBlock.Size.DOUBLE ? 2 : 1;
                 var rings = CapitalTransitionMesh.rings(support, size);
@@ -95,7 +95,7 @@ final class CapitalTransitionSharedEdgeTest {
         var planes = new HashSet<Direction>();
         int checked = 0;
         for (var support : CapitalTransition.values()) {
-            if (support == CapitalTransition.NONE) continue;
+            if (support == CapitalTransition.NONE || support.isPilaster()) continue;
             for (var size : CapitalBlock.Size.values()) {
                 double centre = size == CapitalBlock.Size.DOUBLE ? 1 : 0.5;
                 var rim = CapitalTransitionMesh.rings(support, size)[2];
@@ -151,6 +151,40 @@ final class CapitalTransitionSharedEdgeTest {
         assertEquals(5 - (2.0000012F - 2), tinyOverhang.uv[0][1], 1e-6,
                 "The existing Tuscan float overhang must keep its own texture cell without moving vertices");
         assertThrows(IllegalArgumentException.class, () -> CapitalTransitionUvTransform.forCell(anchor, 0, 3, 0));
+    }
+
+    @Test void emittedPilasterCollarRetainsTheFlutedContactAndRoundsAboveIt() throws Exception {
+        var id=new net.minecraft.util.Identifier("daedalon","geometry/capital_pilaster.json");
+        try(var r=MeshTestResources.packaged().getResource(id).orElseThrow().getReader()) {
+            var north=com.google.gson.JsonParser.parseReader(r).getAsJsonObject().getAsJsonArray("north");
+            assertTrue(north.size()>3);
+            int turns=0;
+            for(var d:List.of(Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST)) {
+                var quads=new ArrayList<CapturedQuad>();
+                CapitalTransitionMesh.pilaster(new MeshBuilder[]{builder(quads)},d);
+                for(var row:north) {
+                    double x=row.getAsJsonArray().get(0).getAsDouble(),z=row.getAsJsonArray().get(1).getAsDouble();
+                    for(int i=0;i<turns;i++) { double old=x; x=1-z; z=old; }
+                    final double ex=x,ez=z;
+                    assertTrue(quads.stream().filter(q->java.util.Arrays.stream(q.xyz).anyMatch(v->v[1]>0))
+                            .flatMap(q->java.util.Arrays.stream(q.xyz))
+                            .anyMatch(v->Math.abs(v[0]-ex)<2e-7 && v[1]==0 && Math.abs(v[2]-ez)<2e-7),
+                            "Missing emitted flute vertex "+row+" on "+d);
+                }
+                double cx=.5-.5*d.getOffsetX(), cz=.5-.5*d.getOffsetZ();
+                for (double height : new double[]{1.0/16, 2.0/16}) {
+                    double radius=height==1.0/16?.5:15.0/32;
+                    double[] radii=quads.stream().flatMap(q->java.util.Arrays.stream(q.xyz))
+                            .filter(v->v[1]==height).mapToDouble(v->Math.hypot(v[0]-cx,v[2]-cz)).toArray();
+                    assertTrue(radii.length>16, "Collar ring missing on "+d);
+                    assertTrue(java.util.Arrays.stream(radii).allMatch(value -> value <= radius+2e-7),
+                            "Collar extends past the round profile on "+d);
+                    assertTrue(java.util.Arrays.stream(radii).filter(value -> Math.abs(value-radius)<2e-7).count()>16,
+                            "Missing emitted round moulding vertices on "+d);
+                }
+                turns++;
+            }
+        }
     }
 
     private static MeshBuilder builder(List<CapturedQuad> output) {

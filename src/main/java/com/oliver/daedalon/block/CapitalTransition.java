@@ -1,5 +1,6 @@
 package com.oliver.daedalon.block;
 
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.StringIdentifiable;
 
 /** Automatically fitted, shallow collars for ERYDON's non-circular columns. */
@@ -8,16 +9,42 @@ public enum CapitalTransition implements StringIdentifiable {
     SQUARE("square", 1.0),
     GOTHIC("gothic", 14.0 / 16.0),
     SQUARE_SHAFT("square_shaft", 11.0 / 16.0),
-    GOTHIC_SHAFT("gothic_shaft", 11.8496003069 / 16.0);
+    GOTHIC_SHAFT("gothic_shaft", 11.8496003069 / 16.0),
+    PILASTER_NORTH("pilaster_north", 0.0, Direction.NORTH),
+    PILASTER_EAST("pilaster_east", 0.0, Direction.EAST),
+    PILASTER_SOUTH("pilaster_south", 0.0, Direction.SOUTH),
+    PILASTER_WEST("pilaster_west", 0.0, Direction.WEST);
 
     public static final double HEIGHT = 2.0 / 16.0;
     public static final double JOIN_DIAMETER = 11.5 / 16.0;
     private final String id;
     private final double baseWidth;
 
+    private final Direction facing;
+
     CapitalTransition(String id, double baseWidth) {
+        this(id, baseWidth, null);
+    }
+
+    CapitalTransition(String id, double baseWidth, Direction facing) {
+        this.facing = facing;
         this.id = id;
         this.baseWidth = baseWidth;
+    }
+
+    public boolean isPilaster() { return facing != null; }
+
+    /** World direction of the outward curve, or null for a full capital. */
+    public Direction pilasterFacing() { return facing; }
+
+    static CapitalTransition pilaster(Direction facing) {
+        return switch (facing) {
+            case NORTH -> PILASTER_NORTH;
+            case EAST -> PILASTER_EAST;
+            case SOUTH -> PILASTER_SOUTH;
+            case WEST -> PILASTER_WEST;
+            default -> NONE;
+        };
     }
 
     @Override public String asString() { return id; }

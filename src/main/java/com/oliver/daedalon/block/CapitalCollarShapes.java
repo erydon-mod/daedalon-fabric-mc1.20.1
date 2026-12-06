@@ -26,6 +26,8 @@ final class CapitalCollarShapes {
     }
 
     private static VoxelShape build(CapitalTransition transition, CapitalBlock.Size size) {
+        if (transition.isPilaster()) return size == CapitalBlock.Size.STANDARD
+                ? CapitalPilaster.neckShape(transition.pilasterFacing(), GRID) : net.minecraft.util.shape.VoxelShapes.empty();
         double[][][] rings = transition.rings(size);
         double span = size == CapitalBlock.Size.DOUBLE ? 2 : 1;
         double[] axis = new double[GRID + 1];

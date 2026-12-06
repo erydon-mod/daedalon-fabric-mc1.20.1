@@ -483,6 +483,77 @@ public final class CapitalGameTests {
                 new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ()), Direction.NORTH, pos, false));
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void pilasterTracksStructuralFacing(TestContext context) {
+        var world = context.getWorld();
+        BlockPos pos = context.getAbsolutePos(new BlockPos(2, 2, 2));
+        var block = (CapitalBlock) Registries.BLOCK.get(new net.minecraft.util.Identifier("daedalon", "aganite_greek_ionic_capital"));
+        var standard = block.getDefaultState().with(block.orientationProperty(), CapitalOrientation.DIAGONAL);
+        var fit = CapitalBlock.SUPPORT;
+        var face = net.minecraft.state.property.Properties.HORIZONTAL_FACING;
+        var head = LargeColumnFixture.PILASTER.getDefaultState().with(face, Direction.NORTH);
+        var bare = withNamed(head, "capital", "none");
+        var north = standard.with(fit, CapitalTransition.PILASTER_NORTH);
+        java.util.function.Consumer<BlockState> below = s -> world.setBlockState(pos.down(), s, Block.NOTIFY_ALL);
+        java.util.function.Consumer<BlockState> expect = s -> context.assertTrue(world.getBlockState(pos) == s,
+                "Expected " + s + ", got " + world.getBlockState(pos));
+
+        below.accept(bare);
+        var placer = context.createMockCreativeServerPlayerInWorld();
+        placer.setYaw(Direction.EAST.asRotation());
+        var placement = new net.minecraft.item.ItemPlacementContext(placer, Hand.MAIN_HAND, block.asItem().getDefaultStack(),
+                new BlockHitResult(Vec3d.ofCenter(pos.down()).add(0, .5, 0), Direction.UP, pos.down(), false));
+        var fittedPlacement = block.getDefaultState().with(block.orientationProperty(), CapitalOrientation.STRAIGHT_90)
+                .with(fit, CapitalTransition.PILASTER_NORTH);
+        context.assertTrue(block.getPlacementState(placement) == fittedPlacement,
+                "Ordinary placement must fit the pilaster while facing the player");
+        world.setBlockState(pos, standard.with(fit, CapitalTransition.PILASTER_WEST), Block.NOTIFY_ALL);
+        expect.accept(north);
+        context.assertTrue(north.rotate(BlockRotation.CLOCKWISE_90) == standard.rotate(BlockRotation.CLOCKWISE_90)
+                .with(fit, CapitalTransition.PILASTER_EAST), "Rotate the stored outward face");
+        context.assertTrue(north.mirror(BlockMirror.LEFT_RIGHT) == standard.mirror(BlockMirror.LEFT_RIGHT)
+                .with(fit, CapitalTransition.PILASTER_SOUTH), "Mirror the stored outward face");
+
+        for (Direction d : Direction.Type.HORIZONTAL) {
+            below.accept(withNamed(head, "part", "pillar").with(face, d)); // remembered native head, bare top
+            var support = world.getBlockState(pos).get(fit);
+            context.assertTrue(support.isPilaster() && support.pilasterFacing() == d
+                    && support.asString().equals("pilaster_" + d.asString()), "Bare pillar facing " + d);
+            var box = block.renderedBounds(world.getBlockState(pos));
+            boolean flush = switch (d) {
+                case NORTH -> box.maxZ == 1;
+                case EAST -> box.minX == 0;
+                case SOUTH -> box.minZ == 0;
+                case WEST -> box.maxX == 1;
+                default -> false;
+            };
+            context.assertTrue(flush && box.minY == 0 && Math.abs(box.maxY-1) < .00003,
+                    "Mounted render bounds must stop at the back and retain the top");
+            expect.accept(standard.with(fit, support));
+        }
+        below.accept(head);
+        expect.accept(standard);
+        below.accept(bare);
+        expect.accept(north);
+        below.accept(Blocks.AIR.getDefaultState());
+        expect.accept(standard);
+
+        below.accept(bare);
+        var large = standard.with(CapitalBlock.SIZE, CapitalBlock.Size.DOUBLE);
+        world.setBlockState(pos, large, Block.NOTIFY_ALL);
+        expect.accept(large); // one pilaster cannot fit a Large capital
+        for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++)
+            world.setBlockState(pos.add(x, -1, z), bare, Block.NOTIFY_ALL);
+        expect.accept(large); // Even four identical bare pilasters are not a Large support.
+        var corner = pos.add(1, 0, 1);
+        var helper = world.getBlockState(corner);
+        world.setBlockState(corner.down(), bare.with(face, Direction.WEST), Block.NOTIFY_ALL);
+        expect.accept(large);
+        context.assertTrue(CapitalPartBlock.isOwnedBy(helper, corner, pos) && world.getBlockState(corner) == helper,
+                "Changing a pilaster below a Large capital must preserve its helpers");
+        context.complete();
+    }
+
     private static boolean hasRealErydon(TestContext context) {
         boolean loaded = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("erydon");
         context.assertTrue(loaded || !Boolean.getBoolean("daedalon.test.requireErydon"),

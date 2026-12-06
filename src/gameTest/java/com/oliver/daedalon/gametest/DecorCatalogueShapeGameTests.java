@@ -66,7 +66,9 @@ public final class DecorCatalogueShapeGameTests implements FabricGameTest {
             if (!(block instanceof CapitalBlock capital) || !checked.add(capital.style())) continue;
             for (var state : capital.getStateManager().getStates()) {
                 Box extent = DecorAssemblyShapes.bounds(VIEW, ORIGIN, state);
+                var support = CapitalBlock.geometrySupport(state);
                 double lowest = Double.POSITIVE_INFINITY, highest = Double.NEGATIVE_INFINITY;
+                double wallGap = Double.POSITIVE_INFINITY;
                 for (int x = (int)Math.floor(extent.minX); x < Math.ceil(extent.maxX); x++) {
                     for (int z = (int)Math.floor(extent.minZ); z < Math.ceil(extent.maxZ); z++) {
                         for (int y = (int)Math.floor(extent.minY); y < Math.ceil(extent.maxY); y++) {
@@ -78,12 +80,21 @@ public final class DecorCatalogueShapeGameTests implements FabricGameTest {
                                 throw new AssertionError("Capital piece escaped its cell: " + state);
                             lowest = Math.min(lowest, y + local.minY);
                             highest = Math.max(highest, y + local.maxY);
+                            wallGap = Math.min(wallGap, switch (support) {
+                                case PILASTER_NORTH -> 1 - (z + local.maxZ);
+                                case PILASTER_EAST -> x + local.minX;
+                                case PILASTER_SOUTH -> z + local.minZ;
+                                case PILASTER_WEST -> 1 - (x + local.maxX);
+                                default -> 0; // Full forms, including Large fallbacks, have no wall.
+                            });
                         }
                     }
                 }
                 double top = state.get(CapitalBlock.SIZE) == CapitalBlock.Size.DOUBLE ? 2 : 1;
-                if (Math.abs(highest - top) > .001 || Math.abs(lowest - Math.min(0, top * (1 - capital.fitScale(state)))) > .001)
+                double bottom = support.isPilaster() ? 0 : Math.min(0, top * (1 - capital.fitScale(state)));
+                if (Math.abs(highest - top) > .001 || Math.abs(lowest - bottom) > .001)
                     throw new AssertionError("Physical capital no longer fits its rendered top and shaft: " + state);
+                if (Math.abs(wallGap) > .001) throw new AssertionError("Capital backing is not flush: " + state);
             }
         }
         if (checked.size() != CapitalBlock.Style.values().length) throw new AssertionError("Missing registered capital style");

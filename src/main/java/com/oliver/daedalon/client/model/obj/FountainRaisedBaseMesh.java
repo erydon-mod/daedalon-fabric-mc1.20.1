@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.util.math.Direction;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,6 +40,9 @@ final class FountainRaisedBaseMesh {
         var renderer = RendererAccess.INSTANCE.getRenderer();
         if (renderer == null) throw new IllegalStateException("No renderer while baking a fountain base");
         var builder = renderer.meshBuilder();
+        // The walls sit several cells from the anchor. Block-local AO samples the anchor's floor
+        // for these remote faces, even after their lightmaps have sampled the correct positions.
+        var sideMaterial = renderer.materialFinder().ambientOcclusion(TriState.FALSE).find();
         FountainBaseProfile profile = FountainBaseProfile.forStyle(key.style);
         double scale = key.size.modelScale();
         double[][] bottom = new double[profile.vertexCount()][3], top = new double[profile.vertexCount()][3];
@@ -56,11 +60,11 @@ final class FountainRaisedBaseMesh {
             double split = verticalWrapY(profile, key.size);
             if (split > 1e-6 && split < Math.min(top[i][1], top[next][1])) {
                 double[] a = {bottom[i][0], split, bottom[i][2]}, b = {bottom[next][0], split, bottom[next][2]};
-                face(builder.getEmitter(), profile, key.size, bottom[i], a, b, bottom[next], face, nx, 0, nz, 1);
-                face(builder.getEmitter(), profile, key.size, a, top[i], top[next], b, face, nx, 0, nz, 0);
+                face(builder.getEmitter().material(sideMaterial), profile, key.size, bottom[i], a, b, bottom[next], face, nx, 0, nz, 1);
+                face(builder.getEmitter().material(sideMaterial), profile, key.size, a, top[i], top[next], b, face, nx, 0, nz, 0);
             } else {
                 int row = rawV(profile, key.size, .5) >= 1 ? 1 : 0;
-                face(builder.getEmitter(), profile, key.size, bottom[i], top[i], top[next], bottom[next], face, nx, 0, nz, row);
+                face(builder.getEmitter().material(sideMaterial), profile, key.size, bottom[i], top[i], top[next], bottom[next], face, nx, 0, nz, row);
             }
         }
         for (int i = 0; i < profile.triangleCount(); i++) {

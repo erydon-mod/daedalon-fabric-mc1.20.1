@@ -69,11 +69,15 @@ public class CapitalBlock extends Block {
             case COUNTERCLOCKWISE_90 -> -90;
             default -> 0;
         };
+        Direction facing = state.get(SUPPORT).pilasterFacing();
+        if (facing != null) state = state.with(SUPPORT, CapitalTransition.pilaster(rotation.rotate(facing)));
         return state.with(orientationProperty(), orientation(state).turn(degrees, style == Style.GREEK_IONIC));
     }
 
     @Override
     public BlockState mirror(BlockState state, BlockMirror mirror) {
+        Direction facing = state.get(SUPPORT).pilasterFacing();
+        if (facing != null) state = state.with(SUPPORT, CapitalTransition.pilaster(mirror.apply(facing)));
         if (mirror == BlockMirror.NONE) return state;
         CapitalOrientation orientation = orientation(state);
         int reflectedAngle = (mirror == BlockMirror.LEFT_RIGHT ? 180 : 0) - orientation.degrees;
@@ -133,16 +137,21 @@ public class CapitalBlock extends Block {
     }
 
     public VoxelShape shapeForCell(BlockState state, int x, int y, int z) {
-        return style.shape(orientation(state), state.get(SUPPORT), state.get(SIZE), x, y, z);
+        return style.shape(orientation(state), geometrySupport(state), state.get(SIZE), x, y, z);
+    }
+
+    public static CapitalTransition geometrySupport(BlockState state) {
+        var s = state.get(SUPPORT);
+        return s.isPilaster() && state.get(SIZE) != Size.STANDARD ? CapitalTransition.NONE : s;
     }
 
     public float fitScale(BlockState state) {
-        return CapitalFit.scale(style.styleId(), state.get(SUPPORT), state.get(SIZE));
+        return CapitalFit.scale(style.styleId(), geometrySupport(state), state.get(SIZE));
     }
 
     /** Full render envelope, independently of the cells reserved for placement and collision. */
     public Box renderedBounds(BlockState state) {
-        return style.renderBounds[orientation(state).ordinal()][state.get(SUPPORT).ordinal()][state.get(SIZE).ordinal()];
+        return style.renderBounds[orientation(state).ordinal()][geometrySupport(state).ordinal()][state.get(SIZE).ordinal()];
     }
 
     @Override public BlockState getPlacementState(ItemPlacementContext context) {
@@ -255,8 +264,11 @@ public class CapitalBlock extends Block {
             for (CapitalOrientation orientation : CapitalOrientation.values()) {
                 for (CapitalTransition transition : CapitalTransition.values()) {
                     for (Size size : Size.values()) {
-                        var profile = transition == CapitalTransition.NONE ? null : transition.profile(size);
+                        var profile = transition == CapitalTransition.NONE || transition.isPilaster() ? null : transition.profile(size);
                         Box bounds = CapitalFit.bounds(width, depth, orientation, size, CapitalFit.scale(styleId, transition, size));
+                        if (transition.isPilaster() && size == Size.STANDARD)
+                            bounds = CapitalPilaster.placed(bounds.union(new Box(0,0,0,1,CapitalPilaster.SEAT,1)),
+                                    transition.pilasterFacing(),0);
                         if (profile != null) {
                             double multiple = size == Size.DOUBLE ? 2 : 1;
                             bounds = bounds.union(new Box(profile.minX() * multiple, 0, profile.minZ() * multiple,
@@ -293,8 +305,16 @@ public class CapitalBlock extends Block {
         private VoxelShape buildShape(CapitalOrientation orientation, CapitalTransition support, Size size) {
             double top = size == Size.DOUBLE ? 2 : 1;
             double scale = top * CapitalFit.scale(styleId, support, size);
+            boolean half = support.isPilaster() && size == Size.STANDARD;
+            double heightScale = half ? CapitalPilaster.BODY_SCALE : scale;
             VoxelShape body = MeshVoxelShapes.pose(resourceStem, orientation.degrees / 45,
-                    scale, scale, scale, top * .5, top - scale, top * .5);
+                    scale, heightScale, scale, top * .5, top - heightScale, top * .5);
+            if (half) {
+                var d = support.pilasterFacing();
+                var clip = CapitalPilaster.placed(body.getBoundingBox(),d,CapitalPilaster.SEAT);
+                body = VoxelShapes.combine(body.offset(-.5*d.getOffsetX(),0,-.5*d.getOffsetZ()),
+                        VoxelShapes.cuboid(clip),BooleanBiFunction.AND);
+            }
             return support == CapitalTransition.NONE ? body : VoxelShapes.combine(
                     body, CapitalCollarShapes.shape(support, size), BooleanBiFunction.OR);
         }

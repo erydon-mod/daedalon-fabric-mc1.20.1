@@ -2,6 +2,7 @@ package com.oliver.daedalon.client.model.obj;
 
 import com.oliver.daedalon.block.CapitalBlock;
 import com.oliver.daedalon.block.CapitalOrientation;
+import com.oliver.daedalon.block.CapitalPilaster;
 import com.oliver.daedalon.block.CapitalTransition;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
@@ -66,7 +67,7 @@ final class CapitalWorldMesh {
         synchronized (variants) {
             value = variants.get(index);
             if (value == null) {
-                value = build(orientation, size, fitScale);
+                value = build(orientation, size, support, fitScale);
                 variants.set(index, value);
             }
         }
@@ -78,7 +79,7 @@ final class CapitalWorldMesh {
         return variant;
     }
 
-    private Variant build(CapitalOrientation orientation, CapitalBlock.Size size, float fitScale) {
+    private Variant build(CapitalOrientation orientation, CapitalBlock.Size size, CapitalTransition support, float fitScale) {
         var renderer = RendererAccess.INSTANCE.getRenderer();
         if (renderer == null) throw new IllegalStateException("No renderer while preparing a capital world mesh");
         Map<Cell, MeshBuilder> builders = new LinkedHashMap<>();
@@ -87,15 +88,14 @@ final class CapitalWorldMesh {
         double centre = size == CapitalBlock.Size.DOUBLE ? 1 : .5;
         int[] counts = new int[3];
         double[] discardedArea = new double[1];
-        source.forEach(quad -> {
-            scratch.copyFrom(quad);
-            if (transform != null) transform.transform(scratch);
-            Vertex a = Vertex.read(scratch, 0), b = Vertex.read(scratch, 1);
-            Vertex c = Vertex.read(scratch, 2), d = Vertex.read(scratch, 3);
-            for (Vertex[] triangle : new Vertex[][]{{a, b, c}, {a, c, d}}) {
-                if (areaSquared(triangle[0], triangle[1], triangle[2]) == 0) continue;
-                counts[0]++;
-                for (Patch patch : splitTriangle(triangle[0], triangle[1], triangle[2], centre)) {
+        Direction mount=size==CapitalBlock.Size.STANDARD?support.pilasterFacing():null;
+        double dx=mount==null?0:-.5*mount.getOffsetX(), dz=mount==null?0:-.5*mount.getOffsetZ();
+        var wall=mount==null?null:new PilasterCut(mount.getOpposite(),dx+dz>0?1:0);
+        var seat=mount==null?null:new PilasterCut(Direction.DOWN,CapitalPilaster.SEAT);
+        double verticalRatio = mount == null ? 1 : CapitalPilaster.BODY_SCALE / fitScale;
+        java.util.function.BiConsumer<QuadView,List<Vertex>> bake=(meta,poly)-> {
+            for(int k=1;k+1<poly.size();k++) {
+                for(Patch patch:splitTriangle(poly.get(0),poly.get(k),poly.get(k+1),centre+dx,centre+dz)) {
                     MeshBuilder builder = builders.computeIfAbsent(patch.cell, ignored -> renderer.meshBuilder());
                     List<Vertex> points = patch.vertices;
                     for (int i = 1; i + 1 < points.size(); i++) {
@@ -107,7 +107,7 @@ final class CapitalWorldMesh {
                             continue;
                         }
                         QuadEmitter emitter = builder.getEmitter();
-                        emitter.copyFrom(scratch); // RenderMaterial, tint, terrain tag and lighting face remain authoritative.
+                        emitter.copyFrom(meta); // RenderMaterial, tint, terrain tag and lighting face remain authoritative.
                         writeVertex(emitter, 0, p); writeVertex(emitter, 1, q);
                         writeVertex(emitter, 2, r); writeVertex(emitter, 3, r);
                         emitter.cullFace(null);
@@ -117,7 +117,36 @@ final class CapitalWorldMesh {
                     }
                 }
             }
+        };
+        source.forEach(quad -> {
+            scratch.copyFrom(quad);
+            if (transform != null) transform.transform(scratch);
+            if (wall != null) for (int i = 0; i < 4; i++) {
+                double y = 1 + (scratch.y(i) - 1) * verticalRatio;
+                scratch.pos(i, (float) (scratch.x(i) + dx), (float) y, (float) (scratch.z(i) + dz));
+                if (scratch.hasNormal(i)) {
+                    double nx = scratch.normalX(i), ny = scratch.normalY(i) / verticalRatio, nz = scratch.normalZ(i);
+                    double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    if (length > 0) scratch.normal(i, (float) (nx / length), (float) (ny / length), (float) (nz / length));
+                }
+            }
+            Vertex a = Vertex.read(scratch, 0), b = Vertex.read(scratch, 1);
+            Vertex c = Vertex.read(scratch, 2), d = Vertex.read(scratch, 3);
+            for (Vertex[] triangle : new Vertex[][]{{a, b, c}, {a, c, d}}) {
+                if (areaSquared(triangle[0], triangle[1], triangle[2]) == 0) continue;
+                counts[0]++;
+                List<Vertex> poly=List.of(triangle);
+                bake.accept(scratch,wall==null?poly:seat.keep(wall.keep(poly)));
+            }
         });
+        if(wall!=null) {
+            var flat=renderer.meshBuilder().getEmitter();
+            flat.tag(ShaderTerrainNormalBridge.encodeObjTag(0));
+            flat.nominalFace(wall.out);
+            wall.seal(poly->bake.accept(flat,seat.keep(poly)));
+            flat.nominalFace(Direction.DOWN);
+            seat.seal(poly->bake.accept(flat,poly));
+        }
         CellMesh[] cells = builders.entrySet().stream()
                 .map(entry -> new CellMesh(entry.getKey(), entry.getValue().build())).toArray(CellMesh[]::new);
         return new Variant(fitScale, cells, new Stats(counts[0], counts[1], cells.length,
@@ -134,6 +163,11 @@ final class CapitalWorldMesh {
 
     /** Pure clipping path shared by production baking and geometry/UV audits. */
     static List<Patch> splitTriangle(Vertex a, Vertex b, Vertex c, double centre) {
+        return splitTriangle(a,b,c,centre,centre);
+    }
+
+    static List<Patch> splitTriangle(Vertex a, Vertex b, Vertex c, double centreX, double centre) {
+        double delta=centreX-centre;
         double ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z;
         double bx = c.x - a.x, by = c.y - a.y, bz = c.z - a.z;
         double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
@@ -144,15 +178,15 @@ final class CapitalWorldMesh {
         if (x == upper(Math.min(a.x, Math.min(b.x, c.x)), Math.max(a.x, Math.max(b.x, c.x)))
                 && y == upper(Math.min(a.y, Math.min(b.y, c.y)), Math.max(a.y, Math.max(b.y, c.y)))
                 && z == upper(Math.min(a.z, Math.min(b.z, c.z)), Math.max(a.z, Math.max(b.z, c.z)))
-                && !straddles(a.x - a.z, b.x - b.z, c.x - c.z)
-                && !straddles(a.x + a.z - 2 * centre, b.x + b.z - 2 * centre, c.x + c.z - 2 * centre)) {
-            Direction projection = projectionPlane.at((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3, centre);
+                && !straddles(a.x - a.z - delta, b.x - b.z - delta, c.x - c.z - delta)
+                && !straddles(a.x + a.z - (centreX + centre), b.x + b.z - (centreX + centre), c.x + c.z - (centreX + centre))) {
+            Direction projection = projectionPlane.at((a.x + b.x + c.x) / 3 - delta, (a.z + b.z + c.z) / 3, centre);
             return List.of(new Patch(new Cell(x, y, z), List.of(a, b, c), projection));
         }
         List<List<Vertex>> sectors = new ArrayList<>();
         sectors.add(List.of(a, b, c));
         // A projection sector must not change inside one cached triangle.
-        for (Plane plane : new Plane[]{new Plane(1, 0, -1, 0), new Plane(1, 0, 1, 2 * centre)}) {
+        for (Plane plane : new Plane[]{new Plane(1, 0, -1, delta), new Plane(1, 0, 1, (centreX + centre))}) {
             List<List<Vertex>> next = new ArrayList<>();
             for (List<Vertex> polygon : sectors) {
                 double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
@@ -190,7 +224,7 @@ final class CapitalWorldMesh {
                         if (polygon.size() >= 3 && polygonArea(polygon) > 0) {
                             double midX = 0, midZ = 0;
                             for (Vertex vertex : polygon) { midX += vertex.x; midZ += vertex.z; }
-                            Direction projection = projectionPlane.at(midX / polygon.size(), midZ / polygon.size(), centre);
+                            Direction projection = projectionPlane.at(midX / polygon.size() - delta, midZ / polygon.size(), centre);
                             result.add(new Patch(new Cell(cx, cy, cz), List.copyOf(polygon), projection));
                         }
                     }

@@ -46,6 +46,7 @@ public final class CapitalFit {
                 float[][] scales = new float[CapitalTransition.values().length][CapitalBlock.Size.values().length];
                 for (CapitalTransition support : CapitalTransition.values()) for (CapitalBlock.Size size : CapitalBlock.Size.values()) {
                     float scale = support == CapitalTransition.NONE ? 1
+                            : support.isPilaster() ? (size == CapitalBlock.Size.STANDARD ? CapitalPilaster.fit(style) : 1)
                             : values.getAsJsonObject(support.asString()).get(size.asString()).getAsFloat();
                     if (!Float.isFinite(scale) || scale < 1 || scale > MAX_SCALE)
                         throw new IllegalStateException("Invalid measured capital fit: " + style + "/" + support + "/" + size);
