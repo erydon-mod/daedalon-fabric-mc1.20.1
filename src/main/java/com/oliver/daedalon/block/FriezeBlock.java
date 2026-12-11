@@ -218,8 +218,11 @@ public final class FriezeBlock extends Block {
 
     /** A single inside face uses the full straight panel against that wall. */
     public static BlockState geometryState(BlockView world, BlockPos pos, BlockState state) {
+        return geometryState(refresh(world, pos, state));
+    }
+
+    private static BlockState geometryState(BlockState state) {
         CornerMode mode = state.get(MANUAL_CORNER);
-        if (mode == CornerMode.AUTOMATIC) return refresh(world, pos, state);
         Join join = state.get(JOIN);
         if ((join == Join.INNER_LEFT || join == Join.INNER_RIGHT)
                 && (mode == CornerMode.FIRST_FACE || mode == CornerMode.SECOND_FACE)) {
@@ -267,15 +270,31 @@ public final class FriezeBlock extends Block {
 
     @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         BlockState geometry = geometryState(world, pos, state);
+        int arms = armMask(geometry);
+        int mask = arms;
+        if ((arms & 1) != 0 && !connected(world, pos, geometry, 0)) mask |= 4;
+        if ((arms & 2) != 0 && !connected(world, pos, geometry, 1)) mask |= 8;
+        return meshShape(geometry, pos, mask);
+    }
+
+    @Override public VoxelShape getSidesShape(BlockState state, BlockView world, BlockPos pos) {
+        // Neighbours can ask for support while resolving their own geometry. Use
+        // the saved join and the isolated panel's ends so this query stops here.
+        BlockState geometry = geometryState(state);
+        int arms = armMask(geometry);
+        return meshShape(geometry, pos, arms | (arms << 2));
+    }
+
+    private static int armMask(BlockState geometry) {
+        return (showsArm(geometry, 0) ? 1 : 0) | (showsArm(geometry, 1) ? 2 : 0);
+    }
+
+    private VoxelShape meshShape(BlockState geometry, BlockPos pos, int mask) {
         Join join = geometry.get(JOIN);
         Direction facing = geometry.get(FACING);
         int offset = geometry.get(PATTERN);
         int main = style.section(pos, facing, offset);
         int side = join == Join.STRAIGHT ? main : style.section(pos, secondaryFacing(geometry), offset);
-        boolean first = showsArm(geometry, 0), second = showsArm(geometry, 1);
-        int mask = (first ? 1 : 0) | (second ? 2 : 0)
-                | (first && !connected(world, pos, geometry, 0) ? 4 : 0)
-                | (second && !connected(world, pos, geometry, 1) ? 8 : 0);
         return style.shapes.computeIfAbsent(new ShapeKey(join, rotationSteps(facing), main, side, mask), style::assemble);
     }
 
