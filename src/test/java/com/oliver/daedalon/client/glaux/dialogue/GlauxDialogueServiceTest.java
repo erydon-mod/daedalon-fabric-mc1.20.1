@@ -48,6 +48,8 @@ class GlauxDialogueServiceTest {
         var undo = ask("Can I undo it?", session, UNKNOWN);
         assertEquals(ANSWER, undo.route());
         assertTrue(undo.text().contains("/erydon swap undolast"));
+        assertTrue(ask("Can I undo the latest swap?", session, UNKNOWN).text().contains("/erydon swap undolast"));
+        assertTrue(ask("Can I undo the latest /erydon swap?", service.createSession(), UNKNOWN).text().contains("/erydon swap undolast"));
     }
 
     @Test void recalcScopesAndCancellationDifferFromSwap() {
@@ -72,6 +74,64 @@ class GlauxDialogueServiceTest {
         var showcase = ask("How does the ERYDON showcase work?", service.createSession(), UNKNOWN);
         assertTrue(showcase.text().contains("/erydon showcase blocktypes georgian"));
         assertTrue(showcase.text().contains("confirmation command printed in chat"));
+    }
+
+    @Test void permissionFollowupKeepsOverlayScopeAndOriginalQuestion() {
+        var session = service.createSession();
+        String question = "/erydon swap overlay";
+        ask(question, session, UNKNOWN);
+
+        var permission = ask("Do I need to be an op?", session, UNKNOWN);
+        assertTrue(permission.text().contains("permission level 2"));
+        assertEquals(question, permission.exactQuestionForWebsite());
+
+        var box = ask("What about box?", session, UNKNOWN);
+        assertTrue(box.text().contains("/erydon swap overlay box bronze silver"));
+        assertEquals(question, box.exactQuestionForWebsite());
+    }
+
+    @Test void directCommandPermissionsAreNotTreatedAsInstalledModQuestions() {
+        for (String question : List.of("Do I have permission to run /erydon swap?",
+                "Do I have the necessary permissions for /erydon?",
+                "Does my server require permissions to run /erydon recalc?")) {
+            var permission = ask(question, service.createSession(), UNKNOWN);
+            assertEquals(ANSWER, permission.route(), question);
+            assertTrue(permission.text().contains("permission level 2"), permission.text());
+        }
+        var session = service.createSession();
+        ask("Do I need permission for /erydon swap overlay?", session, UNKNOWN);
+        assertTrue(ask("What about box?", session, UNKNOWN).text().contains("/erydon swap overlay box bronze silver"));
+    }
+
+    @Test void commandMentionsPreserveCrashReleaseAndServerAvailabilityRoutes() {
+        String crash = "My game crashes when I run /erydon swap.";
+        var diagnostic = ask(crash, service.createSession(), UNKNOWN);
+        assertEquals(CLARIFY, diagnostic.route());
+        assertTrue(diagnostic.text().contains("exact error message"));
+        assertEquals(crash, diagnostic.exactQuestionForWebsite());
+
+        for (String question : List.of("Where can I download the latest ERYDON release with the swap command?",
+                "Which version of ERYDON added the swap command?")) {
+            var release = ask(question, service.createSession(), UNKNOWN);
+            assertEquals(HANDOFF, release.route(), question);
+            assertEquals(question, release.exactQuestionForWebsite());
+        }
+
+        for (String question : List.of("Will my ERYDON server support the swap command?",
+                "Is the ERYDON swap command available on my server?")) {
+            var server = ask(question, service.createSession(), UNKNOWN);
+            assertEquals(ANSWER, server.route());
+            assertTrue(server.text().contains("Check the server’s stated requirements"), server.text());
+        }
+    }
+
+    @Test void glauxSalutationDoesNotTurnAnOverlayQuestionIntoAnOwlColourQuestion() {
+        var session = service.createSession();
+        var overlay = ask("Glaux, how can I swap bronze to silver?", session, UNKNOWN);
+        assertTrue(overlay.text().contains("/erydon swap overlay radius bronze silver 8"));
+        var colour = ask("Glaux, can you be silver instead?", session, UNKNOWN);
+        assertTrue(colour.text().contains("Bronze is my colour"));
+        assertTrue(ask("Glaux, what colours are available?", session, UNKNOWN).text().contains("Bronze is my colour"));
     }
 
     @Test void commandHelpDoesNotInterceptOtherToolsOrCarryPastANewTopic() {
