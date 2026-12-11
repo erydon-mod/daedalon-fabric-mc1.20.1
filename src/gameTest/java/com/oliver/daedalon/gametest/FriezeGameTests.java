@@ -7,8 +7,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.fluid.FluidState;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.nbt.NbtCompound;
@@ -22,8 +20,6 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.EmptyBlockView;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -34,44 +30,12 @@ public final class FriezeGameTests {
     public FriezeGameTests(FriezeBlock.Style style) { this.style=style; }
 
     private FriezeBlock block() {
-        return block(style);
-    }
-
-    private static FriezeBlock block(FriezeBlock.Style style) {
         return (FriezeBlock) ModBlocks.blocks().stream().filter(b -> b instanceof FriezeBlock f && f.style()==style).findFirst().orElseThrow();
     }
 
     private static float yaw(Direction direction) {
         return switch (direction) { case SOUTH -> 0; case WEST -> 90; case NORTH -> 180; case EAST -> 270;
             default -> throw new IllegalArgumentException(); };
-    }
-
-    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
-    public void sideSupportUsesSavedGeometryWithoutQueryingNeighbours(TestContext context) {
-        // Looking up a neighbouring cornice here would ask for frieze support again.
-        BlockView noReads = new BlockView() {
-            @Override public BlockState getBlockState(BlockPos pos) { throw new AssertionError("Side support queried a block"); }
-            @Override public BlockEntity getBlockEntity(BlockPos pos) { throw new AssertionError("Side support queried a block entity"); }
-            @Override public FluidState getFluidState(BlockPos pos) { throw new AssertionError("Side support queried a fluid"); }
-            @Override public int getHeight() { return 384; }
-            @Override public int getBottomY() { return -64; }
-        };
-        BlockPos pos = new BlockPos(-17, 70, 16);
-        for (FriezeBlock.Style style : FriezeBlock.Style.values()) {
-            FriezeBlock block = block(style);
-            for (BlockState state : block.getStateManager().getStates()) {
-                BlockState saved = state.get(FriezeBlock.MANUAL_CORNER) == FriezeBlock.CornerMode.AUTOMATIC
-                        ? state.with(FriezeBlock.MANUAL_CORNER, FriezeBlock.CornerMode.CORNER) : state;
-                var isolatedShape = saved.getCollisionShape(EmptyBlockView.INSTANCE, pos);
-                context.assertTrue(state.getSidesShape(noReads, pos) == isolatedShape,
-                        "Side support lost the saved join, visible arms or profile phase");
-                for (Direction face : Direction.values()) {
-                    context.assertTrue(state.isSideSolidFullSquare(noReads, pos, face) == Block.isFaceFullSquare(isolatedShape, face),
-                            "Full side support differed from the isolated panel on " + face);
-                }
-            }
-        }
-        context.complete();
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)

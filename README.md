@@ -56,6 +56,11 @@ python -m pip install -r requirements.txt
 ./gradlew --no-daemon check
 ```
 
+`check` includes a headless Fabric client probe for mining-hit and break particles.
+CI also runs `./gradlew --no-daemon -PdaedalonFriezeGameTests=true runGameTest`
+to verify frieze side support in isolation. Its report is
+`build/reports/gametest/friezes.xml`.
+
 Run `./gradlew --no-daemon runGameTest` for placed-world interactions, including overlapping decorations,
 visible surface selection and entity movement. To run the same checks with Lithium's collision engine,
 add `-PdaedalonLithiumJar=/path/to/lithium-fabric-mc1.20.1-0.11.4.jar`.

@@ -35,6 +35,7 @@
       "com.oliver.daedalon.gametest.MonopterosGameTests",
       "com.oliver.daedalon.gametest.DecorAssemblySelectionGameTests",
       "com.oliver.daedalon.gametest.FriezeGameTests",
+      "com.oliver.daedalon.gametest.FriezeSupportGameTests",
       "com.oliver.daedalon.gametest.IonicFriezeGameTests",
       "com.oliver.daedalon.gametest.GothicFriezeGameTests",
       "com.oliver.daedalon.gametest.ByzantineFriezeGameTests",
