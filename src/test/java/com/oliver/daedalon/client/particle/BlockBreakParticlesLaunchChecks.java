@@ -1,5 +1,6 @@
 package com.oliver.daedalon.client.particle;
 
+import com.oliver.daedalon.block.MonopterosBlock;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -13,10 +14,13 @@ import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.render.block.BlockModels;
 import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
@@ -41,6 +45,7 @@ public final class BlockBreakParticlesLaunchChecks {
             field(MinecraftClient.class, "blockColors").set(client, new BlockColors());
             singleton.set(null, client);
             Counter manager = allocate(Counter.class);
+            checkMiningHitParticles(manager);
             require(count(manager, Blocks.STONE.getDefaultState()) == 64, "Vanilla stone debris changed");
             require(count(manager, fixture("unrelated", "cube", VoxelShapes.fullCube())) == 64,
                     "Other namespaces must retain vanilla debris");
@@ -97,6 +102,35 @@ public final class BlockBreakParticlesLaunchChecks {
         }
     }
 
+    private static void checkMiningHitParticles(Counter manager) throws Exception {
+        BlockPos pos = new BlockPos(10, 70, -30);
+        HitWorld world = allocate(HitWorld.class);
+        Field particleWorld = field(ParticleManager.class, "world");
+        Object previous = particleWorld.get(manager);
+        particleWorld.set(manager, world);
+        field(ParticleManager.class, "random").set(manager, Random.create(17L));
+        try {
+            Block dome = Registry.register(Registries.BLOCK, new Identifier("daedalon", "hit_particle_probe_monopteros"),
+                    new MonopterosBlock(Block.Settings.copy(Blocks.STONE).dynamicBounds()));
+            for (var diameter : MonopterosBlock.Diameter.values()) {
+                BlockState anchor = dome.getDefaultState().with(MonopterosBlock.DIAMETER, diameter);
+                require(anchor.getOutlineShape(world, pos).isEmpty(), "The Monopteros owner cell must remain hollow");
+                require(hitCount(manager, world, anchor, pos, Direction.UP) == 0,
+                        "The hollow Monopteros owner emitted a mining-hit particle: " + diameter);
+            }
+            BlockState empty = fixture("unrelated", "empty_hit", VoxelShapes.empty());
+            require(hitCount(manager, world, empty, pos, Direction.NORTH) == 0,
+                    "An empty outline from another mod must also skip mining-hit particles");
+            for (Direction face : Direction.values()) {
+                require(hitCount(manager, world, Blocks.STONE.getDefaultState(), pos, face) == 1,
+                        "An ordinary stone hit must still emit one vanilla particle: " + face);
+            }
+            System.out.println("DAEDALON_EMPTY_HIT_PARTICLES_OK: all three hollow Monopteros owner cells, an empty foreign outline and all six stone faces");
+        } finally {
+            particleWorld.set(manager, previous);
+        }
+    }
+
     private static BlockState fixture(String namespace, String name, VoxelShape shape) {
         return Registry.register(Registries.BLOCK, new Identifier(namespace, "break_budget_probe_daedalon_" + name),
                 new Block(Block.Settings.copy(Blocks.STONE).dynamicBounds()) {
@@ -112,6 +146,13 @@ public final class BlockBreakParticlesLaunchChecks {
         return manager.count;
     }
 
+    private static int hitCount(Counter manager, HitWorld world, BlockState state, BlockPos pos, Direction face) {
+        world.state = state;
+        manager.count = 0;
+        manager.addBlockBreakingParticles(pos, face);
+        return manager.count;
+    }
+
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }
     private static Field field(Class<?> type, String name) throws Exception {
         Field field = type.getDeclaredField(name); field.setAccessible(true); return field;
@@ -120,6 +161,12 @@ public final class BlockBreakParticlesLaunchChecks {
         Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); field.setAccessible(true);
         return type.cast(((sun.misc.Unsafe) field.get(null)).allocateInstance(type));
     }
+    private static final class HitWorld extends ClientWorld {
+        private BlockState state;
+        private HitWorld() { super(null, null, null, null, 0, 0, null, null, false, 0L); }
+        @Override public BlockState getBlockState(BlockPos pos) { return state; }
+    }
+
     private static final class Counter extends ParticleManager {
         int count;
         private Counter() { super(null, null); }
