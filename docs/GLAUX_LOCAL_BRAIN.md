@@ -13,6 +13,9 @@ client thread. Public session history getters return synchronized snapshots.
 
 The knowledge covers basic use of ERYDON, Daedalon, Themelios, Metrakron and
 Lithotheca, general style/composition principles and bounded troubleshooting.
+The offline ERYDON command notes explain Swap, Recalc and Showcase with
+examples and follow-ups about scope, permissions, undo and cancellation.
+Review the notes in erydon-commands.json when the command trees change.
 The client supplies held-item identity and loaded-mod/pack metadata only when
 needed. Loaded client versions are not evidence of server support, publication
 or release compatibility. Exact unsupported IDs and catalogue combinations

@@ -35,6 +35,12 @@ def textureDedupePlan =
 def pythonCommand = providers.environmentVariable('PYTHON').orElse('python')
 def optimizedMeshTool = file('tools/apply_optimized_meshes.py')
 def optimizedMeshDirectory = file('src/main/optimized-meshes')
+def friezeOnly = providers.gradleProperty('daedalonFriezeGameTests').map { it.toBoolean() }.getOrElse(false)
+def glauxOnly = providers.gradleProperty('daedalonGlauxGameTests').map { it.toBoolean() }.getOrElse(false)
+if (friezeOnly && glauxOnly) {
+    throw new GradleException('Select either the frieze or Glaux GameTests, or omit both properties to run all GameTests.')
+}
+def friezeGameTestReport = layout.buildDirectory.file('reports/gametest/friezes.xml')
 
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
@@ -116,33 +122,56 @@ loom {
         }
         gameTest {
             server()
-            name 'Fountain regression tests'
+            name 'Daedalon regression tests'
             source sourceSets.gameTest
             vmArg '-Dfabric-api.gametest'
-            def testReport = providers.gradleProperty('daedalonGlauxGameTests').map { it.toBoolean() }.getOrElse(false) ? 'glaux.xml' : 'fountains.xml'
+            def testReport = glauxOnly ? 'glaux.xml' : 'fountains.xml'
             def lithium = providers.gradleProperty('daedalonLithiumJar')
             if (lithium.isPresent()) {
                 // Let Fabric remap the installed runtime, like an ordinary mod in the game directory.
                 vmArg "-Dfabric.addMods=${file(lithium.get()).absolutePath}"
                 testReport = 'lithium.xml'
             }
-            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('reports/gametest/' + testReport).get().asFile}"
-            runDir lithium.isPresent() ? 'build/gametest-lithium' : 'build/gametest'
+            def report = friezeOnly ? friezeGameTestReport : layout.buildDirectory.file('reports/gametest/' + testReport)
+            vmArg "-Dfabric-api.gametest.report-file=${report.get().asFile}"
+            runDir friezeOnly ? 'build/gametest-friezes' : (lithium.isPresent() ? 'build/gametest-lithium' : 'build/gametest')
         }
     }
 }
 
-// Fabric API for 1.20.1 has no runtime test-name filter. Select only the owl
-// holder in this development-only metadata when its focused suite is requested.
+// Fabric API for 1.20.1 has no runtime test-name filter. Select the requested
+// test holder in the development-only metadata.
 tasks.named('processGameTestResources', ProcessResources) {
-    def glauxOnly = providers.gradleProperty('daedalonGlauxGameTests').map { it.toBoolean() }.getOrElse(false)
-    inputs.property('glauxOnly', glauxOnly)
+    def testHolder = friezeOnly ? 'FriezeSupportGameTests' : (glauxOnly ? 'GlauxGameTests' : '')
+    inputs.property('testHolder', testHolder)
     doLast {
-        if (!glauxOnly) return
+        if (!testHolder) return
         def metadataFile = new File(destinationDir, 'fabric.mod.json')
         def metadata = new groovy.json.JsonSlurper().parse(metadataFile)
-        metadata.entrypoints['fabric-gametest'] = ['com.oliver.daedalon.gametest.GlauxGameTests']
+        metadata.entrypoints['fabric-gametest'] = ["com.oliver.daedalon.gametest.${testHolder}"]
         metadataFile.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metadata)) + '\n', 'UTF-8')
+    }
+}
+
+if (friezeOnly) {
+    tasks.named('runGameTest') {
+        doFirst {
+            def report = friezeGameTestReport.get().asFile
+            report.parentFile.mkdirs()
+            project.delete(report)
+        }
+        doLast {
+            def report = friezeGameTestReport.get().asFile
+            if (!report.isFile()) {
+                throw new GradleException("The focused frieze GameTest did not produce ${report}.")
+            }
+            def cases = new XmlSlurper().parse(report).depthFirst().findAll { it.name() == 'testcase' }
+            def expected = 'friezesupportgametests.sidesupportusessavedgeometrywithoutqueryingneighbours'
+            if (cases.size() != 1 || cases[0].@name.text() != expected ||
+                    cases[0].children().any { it.name() in ['failure', 'error', 'skipped'] }) {
+                throw new GradleException("Expected exactly one passing frieze GameTest (${expected}) in ${report}.")
+            }
+        }
     }
 }
 
@@ -184,32 +213,41 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-tasks.register('verifyCollectionPackProfiles', JavaExec) {
-    group = 'verification'
-    description = 'Checks real Collection pack profiles, cached marker diagnostics and asset gating without opening Minecraft.'
-    dependsOn tasks.named('testClasses')
-    def probeRoot = layout.buildDirectory.dir('collection-pack-profiles')
-    def probeMod = probeRoot.map { it.dir('probe-mod') }
-    classpath = sourceSets.test.runtimeClasspath + files(probeMod)
-    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
-    maxHeapSize = '1G'
-    systemProperty 'fabric.development', 'true'
-    systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
-    systemProperty 'fabric.log.disableAnsi', 'true'
-    doFirst {
-        def root = probeRoot.get().asFile
-        root.mkdirs()
-        workingDir = root
-        def metadata = probeMod.get().file('fabric.mod.json').asFile
-        metadata.parentFile.mkdirs()
-        metadata.text = groovy.json.JsonOutput.toJson([
-                schemaVersion: 1, id: 'daedalon_collection_pack_profile_probe', version: '1.0.0', environment: 'client',
-                entrypoints: [preLaunch: ['com.oliver.daedalon.client.texturealias.CollectionPackProfileLaunchProbe']]
-        ])
+def registerClientProbe = { taskName, summary, directory, probeId, entrypoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = summary
+        dependsOn tasks.named('testClasses')
+        def probeRoot = layout.buildDirectory.dir(directory)
+        def probeMod = probeRoot.map { it.dir('probe-mod') }
+        classpath = sourceSets.test.runtimeClasspath + files(probeMod)
+        mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+        maxHeapSize = '1G'
+        systemProperty 'fabric.development', 'true'
+        systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
+        systemProperty 'fabric.log.disableAnsi', 'true'
+        doFirst {
+            def root = probeRoot.get().asFile
+            root.mkdirs()
+            workingDir = root
+            def metadata = probeMod.get().file('fabric.mod.json').asFile
+            metadata.parentFile.mkdirs()
+            metadata.text = groovy.json.JsonOutput.toJson([
+                    schemaVersion: 1, id: probeId, version: '1.0.0', environment: 'client',
+                    entrypoints: [preLaunch: [entrypoint]]
+            ])
+        }
     }
 }
-tasks.named('check') { dependsOn tasks.named('verifyCollectionPackProfiles') }
+def collectionPackProbe = registerClientProbe('verifyCollectionPackProfiles',
+        'Checks real Collection pack profiles, cached marker diagnostics and asset gating without opening Minecraft.',
+        'collection-pack-profiles', 'daedalon_collection_pack_profile_probe',
+        'com.oliver.daedalon.client.texturealias.CollectionPackProfileLaunchProbe')
+def blockParticleProbe = registerClientProbe('verifyBlockParticles',
+        'Checks mining hits and break particles in the transformed ParticleManager without opening Minecraft.',
+        'block-particles', 'daedalon_block_particle_probe', 'com.oliver.daedalon.client.particle.BlockBreakParticlesLaunchProbe')
+tasks.named('check') { dependsOn collectionPackProbe, blockParticleProbe }
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()

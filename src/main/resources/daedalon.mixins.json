@@ -32,6 +32,7 @@
     "client.BlockItemSearchMixin",
     "client.ItemSearchMixin",
     "client.BlockBreakParticlesMixin",
+    "client.BlockHitParticlesMixin",
     "client.FinialBreakParticlesMixin",
     "client.BuiltChunkMixin",
     "client.WorldRendererMixin",
