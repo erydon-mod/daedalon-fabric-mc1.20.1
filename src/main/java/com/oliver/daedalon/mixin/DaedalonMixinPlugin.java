@@ -1,5 +1,6 @@
 package com.oliver.daedalon.mixin;
 
+import com.oliver.daedalon.compat.ReiTagCompatibility;
 import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -21,6 +22,9 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".ReiTagNodesMixin")) {
+            return ReiTagCompatibility.isOwner();
+        }
         FabricLoader loader = FabricLoader.getInstance();
         if (mixinClassName.contains(".compat.lithium.")) return loader.isModLoaded("lithium");
         if (mixinClassName.contains(".compat.starlight.")) {
