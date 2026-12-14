@@ -36,3 +36,6 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon check
+
+      - name: Run the frieze side-support regression
+        run: ./gradlew --no-daemon -PdaedalonFriezeGameTests=true runGameTest

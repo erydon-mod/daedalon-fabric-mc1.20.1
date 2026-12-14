@@ -80,6 +80,8 @@ public final class GlauxDialogueService implements AutoCloseable {
     private static final Pattern RUDE = Pattern.compile("\\b(?:fuck\\s+(?:you|off)|you(?:'re| are)?\\s+(?:a |an )?(?:fucking )?(?:idiot|stupid|useless|arsehole|asshole)|stupid\\s+(?:owl|glaux))\\b");
     private static final Pattern SWEAR = Pattern.compile("\\b(?:fuck(?:ing|ed|ers?|s)?|(?:bull)?shit(?:ty|ting|s)?|bloody|damn(?:ed)?|hell|arsehole|asshole|bollocks|wanker|twat|cunt|piss(?:ed|ing)?|bitch)\\b");
     private static final Pattern USEFUL = Pattern.compile("\\b(?:how|what|why|which|where|can i|could i|do i|help me)\\b[\\s\\S]*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern GLAUX_SALUTATION = Pattern.compile("^\\s*(?:(?:hi|hey|hello)\\s+)?glaux\\s*[,:!]+\\s*", Pattern.CASE_INSENSITIVE);
+    private static final String OWL_WORDS = "\\b(?:you|your|owl|glaux)\\b";
     private static final String RECALC_WORDS = "re-?calc|recac|recal|reclac|recacl";
     private static final Pattern COMMAND_WORDS = Pattern.compile("\\b(?:erydon|eryond|swap(?:ping)?|" + RECALC_WORDS + "|showcase|undolast)\\b");
     private final ExecutorService worker;
@@ -161,12 +163,13 @@ public final class GlauxDialogueService implements AutoCloseable {
     }
 
     private Output ownAndBoundaries(String raw, String n, Session s, Context c, Engine e) {
-        boolean own = (matches(n, "\\b(?:you|your|owl|glaux)\\b") || matches(n, "^(?:please )?(?:stop (?:staring|looking|watching)|stay still|keep still|remain still|look around|resume watching)\\b")) && !matches(n, "\\b(?:lantern|bench|panel|statue|column|roof|wall)\\b");
+        boolean own = (matches(n, OWL_WORDS) || matches(n, "^(?:please )?(?:stop (?:staring|looking|watching)|stay still|keep still|remain still|look around|resume watching)\\b")) && !matches(n, "\\b(?:lantern|bench|panel|statue|column|roof|wall)\\b");
         if (own && stillRequest(n)) { s.attentive = false; return gesture(local(e, "attention_off", raw), Gesture.STILL); }
         if (own && matches(n, "\\b(?:start|resume|again|can look|may look|look around|keep an eye)\\b") && matches(n, "\\b(?:look|watch|move|attention|attentive)\\w*\\b") && !matches(n, "\\b(?:not|don t|do not|stop|stay still|motionless)\\b")) { s.attentive = true; return gesture(local(e, "attention_on", raw), Gesture.ATTENTIVE); }
         if (own && matches(n, "\\b(?:height|tall|taller|shorter|metres?|meters?|size|resize|bigger|smaller|shrink|enlarge)\\b") && !matches(n, "\\b(?:not|don t|do not)\\b.{0,20}\\b(?:size|bigger|smaller|resize)\\b")) return local(e, "fixed_height", raw);
         if (c.held.known && c.held.family.equals("glaux") && matches(n, "\\b(?:this|it|owl|glaux)\\b") && matches(n, "\\b(?:height|size|resize|bigger|smaller|shrink|enlarge)\\b")) return local(e, "fixed_height", raw);
-        if (own && matches(n, "\\b(?:color|colour|texture|material|finish|paint|bronze|silver|gold|copper|pewter|stone|white)\\b")
+        if (own && matches(n, "\\b(?:colou?rs?|texture|material|finish|paint|bronze|silver|gold|copper|pewter|stone|white)\\b")
+                && (!affirmed(raw, "swap(?:ping)?") || matches(norm(GLAUX_SALUTATION.matcher(raw).replaceFirst("")), OWL_WORDS))
                 && !matches(n, "\\b(?:pack|background|interface|menu|build)\\b|\\b(?:erydon s? swap|swap command|swap overlay|swap metal)\\b")) return local(e, "bronze_only", raw);
         if (matches(n, "\\b(?:stop|don t|do not) (?:keep )?(?:suggesting|recommend(?:ing)?|promot(?:ing|e))\\b|\\bi (?:don t|do not) want (?:any )?(?:new|extra|more|another|additional) (?:mods?|packs?|textures?)\\b")) { s.discoveryDeclined = true; return output("Certainly. We can use your current setup. I will leave extra mods and packs out of this session unless you ask for them.", Route.ANSWER, "stay_local", raw); }
         if (matches(n, "\\b(?:keep|stop|less|minimum|enough|no|without|avoid)\\b.*\\b(?:teasing|banter|jokes)\\b|\\bjust (?:need|want) (?:a )?(?:clear|plain) answer\\b")) { s.teasing = false; return output("Of course. I’ll keep the replies plain and useful.", Route.ANSWER, "tone_banter", raw); }
@@ -223,6 +226,8 @@ public final class GlauxDialogueService implements AutoCloseable {
     private Output erydonCommands(String raw, String n, Session s, Engine e) {
         boolean continued = s.lastIntent.startsWith("erydon_");
         if (!continued && !COMMAND_WORDS.matcher(n).find()) return null;
+        boolean permission = matches(n, "\\b(?:permissions?|op|operator|admin|cheats|tab completion|unknown command)\\b|\\b(?:doesn t|does not|won t|not) (?:show|appear)\\b");
+        if (versionOrReleaseQuestion(raw) || diagnosticKind(n).equals("crash") || !permission && serverCompatibilityQuestion(n)) return null;
         boolean erydon = matches(n, "\\b(?:erydon|eryond)\\b");
         boolean command = matches(n, "\\bcommands?\\b");
         boolean swap = affirmed(raw, "swap(?:ping)?");
@@ -253,12 +258,6 @@ public final class GlauxDialogueService implements AutoCloseable {
             }
         }
         String origin = followup ? s.lastQuestion : raw;
-        boolean permission = matches(n, "\\b(?:permissions?|op|operator|admin|cheats|tab completion|unknown command)\\b|\\b(?:doesn t|does not|won t|not) (?:show|appear)\\b");
-        if (permission && (!topic.isEmpty() || erydon && command || followup)) {
-            Output note = local(e, "erydon_command_permissions", origin);
-            String intent = topic.isEmpty() ? "erydon_commands" : "erydon_" + topic;
-            return new Output(note.text, note.route, note.choices, note.gesture, intent, origin, note.entry);
-        }
 
         String detail = switch (topic) {
             case "swap" -> {
@@ -282,9 +281,16 @@ public final class GlauxDialogueService implements AutoCloseable {
             case "showcase" -> matches(n, "\\b(?:undo|erase|clear|replace|delet\\w*)\\b") ? "_area" : "";
             default -> "";
         };
+        String intent = "erydon_" + topic + detail;
+        if (permission && (!topic.isEmpty() || erydon && (command || slash) || followup)) {
+            Output note = local(e, "erydon_command_permissions", origin);
+            if (followup) intent = s.lastIntent;
+            else if (topic.isEmpty()) intent = "erydon_commands";
+            return new Output(note.text, note.route, note.choices, note.gesture, intent, origin, note.entry);
+        }
         if (!topic.isEmpty() && (!followup || !detail.isEmpty() || matches(n, "\\b(?:examples?|syntax|what does it (?:do|fix)|how (?:do i use it|does it work))\\b")
                 || topic.equals("swap") && matches(n, "\\b(?:shapes?|orientation|facing|properties|settings)\\b")))
-            return local(e, "erydon_" + topic + detail, origin);
+            return local(e, intent, origin);
         if (erydon && (command || slash || matches(n, "^erydon help$"))) return local(e, "erydon_commands", raw);
         return null;
     }
@@ -298,7 +304,7 @@ public final class GlauxDialogueService implements AutoCloseable {
             if (affirmed(raw, "install(?:ation)?|enable|update") && matches(n, "\\b(?:you|for me)\\b")) prefix += "I can explain the steps, but this conversation cannot install or change your setup. ";
             return handoff(raw, s, prefix + "Public downloads and exact supported versions need the current records. I can carry this specific question to my study; a client installation is not proof that another release is available.");
         }
-        if (matches(n, "\\b(?:server|multiplayer|joining)\\b") && matches(n, "\\b(?:safe|support|compatib\\w*|require\\w*|version|numbers?|definitely|any)\\b") && !products.equals(List.of("lithotheca")))
+        if (serverCompatibilityQuestion(n) && !products.equals(List.of("lithotheca")))
             return output("The loaded versions describe this client only. They do not establish a server’s Minecraft target, loader, installed mods or compatibility generation. Check the server’s stated requirements before joining; I cannot confirm an arbitrary server from this snapshot.", Route.ANSWER, "compatibility", raw);
         if ((products.size() >= 3 || products.size() >= 2 && matches(n, "\\b(?:compare|difference|overview|roles?|what|summary|rundown|same|both|overlap|jobs?)\\b") || matches(n, "\\b(?:all five|five mods|five products)\\b")) && !isInstalledQuestion(n) && diagnosticKind(n).isEmpty()) {
             List<String> ids = products.isEmpty() ? List.of("erydon", "daedalon", "themelios", "metrakron", "lithotheca") : products;
@@ -568,7 +574,16 @@ public final class GlauxDialogueService implements AutoCloseable {
     }
     private static boolean stillRequest(String n) { boolean still = matches(n, "\\b(?:motionless|stationary|unmoving|immobile)\\b|\\b(?:stay|keep|remain|be)\\b.{0,24}\\bstill\\b|\\b(?:stop|quit|cease) (?:staring|watching|looking|moving)\\b"), negated = matches(n, "\\b(?:don t|do not|not|no longer)\\b.{0,20}\\b(?:stay|remain|be|keep|stop)\\b.{0,20}\\b(?:still|motionless|stationary|looking|watching)\\b"); return still && !negated; }
     private static boolean rotationRequest(String n) { return matches(n, "\\b(?:rotate|roatate|reorient|rotation|orientation|turn (?:this|it|the|my)|copy|paste|worldedit|world edit|axiom|debug stick)\\b|\\b(?:point(?:ing|s)?|face|facing|turn)\\b.{0,35}\\b(?:other way|opposite|direction|backwards)\\b|\\b(?:change|choose|adjust)\\b.{0,65}\\b(?:direction|point(?:ing|s)?|facing|which way)\\b") && !matches(n, "\\b(?:not|don t|do not) (?:want to )?(?:rotate|turn|copy|paste)\\b"); }
-    private static boolean isInstalledQuestion(String n) { return matches(n, "\\b(?:mod|mods|pack|packs|32x|64x|erydon|daedalon|themelios|metrakron|lithotheca|lithotecha)\\b") && matches(n, "\\b(?:installed|loaded|do i have|have i got|am i using|am i looking|at the moment)\\b") || matches(n, "\\b(?:pack|packs|32x|64x)\\b") && matches(n, "\\b(?:active|enabled|available)\\b"); }
+    private static boolean isInstalledQuestion(String n) {
+        boolean modOrPack = matches(n, "\\b(?:mod|mods|pack|packs|32x|64x|erydon|daedalon|themelios|metrakron|lithotheca|lithotecha)\\b");
+        boolean installation = matches(n, "\\b(?:installed|loaded|am i using|am i looking|at the moment)\\b")
+                || matches(n, "\\b(?:do i have|have i got)\\b") && !matches(n, "\\bpermissions?\\b");
+        return modOrPack && installation || matches(n, "\\b(?:pack|packs|32x|64x)\\b") && matches(n, "\\b(?:active|enabled|available)\\b");
+    }
+    private static boolean serverCompatibilityQuestion(String n) {
+        return matches(n, "\\b(?:server|multiplayer|joining)\\b")
+                && matches(n, "\\b(?:safe|support\\w*|compatib\\w*|require\\w*|version|numbers?|definitely|any|available|availability)\\b");
+    }
     private static String diagnosticKind(String n) {
         if (matches(n, "\\b(?:crash\\w*|exit code|won t launch|will not launch|cannot launch|can not launch|fail\\w* to (?:launch|start))\\b")) return "crash";
         if (matches(n, "\\b(?:compatib\\w*|dependency|dependencies|mismatch|generation)\\b")) return "compatibility";
@@ -653,7 +668,13 @@ public final class GlauxDialogueService implements AutoCloseable {
         return false;
     }
     private static boolean productOverviewQuestion(String n) { return matches(n, "\\b(?:purpose|overview|outline|tour|toolkit|roles?|useful|tell me about|explain|what (?:is|s|does|sort|kind|job)|what .* for|where .* fit)\\b|\\b(?:additions?|contents?|features?)\\b.{0,25}\\b(?:mostly|mainly|primarily|for)\\b|\\bwhy\\b.{0,35}\\b(?:keep|use|choose|include|install|add)\\b"); }
-    private static boolean releaseQuestion(String raw) { return affirmed(raw, "downloads?|releases?|latest|ports?|supported versions?|new (?:compatible )?(?:file|version)|appeared online"); }
+    private static boolean releaseQuestion(String raw) {
+        return versionOrReleaseQuestion(raw) || affirmed(raw, "latest");
+    }
+    private static boolean versionOrReleaseQuestion(String raw) {
+        return affirmed(raw, "downloads?|releases?|ports?|supported versions?|new (?:compatible )?(?:file|version)|latest (?:erydon )?(?:version|build|update)|appeared online")
+                || matches(norm(raw), "\\b(?:which|what) version\\b.{0,60}\\b(?:added|introduced|first)\\b");
+    }
     private static List<String> products(String n) { LinkedHashSet<String> out = new LinkedHashSet<>(); for (String word : n.replace(" s ", " ").split(" ")) { String id = switch (word) { case "eryond" -> "erydon"; case "lithotecha" -> "lithotheca"; default -> word; }; if (!PRODUCT_NAMES.containsKey(id) && word.length() >= 5) { List<String> close = PRODUCT_NAMES.keySet().stream().filter(key -> editDistance(word, key) == 1).toList(); if (close.size() == 1) id = close.get(0); } if (PRODUCT_NAMES.containsKey(id)) out.add(id); } return List.copyOf(out); }
     private static List<String> styles(String raw, Engine e) { List<String> out = new ArrayList<>(); if (affirmed(raw, "gothic ornate")) return List.of("gothic_ornate"); for (String style : List.of("georgian", "gothic", "byzantine", "modern")) if (affirmed(raw, style)) out.add(style); return out.stream().limit(2).toList(); }
 
