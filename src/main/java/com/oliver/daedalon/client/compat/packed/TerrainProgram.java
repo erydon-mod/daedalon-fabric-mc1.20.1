@@ -1,5 +1,8 @@
 package com.oliver.daedalon.client.compat.packed;
 
+import com.oliver.daedalon.client.config.FamilyClientOptions;
+import net.fabricmc.loader.api.FabricLoader;
+
 import org.lwjgl.opengl.GL;
 import org.slf4j.LoggerFactory;
 import org.lwjgl.opengl.GL11C;
@@ -8,17 +11,21 @@ import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL31C;
 import org.lwjgl.opengl.GL40C;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Only the reviewed final linked shader pairs may discard a duplicate vertex invocation. */
 public final class TerrainProgram {
     static final boolean DEBUG = Boolean.getBoolean("daedalon.debug.packedTerrain");
+    private static final boolean EXPERIMENTAL = experimentalTerrainEnabled();
     private static final String SHADOW_VERTEX =
             "c1484fed438aed3846f656e3abe19ee0a20654592184959112910f5118c0288f";
     private static final String SHADOW_FRAGMENT =
@@ -41,6 +48,22 @@ public final class TerrainProgram {
         this.entityUniform = entityUniform;
     }
 
+    private static boolean experimentalTerrainEnabled() {
+        return experimentalTerrainEnabled(System.getProperty("erydon.experimental.complementaryTerrain"),
+                () -> FabricLoader.getInstance().getConfigDir());
+    }
+
+    static boolean experimentalTerrainEnabled(String override, Supplier<Path> configDir) {
+        if (override != null) return Boolean.parseBoolean(override);
+        try {
+            var settings = FamilyClientOptions.readProperties(configDir.get().resolve("erydon-complementary.properties"));
+            return Boolean.parseBoolean(settings.getProperty("experimentalTerrain", "false"));
+        } catch (IOException | RuntimeException | LinkageError unavailable) {
+            // Standalone shader tests may have no Fabric instance. Missing or unreadable settings stay off.
+            return false;
+        }
+    }
+
     public static void invalidate() {
         PROGRAMS.clear();
     }
@@ -50,7 +73,7 @@ public final class TerrainProgram {
         if (id == 0) return false;
         var program = PROGRAMS.computeIfAbsent(id, TerrainProgram::identify);
         if (!(shadow ? program.shadow : program.main)) return false;
-        if (shadow && GL20C.glGetUniformi(id, program.entityUniform) == 50017) return false;
+        if (shadow && program.entityUniform >= 0 && GL20C.glGetUniformi(id, program.entityUniform) == 50017) return false;
         // Degenerate triangles can still produce lines or points in these modes. Transform feedback
         // observes vertex invocations, and primitive restart can change triangle assembly.
         return filledPolygonMode(POLYGON_MODE, modes -> GL11C.glGetIntegerv(GL11C.GL_POLYGON_MODE, modes))
@@ -76,24 +99,40 @@ public final class TerrainProgram {
         String vertex = null, fragment = null;
         for (int shader : shaders) {
             int type = GL20C.glGetShaderi(shader, GL20C.GL_SHADER_TYPE);
-            if (type == GL20C.GL_VERTEX_SHADER) vertex = hash(GL20C.glGetShaderSource(shader));
-            if (type == GL20C.GL_FRAGMENT_SHADER) fragment = hash(GL20C.glGetShaderSource(shader));
+            if (type == GL20C.GL_VERTEX_SHADER) vertex = GL20C.glGetShaderSource(shader);
+            if (type == GL20C.GL_FRAGMENT_SHADER) fragment = GL20C.glGetShaderSource(shader);
         }
-        if (DEBUG) {
-            LoggerFactory.getLogger("Daedalon/PackedTerrain").info(
-                    "Observed linked terrain shader pair {} {}", vertex, fragment);
-        }
-        if (SHADOW_VERTEX.equals(vertex) && SHADOW_FRAGMENT.equals(fragment)) {
-            int uniform = GL20C.glGetUniformLocation(program, "entityId");
-            if (uniform >= 0) return new TerrainProgram(false, true, uniform);
-        }
-        if (MAIN_VERTEX.equals(vertex)
-                && (MAIN_FRAGMENT.equals(fragment) || ORDINARY_FRAGMENT.equals(fragment)))
-            return new TerrainProgram(true, false, -1);
-        return UNKNOWN;
+        return switch (classify(vertex, fragment, EXPERIMENTAL)) {
+            case MAIN -> new TerrainProgram(true, false, -1);
+            case SHADOW -> new TerrainProgram(false, true, -1);
+            case PLAYER_SHADOW -> {
+                int uniform = GL20C.glGetUniformLocation(program, "entityId");
+                yield uniform >= 0 ? new TerrainProgram(false, true, uniform) : UNKNOWN;
+            }
+            case UNKNOWN -> UNKNOWN;
+        };
     }
 
-    private static String hash(String shader) {
+    // The original reviewed pairs are valid even if the wider, opt-in
+    // recogniser cannot prove their individual writer regions in isolation.
+    static ComplementaryTriangleProof.Pass classify(String vertex, String fragment, boolean experimental) {
+        if (vertex == null || fragment == null) return ComplementaryTriangleProof.Pass.UNKNOWN;
+        String vertexHash = hash(vertex), fragmentHash = hash(fragment);
+        if (DEBUG) {
+            LoggerFactory.getLogger("Daedalon/PackedTerrain").info(
+                    "Observed linked terrain shader pair {} {}", vertexHash, fragmentHash);
+        }
+        if (SHADOW_VERTEX.equals(vertexHash) && SHADOW_FRAGMENT.equals(fragmentHash)) {
+            return ComplementaryTriangleProof.Pass.PLAYER_SHADOW;
+        }
+        if (MAIN_VERTEX.equals(vertexHash)
+                && (MAIN_FRAGMENT.equals(fragmentHash) || ORDINARY_FRAGMENT.equals(fragmentHash))) {
+            return ComplementaryTriangleProof.Pass.MAIN;
+        }
+        return experimental ? ComplementaryTriangleProof.inspect(vertex, fragment) : ComplementaryTriangleProof.Pass.UNKNOWN;
+    }
+
+    static String hash(String shader) {
         try {
             return HexFormat.of()
                     .formatHex(

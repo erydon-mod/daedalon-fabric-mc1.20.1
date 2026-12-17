@@ -16,6 +16,39 @@ Once the helper is installed, use `python tools/prepare_benchmark_client.py laun
 
 ## Measuring a prepared instance
 
+### Optional Complementary triangle checks
+
+To test more Complementary versions in one instance, set
+`experimentalTerrain=true` in its `config/erydon-complementary.properties`
+and restart Minecraft. ERYDON reads the same setting for its independent
+solid-terrain optimisation. The JVM argument
+`-Derydon.experimental.complementaryTerrain=true` or `=false` takes precedence
+over the file. With neither setting, only the previously reviewed shader
+pairs use compact indices.
+
+Daedalon can draw a packed triangle with three indices instead of six when
+the duplicate vertex and empty triangle have no observable effect. It
+checks the final linked solid and shadow shaders separately. Shadow programs
+with voxel writes must retain the reviewed writer code and vertex alignment.
+Player shadow writes, incompatible draw states and unknown programs use the
+normal indices. Check the log for “Compact terrain indices active” in each
+pass before attributing a timing change to this optimisation.
+
+The source test `ComplementaryTriangleProofTest` accepts an optional
+`DAEDALON_CU_STAGES` directory. Each subdirectory holds the post-Iris
+`gbuffers_terrain.vsh` and `gbuffers_terrain.fsh` pair, optional ERYDON
+`ordinary.fsh` and the available `shadow.vsh` and `shadow.fsh` pair.
+Keep captured shaders outside the repository.
+
+On 17 December 2026 the source checks passed on Unbound and Reimagined
+r5.0 through r5.10.1 and two Unbound previews (r5.10_dev6 and r5.11_dev1).
+Unbound r5.10.1 and r5.11_dev1 both used compact indices in the main and
+shadow passes in a disposable 44-bust gallery. The short timing comparison
+also enabled ERYDON's terrain optimisation. It cannot isolate Daedalon's
+contribution. Retain the opt-in until a separate, repeatable comparison.
+
+### Timed runs
+
 Install the ERYDON Frame Recorder 1.1.2 and this project's standalone benchmark helper in the disposable instance. Build the helper with `gradlew.bat -PdaedalonBenchmark=true benchmarkClientJar` and copy `build/benchmark-tools/daedalon-benchmark-client-1.0.1.jar` into the clone's `mods` directory. Normal Daedalon mod builds exclude the helper. Keep the active mod list, shaders, resource-pack order, hardware, Java heap, resolution and visual settings matched across builds. Run `python tools/prepare_benchmark_client.py uncap` with the disposable client closed to turn VSync off and select Unlimited FPS for both builds.
 
 With the named test world open, run the following from the Daedalon project:
