@@ -93,6 +93,30 @@ final class DecorSurfaceLightingTest {
     }
 
     @Test
+    void metalFigureRetainsLightFalloffAboveABrightBaseAndNativeSky() {
+        ToIntBiFunction<LightType, BlockPos> torch = (type, pos) -> type == LightType.SKY ? 6
+                : 14 - (pos.getY() - ORIGIN.getY());
+        int owner = LightmapTextureManager.pack(14, 11);
+        for (boolean preserve : new boolean[]{false, true}) {
+            var lighting = new DecorSurfaceLighting(torch, ORIGIN, preserve);
+            int[] light = new int[4];
+            var figure = quad(light, false, ShaderTerrainNormalBridge.encodeObjTag(3),
+                    new float[]{.5f, 1.5f, 2.5f, 2.5f});
+            assertTrue(lighting.transform(figure));
+            assertEquals(3, ShaderTerrainNormalBridge.decodeObjMaterialTag(figure.tag()));
+            assertEquals(preserve, ShaderTerrainNormalBridge.preservesBlockLight(figure.tag()));
+
+            DecorSurfaceLighting.saveBlockChannel(figure);
+            // Both Indigo and Indium take maxBrightness before returning from shadeQuad.
+            Arrays.setAll(light, i -> DecorSurfaceLighting.brighter(light[i], owner));
+            DecorSurfaceLighting.restoreBlockChannel(figure);
+            assertArrayEquals(new int[]{owner, LightmapTextureManager.pack(preserve ? 13 : 14, 11),
+                    LightmapTextureManager.pack(preserve ? 12 : 14, 11),
+                    LightmapTextureManager.pack(preserve ? 12 : 14, 11)}, light);
+        }
+    }
+
+    @Test
     void leavesEmissiveLightToTheRenderer() {
         var lighting = new DecorSurfaceLighting((type, pos) -> {
             throw new AssertionError("Emissive geometry should skip world light");
@@ -117,15 +141,25 @@ final class DecorSurfaceLightingTest {
     }
 
     private static MutableQuadView quad(int[] light, boolean emissive, int tag) {
+        return quad(light, emissive, tag, new float[]{.5f, .5f, .5f, .5f});
+    }
+
+    private static MutableQuadView quad(int[] light, boolean emissive, int initialTag, float[] y) {
+        int[] tag = {initialTag};
         float[] x = {-1.5F, -0.5F, 0.5F, 1.5F};
         var material = (RenderMaterial) Proxy.newProxyInstance(RenderMaterial.class.getClassLoader(),
                 new Class<?>[]{RenderMaterial.class}, (proxy, method, args) -> emissive);
         return (MutableQuadView) Proxy.newProxyInstance(MutableQuadView.class.getClassLoader(),
                 new Class<?>[]{MutableQuadView.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "material" -> material;
-                    case "tag" -> tag;
+                    case "tag" -> {
+                        if (args == null) yield tag[0];
+                        tag[0] = (int) args[0];
+                        yield proxy;
+                    }
                     case "x" -> x[(int) args[0]];
-                    case "y", "z" -> 0.5F;
+                    case "y" -> y[(int) args[0]];
+                    case "z" -> 0.5F;
                     case "lightmap" -> {
                         int vertex = (int) args[0];
                         if (args.length == 1) yield light[vertex];

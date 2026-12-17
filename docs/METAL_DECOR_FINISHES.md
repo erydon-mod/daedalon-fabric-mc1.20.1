@@ -1,8 +1,8 @@
 # Bronze and silver decorations
 
-All 62 urn, statue, bust, finial, corbel and plinth families offer both bronze
-and silver, including the Hermes, Hephaestus and Hestia statues and Hestia bust.
-The player catalogue contains 5,140 items, including 56 Olympian selectors.
+All 64 urn, statue, bust, finial, corbel and plinth families offer both bronze
+and silver, including the standing and rearing horses. Three lantern designs
+also offer these metals. The catalogue includes 56 Olympian selectors.
 Existing block and item IDs are retained. Metal variants have no aged finish.
 
 `DecorMetal` supplies the two shared finishes. Registrations, generated
@@ -27,13 +27,26 @@ Stone fountain behaviour and its internal bowl models are unchanged.
 Existing bronze-only monuments, the Monopteros dome and the Anthophoros planter
 retain their existing finishes; other families are outside this addition.
 
+## Light on placed figures
+
+Silver and bronze statues and busts keep the block light sampled at each
+vertex after sizing, rotation and offset. This keeps a lamp beside the plinth
+from raising the brightness of the entire figure to that of its base. Indigo
+and Indium still apply their normal sky light and ambient occlusion. Stone
+finishes, item icons and material maps are unchanged.
+
+`DecorSurfaceLightingTest` checks the brightness at three heights. For a
+visual check, place a large silver figure and a bronze one in a dark room.
+Move a lamp from floor level to head height and check that the highlights
+move with it. Repeat with the offset on and compare with a stone figure.
+
 ## White, black, bronze and silver carved architecture
 
 The Corinthian, Ionic, Gothic and Byzantine friezes and all five wall/ceiling
 panel designs offer plain White, Black, Bronze and Silver finishes. These
 36 finish blocks reuse the existing geometry, sizes, placement controls,
 corner sections and world texture phase. `ArchitecturalFinish` limits this finish set to the nine
-carved families; the existing 62-family `DecorMetal` bronze/silver set is unchanged.
+carved families. The `DecorMetal` finishes are registered separately.
 All original stone and aged IDs remain registered. Plain finishes have no aged
 variants.
 
@@ -71,9 +84,10 @@ so they fall back to the native metal resources without pack edits.
 ## Verification
 
 Run `python tools/generate_daedalon_assets.py --families all --check` and
-`./gradlew --no-daemon check runGameTest` without packaging a JAR. Asset tests
+`./gradlew --no-daemon check runGameTest` for a full release check, including
+the JAR audit. Asset tests
 check every requested finish, state schema, language, self-drop, search tag and
-the exact copied texture bytes. Real Fabric server tests cover the 124 metal
+the exact copied texture bytes. Fabric server tests cover the 128 metal
 decorations, ordinary placement controls, waterlogged plinth states and rejection
 of metal fountain attachments, plus the 36 carved finishes and their material tags.
 

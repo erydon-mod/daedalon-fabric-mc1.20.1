@@ -87,6 +87,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
     private final List<Boolean> worldPhaseMaterials;
     private final ObjGuiIconTemplate guiIconTemplate;
     private final List<Identifier> materialTextureIds;
+    private final boolean metalFinish;
     private final Identifier modelId;
     private final Identifier sourceObjId;
     private final int bakedDisplayQuads;
@@ -137,6 +138,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         );
         this.guiIconTemplate = guiIconTemplate;
         this.materialTextureIds = List.copyOf(materialTextureIds);
+        this.metalFinish = this.materialTextureIds.stream().allMatch(ObjMeshModelLoadingPlugin::usesMetalTexture);
         this.lanternSurfaces = lanternParts == null ? null : new LanternSurfaceEmitter(worldPhaseMaterials,
                 materialTextureIds.indexOf(LanternGlazing.TEXTURE), materialTextureIds.indexOf(LanternFlame.TEXTURE),
                 quad -> ((TextureTransform)this.textureTransform).transformMapped(quad));
@@ -575,7 +577,10 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                 // The Glaux wrapper samples after its facing rotation. Model probes can omit the world.
                 emitTerrainQuads(blockView, state, pos, randomSupplier, context, null);
             } else {
-                try (var lighting = DecorSurfaceLighting.acquire(blockView, pos)) {
+                // A torch at the plinth must not raise the whole figure to the owner's brightness.
+                try (var lighting = metalFinish && state.getBlock() instanceof StatueBlock
+                        ? DecorSurfaceLighting.acquirePreservingBlockLight(blockView, pos)
+                        : DecorSurfaceLighting.acquire(blockView, pos)) {
                     // Transforms run in reverse order. Include every component after its final pose.
                     context.pushTransform(lighting);
                     try {

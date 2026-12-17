@@ -40,15 +40,19 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     private DecorSurfaceLighting() {}
 
     DecorSurfaceLighting(ToIntBiFunction<LightType, BlockPos> readLight, BlockPos origin) {
+        this(readLight, origin, false);
+    }
+
+    DecorSurfaceLighting(ToIntBiFunction<LightType, BlockPos> readLight, BlockPos origin, boolean preserveBlockLight) {
         this.readLight = readLight;
-        start(origin);
+        start(origin, preserveBlockLight);
     }
 
     public static DecorSurfaceLighting acquire(BlockRenderView world, BlockPos pos) {
         return acquire(world, pos, false);
     }
 
-    /** The renderer must retain local samples when adjacent blocks share one surface. */
+    /** Keep local block light across joins and on metal figures extending beyond their owner. */
     public static DecorSurfaceLighting acquirePreservingBlockLight(BlockRenderView world, BlockPos pos) {
         return acquire(world, pos, true);
     }
@@ -62,8 +66,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         var state = world.getBlockState(pos);
         lighting.world = world;
         lighting.dome = state.getBlock() instanceof MonopterosBlock ? state.get(MonopterosBlock.DIAMETER) : null;
-        lighting.preserveBlockLight = preserveBlockLight;
-        lighting.start(pos);
+        lighting.start(pos, preserveBlockLight);
         return lighting;
     }
 
@@ -82,7 +85,8 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         }
     }
 
-    private void start(BlockPos origin) {
+    private void start(BlockPos origin, boolean preserveBlockLight) {
+        this.preserveBlockLight = preserveBlockLight;
         originX = origin.getX();
         originY = origin.getY();
         originZ = origin.getZ();

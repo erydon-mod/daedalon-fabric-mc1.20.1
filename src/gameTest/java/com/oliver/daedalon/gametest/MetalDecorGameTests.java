@@ -97,7 +97,8 @@ public final class MetalDecorGameTests {
                         "Decorative plinth has fountain instructions: " + id);
             }
         }
-        context.assertTrue(count == 124, "Expected 124 bronze/silver decorations, found " + count);
+        // 38 statue/bust profiles (including both horses), 11 urns and five each of plinths, finials and corbels.
+        context.assertTrue(count == 128, "Expected 128 bronze/silver decorations, found " + count);
         context.complete();
     }
 
