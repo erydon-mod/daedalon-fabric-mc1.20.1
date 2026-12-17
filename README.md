@@ -10,7 +10,15 @@ Daedalon uses native 16x textures. The unified ERYDON Collection 32x and
 Daedalon does not require or bundle Continuity: its detailed OBJ models already
 use a built-in world-aligned repeat-phase renderer.
 
-Fabric API is required. Sodium and Iris are optional. If you use Sodium 0.5.x,
+## Install
+
+For Minecraft 1.20.1 use Java 17, Fabric Loader 0.16.10 and Fabric API
+0.92.2+1.20.1, or compatible newer builds for the same game version.
+These are the versions used to build and test Daedalon. The older versions
+accepted by the mod metadata have not had the same runtime checks.
+Install Daedalon and Fabric API on the server and each player's client.
+
+Sodium and Iris are optional client mods. If you use Sodium 0.5.x,
 also install a compatible Indium release so Daedalon's models can render.
 Without Sodium, Fabric API's bundled renderer provides that support.
 
