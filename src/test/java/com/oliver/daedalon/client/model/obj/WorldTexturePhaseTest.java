@@ -60,18 +60,48 @@ final class WorldTexturePhaseTest {
 
     @Test
     void independentCarvingsSampleSixDifferentNonAdjacentColumns() {
-        var layout = WorldTexturePhase.detailedSurface();
-        var origins = new java.util.HashSet<Integer>();
-        for (int x = -3; x < 3; x++) {
-            int origin = WorldTexturePhase.carvingOrigin(layout.index(x, -7, 2));
-            origins.add(origin);
-            for (int[] step : new int[][]{{1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1}}) {
-                int next = WorldTexturePhase.carvingOrigin(layout.index(x + step[0], -7 + step[1], 2 + step[2]));
-                int distance = Math.floorMod(next - origin, WorldTexturePhase.REPEAT_PERIOD);
-                assertTrue(distance >= 2 && distance <= 4);
+        int[] coordinates = {-3, -2, -1, 0, 1, 2};
+        for (int a : coordinates) {
+            for (int b : coordinates) {
+                assertCarvingRun(i -> WorldTexturePhase.carvingOrigin(i, a, b));
+                assertCarvingRun(i -> WorldTexturePhase.carvingOrigin(a, i, b));
+                assertCarvingRun(i -> WorldTexturePhase.carvingOrigin(a, b, i));
             }
         }
-        assertEquals(6, origins.size());
+        assertEquals(0, WorldTexturePhase.carvingOrigin(0, 0, 0));
+    }
+
+    private static void assertCarvingRun(java.util.function.IntUnaryOperator columnAt) {
+        var origins = new java.util.HashSet<Integer>();
+        for (int i = -3; i < 3; i++) {
+            int column = columnAt.applyAsInt(i);
+            origins.add(column);
+            int distance = Math.floorMod(columnAt.applyAsInt(i + 1) - column, 6);
+            assertTrue(distance >= 2 && distance <= 4);
+            assertEquals(column, columnAt.applyAsInt(i + 6));
+        }
+        assertEquals(java.util.Set.of(0, 1, 2, 3, 4, 5), origins);
+    }
+
+    @Test
+    void diagonalCarvingsVaryInBothDirectionsAcrossTheRepeat() {
+        for (int dz : new int[]{-1, 1}) {
+            int repeatedPairs = 0;
+            int constantRows = 0;
+            for (int offset = 0; offset < 6; offset++) {
+                int repeated = 0;
+                for (int x = -3; x < 3; x++) {
+                    int z = x * dz + offset;
+                    if (WorldTexturePhase.carvingOrigin(x, -7, z)
+                            == WorldTexturePhase.carvingOrigin(x + 1, -7, z + dz)) repeated++;
+                }
+                if (repeated == 6) constantRows++;
+                repeatedPairs += repeated;
+            }
+            // The old x-y+z rule repeated all 36 pairs along one diagonal.
+            assertTrue(repeatedPairs <= 12);
+            assertTrue(constantRows <= 1);
+        }
     }
 
     @Test

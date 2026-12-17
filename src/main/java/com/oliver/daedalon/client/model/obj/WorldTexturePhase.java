@@ -13,8 +13,12 @@ final class WorldTexturePhase {
     // sheet column in both directions, including when the sequence repeats.
     private static final int[] CARVING_ORIGINS = {0, 2, 4, 1, 5, 3};
 
-    static int carvingOrigin(int positionIndex) {
-        return CARVING_ORIGINS[positionIndex];
+    static int carvingOrigin(int x, int y, int z) {
+        // Choose two horizontal offsets separately. Adding z before lookup
+        // cancels x on every diagonal running from (x, z) to (x+1, z-1).
+        int xOffset = CARVING_ORIGINS[Math.floorMod(x - y, REPEAT_PERIOD)];
+        int zOffset = CARVING_ORIGINS[Math.floorMod(z, REPEAT_PERIOD)];
+        return (xOffset + zOffset) % REPEAT_PERIOD;
     }
 
     private WorldTexturePhase() {

@@ -5,9 +5,10 @@ statue should be data plus one measured profile; shared code supplies all
 materials, aged variants, sizes, facings, texture density, and geometry caches.
 
 Placed statues, busts, urns, benches, planters and finials pick from six stone
-origins in the order 0, 2, 4, 1, 5, 3. Each one-block move selects a different
-part of the stone. All parts of one carving share its placement origin, including
-its mounted finial base. Items use origin zero. See the [catalogue UV review](MODEL_UV_REVIEW.md)
+origins. A one-block move along any axis selects a different part of the stone.
+Horizontal diagonals can repeat a patch. All parts of one carving share its
+placement origin, including its mounted finial base. Items use origin zero.
+See the [catalogue UV review](MODEL_UV_REVIEW.md)
 for measured density, placement coverage and remaining surface seams.
 
 ## Per-model inputs

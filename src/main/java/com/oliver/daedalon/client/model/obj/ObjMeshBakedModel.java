@@ -693,10 +693,12 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             try { CapitalTransitionMesh.emit(state.get(CapitalBlock.SUPPORT), state.get(CapitalBlock.SIZE), pos, context); }
             finally { context.popTransform(); }
         }
-        int worldPhaseIndex = friezeParts != null ? 0 : worldTexturePhase.index(pos.getX(), pos.getY(), pos.getZ());
+        int worldPhaseIndex;
         var block = state.getBlock();
         if (block instanceof StatueBlock || block instanceof UrnBlock || block instanceof BenchBlock || block instanceof FinialBlock) {
-            worldPhaseIndex = WorldTexturePhase.carvingOrigin(worldPhaseIndex);
+            worldPhaseIndex = WorldTexturePhase.carvingOrigin(pos.getX(), pos.getY(), pos.getZ());
+        } else {
+            worldPhaseIndex = friezeParts != null ? 0 : worldTexturePhase.index(pos.getX(), pos.getY(), pos.getZ());
         }
         context.pushTransform(worldTextureTransforms[worldPhaseIndex]);
         boolean positionPushed=false;

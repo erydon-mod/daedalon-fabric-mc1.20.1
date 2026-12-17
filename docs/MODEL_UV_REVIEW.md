@@ -1,6 +1,12 @@
 # Daedalon model UV review
 
-The Exedra and Hedra seats now take one continuous patch of stone across the sitting surface. A move to an adjacent block picks a different part of the stone on benches, planters, statues, busts, urns and finials. Enlarging one of these decorations keeps the size of the texture detail. [Exedra before and after](evidence/uv-review/exedra-seat.png)
+The Exedra and Hedra seats now take one continuous patch of stone across the sitting surface. A move by one block along any axis picks a different part of the stone on benches, planters, statues, busts, urns and finials. Enlarging one of these decorations keeps the size of the texture detail. [Exedra before and after](evidence/uv-review/exedra-seat.png)
+
+## Diagonal placement
+
+Independent carvings use the six offsets 0, 2, 4, 1, 5, 3. Look up one offset using X minus Y and another using Z, then add them modulo six. This changes only the horizontal starting point on the sheet. Mounted bases follow their finials. Material scale, item previews and connected surfaces keep their existing mapping. Placed carvings can show a different patch after the update.
+
+Across a six-by-six grid, 12 of 36 neighbouring pairs now share a patch in each diagonal direction. Previously all 36 pairs in one direction matched and none in the other did. One of six lines in each direction can still repeat throughout. Straight runs use all six patches before repeating.
 
 ## What was checked
 
@@ -30,7 +36,7 @@ Offline comparisons use the respective model and texture routes. [Fitted Tuscan 
 
 | Family or material | Placed behaviour |
 | --- | --- |
-| Statues, busts, urns, benches, planters and finials | The owner's block coordinates select one of six stone patches. Successive positions use columns 0, 2, 4, 1, 5, 3 so adjacent carvings sample distinct grain. Moving back restores the earlier grain. A single carving and its finial mount keep one origin. |
+| Statues, busts, urns, benches, planters and finials | The owner's coordinates select one of six stone patches. Moving back restores the earlier grain. A single carving and its finial mount keep one origin. |
 | Corbels, plinths, Obeliskos, basin bodies and attached bowls | The stone follows the owning placement. Physical UV scaling follows the supported size or fitted piece. Attached fountain parts use their basin owner. Fixed-size models such as Krene have only one placed scale. |
 | Monopteros | Each diameter uses the same physical projection span. Median roof density is 0.576, 0.598 and 0.612 tiles per metre across the 4, 6 and 8 m roofs. Their height-to-width proportions differ slightly. |
 | Panels, friezes and capitals | Panels retain their architectural placement convention. Placed friezes and fitted capital parts use their dedicated coordinate calculations across connected pieces. The source-bake row for a capital describes its standalone mesh. Attached carvings and collars were checked separately at both sizes and four shaft fits. |
