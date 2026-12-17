@@ -2,12 +2,11 @@ package com.oliver.daedalon.item;
 
 import com.oliver.daedalon.block.LouterionBasinBlock;
 import com.oliver.daedalon.block.TwoSizeDecorBlock;
-import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 
 /** The two basin sizes share a single registered item for each material. */
-public final class LouterionBasinItem extends BlockItem {
+public final class LouterionBasinItem extends DecorBlockItem {
     public LouterionBasinItem(LouterionBasinBlock block, Settings settings) {
         super(block, settings);
     }

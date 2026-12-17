@@ -57,11 +57,11 @@ abstract class DaedalonSettingsPage extends Screen {
         return button;
     }
 
-    protected final void buttonPair(Text first, net.minecraft.client.gui.widget.ButtonWidget.PressAction firstAction,
-                                    Text second, net.minecraft.client.gui.widget.ButtonWidget.PressAction secondAction) {
+    protected final void buttonPair(Text first, Text firstHelp, net.minecraft.client.gui.widget.ButtonWidget.PressAction firstAction,
+                                    Text second, Text secondHelp, net.minecraft.client.gui.widget.ButtonWidget.PressAction secondAction) {
         int half = (panel.contentWidth() - 8) / 2;
-        contentButton(panel.contentLeft(), half, first, firstAction);
-        contentButton(panel.contentLeft() + half + 8, half, second, secondAction);
+        contentButton(panel.contentLeft(), half, first, firstAction).help(firstHelp);
+        contentButton(panel.contentLeft() + half + 8, half, second, secondAction).help(secondHelp);
         cursor += DaedalonConfigLayout.BUTTON_HEIGHT + DaedalonConfigLayout.ROW_GAP;
     }
 

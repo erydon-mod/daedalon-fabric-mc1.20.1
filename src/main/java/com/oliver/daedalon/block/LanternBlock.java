@@ -51,6 +51,7 @@ public final class LanternBlock extends Block {
         tooltip.add(Text.translatable("tooltip.daedalon.lantern.mount").formatted(Formatting.GRAY));
         tooltip.add(Text.translatable("tooltip.daedalon.lantern.size").formatted(Formatting.GRAY));
         tooltip.add(Text.translatable("tooltip.daedalon.lantern.chain").formatted(Formatting.GRAY));
+        tooltip.add(Text.translatable("tooltip.daedalon.lantern.stack").formatted(Formatting.GRAY));
         tooltip.add(Text.translatable("tooltip.daedalon.lantern.light").formatted(Formatting.GRAY));
     }
     @Override protected void appendProperties(StateManager.Builder<Block,BlockState> builder) { builder.add(MOUNT,SIZE,FACING,CANOPY,LIT,BRIGHTNESS); }

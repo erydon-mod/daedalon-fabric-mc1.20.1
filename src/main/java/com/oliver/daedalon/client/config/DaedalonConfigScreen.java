@@ -5,7 +5,6 @@ import com.oliver.daedalon.client.FountainParticleOption;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import java.io.IOException;
@@ -34,31 +33,36 @@ public final class DaedalonConfigScreen extends DaedalonSettingsPage {
         if (error != null) paragraph(error, DaedalonConfigUi.ERROR_COLOR);
         var shared = button(Text.translatable("screen.erydon_family.config.open_erydon"), button -> openErydon());
         shared.active = erydon != null;
-        shared.setTooltip(Tooltip.of(Text.translatable("screen.erydon_family.config.shared_help")));
+        shared.help(Text.translatable(erydon == null ? "screen.erydon_family.config.standalone"
+                : "screen.erydon_family.config.shared_help"));
         button(particleLabel(), button -> {
             high = !high;
             button.setMessage(particleLabel());
-        }).setTooltip(Tooltip.of(Text.translatable("screen.daedalon.config.particles_help")));
+        }).help(Text.translatable("screen.daedalon.config.particles_help"));
         button(soundLabel(), button -> {
             sound = !sound;
             button.setMessage(soundLabel());
-        }).setTooltip(Tooltip.of(Text.translatable("screen.daedalon.config.sound_help")));
+        }).help(Text.translatable("screen.daedalon.config.sound_help"));
         button(noticeLabel(), button -> {
             notice = !notice;
             button.setMessage(noticeLabel());
-        }).setTooltip(Tooltip.of(Text.translatable("screen.erydon_family.config.notice_help")));
+        }).help(Text.translatable("screen.erydon_family.config.notice_help"));
         buttonPair(Text.translatable("screen.erydon_family.pack.button"),
+                Text.translatable("screen.erydon_family.pack.help"),
                 button -> { if (client != null) client.setScreen(new CollectionPackStatusScreen(this)); },
                 Text.translatable("screen.erydon_family.help.title"),
+                Text.translatable("screen.daedalon.config.links_help"),
                 button -> { if (client != null) client.setScreen(new FamilyHelpScreen(this)); });
     }
 
     @Override protected void buildFooter() {
         int half = (panel.contentWidth() - 8) / 2;
         footerButton(panel.contentLeft(), half, Text.translatable("screen.erydon_family.config.save"),
-                button -> save(), DaedalonConfigUi.Button.Style.PRIMARY);
+                button -> save(), DaedalonConfigUi.Button.Style.PRIMARY)
+                .help(Text.translatable("screen.daedalon.config.save_help"));
         footerButton(panel.contentLeft() + half + 8, half, ScreenTexts.CANCEL,
-                button -> close(), DaedalonConfigUi.Button.Style.QUIET);
+                button -> close(), DaedalonConfigUi.Button.Style.QUIET)
+                .help(Text.translatable("screen.daedalon.config.cancel_help"));
     }
 
     private Text assetInfo() {

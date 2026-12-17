@@ -1,15 +1,20 @@
 package com.oliver.daedalon.registry;
 
 import com.oliver.daedalon.block.LouterionBasinBlock;
+import com.oliver.daedalon.item.DecorBlockItem;
 import com.oliver.daedalon.item.LouterionBasinItem;
 import com.oliver.daedalon.item.OlympianGodItem;
 import net.minecraft.block.Block;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,7 +29,12 @@ public final class ModItems {
     public static final Item EMBLEM = Registry.register(
             Registries.ITEM,
             new Identifier(ModBlocks.MOD_ID, "emblem"),
-            new Item(new Item.Settings())
+            new Item(new Item.Settings()) {
+                @Override
+                public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+                    tooltip.add(Text.translatable("tooltip.daedalon.emblem").formatted(Formatting.GRAY));
+                }
+            }
     );
 
     private ModItems() {
@@ -33,7 +43,7 @@ public final class ModItems {
     static Item registerBlockItem(Identifier id, Block block) {
         Item.Settings settings = new Item.Settings();
         return registerBlockItem(id, block instanceof LouterionBasinBlock basin
-                ? new LouterionBasinItem(basin, settings) : new BlockItem(block, settings));
+                ? new LouterionBasinItem(basin, settings) : new DecorBlockItem(block, settings));
     }
 
     /** Shared registration for block items with their own interaction or tooltip. */

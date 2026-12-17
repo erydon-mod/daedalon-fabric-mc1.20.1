@@ -40,7 +40,7 @@ STATIC_LANGUAGE_ENTRIES = {
         "search.daedalon.plinth.fountain": "fountain fountains fountain plinth tiered fountain water feature",
         "tooltip.daedalon.plinth.fountain": "Use to build larger, tiered fountains.",
         "tooltip.daedalon.plinth.fountain_use": (
-            "Right-click a fountain basin repeatedly with the same plinth to add its base and bowls."
+            "Use this plinth repeatedly on a fountain basin to add tiers."
         ),
         "message.daedalon.fountain_bowl_added": "Fountain bowl added",
         "message.daedalon.fountain_assembly_complete": "This fountain is complete",
@@ -69,7 +69,7 @@ STATIC_LANGUAGE_ENTRIES = {
         "search.daedalon.plinth.fountain": "Brunnen Brunnensockel mehrstufiger Brunnen Wasserspiel",
         "tooltip.daedalon.plinth.fountain": "Zum Bau größerer, mehrstufiger Brunnen.",
         "tooltip.daedalon.plinth.fountain_use": (
-            "Klicke ein Brunnenbecken wiederholt mit demselben Sockel rechts an, um Sockel und Schalen hinzuzufügen."
+            "Diesen Sockel mehrmals am Brunnenbecken für weitere Etagen verwenden."
         ),
         "message.daedalon.fountain_bowl_added": "Brunnenschale hinzugefügt",
         "message.daedalon.fountain_assembly_complete": "Dieser Brunnen ist vollständig",
@@ -98,7 +98,7 @@ STATIC_LANGUAGE_ENTRIES = {
         "search.daedalon.plinth.fountain": "fuente fuentes pedestal de fuente fuente de varios niveles juego de agua",
         "tooltip.daedalon.plinth.fountain": "Úsalo para construir fuentes más grandes de varios niveles.",
         "tooltip.daedalon.plinth.fountain_use": (
-            "Haz clic derecho varias veces en una pila de fuente con el mismo pedestal para añadir su base y cuencos."
+            "Usa este pedestal varias veces en la pila de la fuente para añadir niveles."
         ),
         "message.daedalon.fountain_bowl_added": "Cuenco de fuente añadido",
         "message.daedalon.fountain_assembly_complete": "Esta fuente está completa",
@@ -1441,25 +1441,150 @@ def generate_languages(
             "option.daedalon.lantern.light.low": ("Low", "Gedimmt", "Baja"),
             "option.daedalon.lantern.light.bright": ("Bright", "Hell", "Brillante"),
             "option.daedalon.lantern.light.off": ("Off", "Aus", "Apagado"),
+            "tooltip.daedalon.emblem": (
+                "Icon for the Daedalon Creative tab.",
+                "Symbol für den Daedalon-Kreativreiter.",
+                "Icono de la pestaña de Daedalon en Creativo.",
+            ),
+            "tooltip.daedalon.decor.offset": (
+                "Use the debug stick to adjust size, offset and facing.",
+                "Mit dem Debug-Stab Größe, Versatz und Richtung ändern.",
+                "Ajusta tamaño, desplazamiento y orientación con el palo de depuración.",
+            ),
+            "tooltip.daedalon.decor.diagonal": (
+                "Each turn rotates the sculpture by 45°.",
+                "Jeder Schritt dreht die Skulptur um 45°.",
+                "Cada giro rota la escultura 45°.",
+            ),
+            "tooltip.daedalon.decor.size": (
+                "Change the size with the debug stick.",
+                "Die Größe lässt sich mit dem Debug-Stab ändern.",
+                "Cambia el tamaño con el palo de depuración.",
+            ),
+            "tooltip.daedalon.obelisk.height": (
+                "Choose a height of 2, 3 or 5 blocks.",
+                "Wähle eine Höhe von 2, 3 oder 5 Blöcken.",
+                "Elige una altura de 2, 3 o 5 bloques.",
+            ),
+            "tooltip.daedalon.corbel": (
+                "Use the debug stick to resize or turn the corbel.",
+                "Mit dem Debug-Stab die Konsole vergrößern, verkleinern oder drehen.",
+                "Usa el palo de depuración para cambiar el tamaño o girar la ménsula.",
+            ),
+            "tooltip.daedalon.capital.place": (
+                "Sneak while placing for a double-size capital.",
+                "Beim Platzieren schleichen für ein doppelt großes Kapitell.",
+                "Agáchate al colocar el capitel para duplicar su tamaño.",
+            ),
+            "tooltip.daedalon.capital.resize": (
+                "Sneak and use an empty hand to switch sizes.",
+                "Beim Schleichen mit leerer Hand benutzen, um die Größe zu wechseln.",
+                "Agáchate y usa la mano vacía para cambiar de tamaño.",
+            ),
+            "tooltip.daedalon.entasis": (
+                "Stack matching blocks to form a base and tapered shaft.",
+                "Gleiche Blöcke stapeln, um Fuß und verjüngten Schaft zu bilden.",
+                "Apila bloques iguales para formar la base y el fuste ahusado.",
+            ),
+            "tooltip.daedalon.finial": (
+                "The base adjusts to slabs and Georgian coping.",
+                "Der Fuß passt sich Stufen und georgischen Mauerabdeckungen an.",
+                "La base se adapta a losas y albardillas georgianas.",
+            ),
+            "tooltip.daedalon.basin.bucket": (
+                "Use a bucket to fill or drain the basin.",
+                "Mit einem Eimer das Becken füllen oder leeren.",
+                "Usa un cubo para llenar o vaciar la pila.",
+            ),
+            "tooltip.daedalon.pege": (
+                "A decorative fountain with a fixed size and shape.",
+                "Dekobrunnen mit fester Größe und Form.",
+                "Fuente decorativa de tamaño y forma fijos.",
+            ),
+            "tooltip.daedalon.krene": (
+                "Turn the fountain with the debug stick.",
+                "Den Brunnen mit dem Debug-Stab drehen.",
+                "Gira la fuente con el palo de depuración.",
+            ),
+            "tooltip.daedalon.fountain.build": (
+                "Use the same stone plinth repeatedly to add tiers.",
+                "Mit demselben Steinsockel weitere Etagen hinzufügen.",
+                "Usa el mismo pedestal de piedra varias veces para añadir niveles.",
+            ),
+            "tooltip.daedalon.fountain.remove": (
+                "Sneak and use an empty hand to remove the top tier.",
+                "Beim Schleichen mit leerer Hand die oberste Etage entfernen.",
+                "Agáchate y usa la mano vacía para quitar el nivel superior.",
+            ),
+            "tooltip.daedalon.dome": (
+                "Set the dome diameter to 4, 6 or 8 m with the debug stick.",
+                "Mit dem Debug-Stab den Kuppeldurchmesser auf 4, 6 oder 8 m setzen.",
+                "Ajusta el diámetro de la cúpula a 4, 6 u 8 m con el palo de depuración.",
+            ),
+            "tooltip.daedalon.planter.fill": (
+                "Fill an empty planter with dirt or a water bucket.",
+                "Einen leeren Pflanzkübel mit Erde oder einem Wassereimer füllen.",
+                "Llena la jardinera vacía con tierra o un cubo de agua.",
+            ),
+            "tooltip.daedalon.planter.empty": (
+                "Remove dirt with a shovel or water with a bucket.",
+                "Erde mit einer Schaufel, Wasser mit einem Eimer entfernen.",
+                "Retira la tierra con una pala o el agua con un cubo.",
+            ),
+            "tooltip.daedalon.planter.width": (
+                "Use the debug stick to change width, facing or contents.",
+                "Mit dem Debug-Stab Breite, Richtung oder Inhalt ändern.",
+                "Ajusta anchura, orientación o contenido con el palo de depuración.",
+            ),
+            "tooltip.daedalon.bench": (
+                "Use the debug stick for widths of 2–4 m and 45° turns.",
+                "Mit dem Debug-Stab 2–4 m Breite wählen und um 45° drehen.",
+                "Ajusta el ancho de 2 a 4 m y gira 45° con el palo de depuración.",
+            ),
+            "tooltip.daedalon.panel": (
+                "Place on a wall or under a block for a ceiling panel.",
+                "An einer Wand oder als Deckenpaneel unter einem Block platzieren.",
+                "Colócalo en una pared o debajo de un bloque para cubrir el techo.",
+            ),
+            "tooltip.daedalon.frieze.join": (
+                "Adjacent friezes of the same style join automatically.",
+                "Benachbarte Friese desselben Stils verbinden sich automatisch.",
+                "Los frisos del mismo estilo se unen automáticamente.",
+            ),
+            "tooltip.daedalon.frieze.corner": (
+                "Use the debug stick to override automatic corners.",
+                "Mit dem Debug-Stab Ecken manuell festlegen.",
+                "Ajusta las esquinas a mano con el palo de depuración.",
+            ),
+            "tooltip.daedalon.frieze.pattern": (
+                "Change Pattern to shift the repeating design.",
+                "Ändere das Muster, um das Motiv zu verschieben.",
+                "Cambia el patrón para desplazar el motivo.",
+            ),
+            "tooltip.daedalon.lantern.stack": (
+                "Sneak to hang another lantern there instead.",
+                "Beim Schleichen hängt dort eine weitere Laterne.",
+                "Agáchate para colgar otro farol en su lugar.",
+            ),
             "tooltip.daedalon.lantern.mount": (
-                "Click a top, underside or wall face to mount; debug stick Mount selects Seated, Wall or Hanging.",
-                "Klicke zum Platzieren auf Oberseite, Unterseite oder Wand; Debug-Stab Montage wählt Stehend, Wand oder Hängend.",
-                "Haz clic en una cara superior, inferior o lateral para colocarlo; Montaje del palo de depuración elige Apoyado, Pared o Colgado.",
+                "Place on a floor, ceiling or wall.",
+                "Auf dem Boden, an der Decke oder an der Wand platzieren.",
+                "Colócalo en el suelo, techo o pared.",
             ),
             "tooltip.daedalon.lantern.size": (
-                "Debug stick: Small 0.75m; Large 1.25m. Hanging chain adds 0.5m.",
-                "Debug-Stab: Klein 0,75m; Groß 1,25m. Die Aufhängekette ist zusätzlich 0,5m lang.",
-                "Palo de depuración: Pequeño 0,75m; Grande 1,25m. La cadena añade 0,5m.",
+                "Use the debug stick to change mount or size (0.75 or 1.25 m).",
+                "Mit dem Debug-Stab Montage und Größe (0,75 oder 1,25 m) ändern.",
+                "Cambia el montaje o el tamaño (0,75 o 1,25 m) con el palo de depuración.",
             ),
             "tooltip.daedalon.lantern.chain": (
-                "Use a lantern underneath a hanging one to extend its chain; sneak to add another lantern.",
-                "Benutze eine Laterne unter einer hängenden, um die Kette zu verlängern; schleiche für eine weitere Laterne.",
-                "Usa un farol debajo de uno colgado para alargar su cadena; agáchate para añadir otro farol.",
+                "Use a lantern under a hanging one to extend the chain.",
+                "Mit einer Laterne von unten die Kette verlängern.",
+                "Usa un farol bajo otro colgado para alargar la cadena.",
             ),
             "tooltip.daedalon.lantern.light": (
-                "Bright (15) by default. Debug stick Light: Low (10), Bright (15), Off.",
-                "Standardmäßig Hell (15). Debug-Stab Licht: Gedimmt (10), Hell (15), Aus.",
-                "Luz Brillante (15) por defecto. Palo de depuración Luz: Baja (10), Brillante (15), Apagado.",
+                "Use the debug stick to dim (10), brighten (15) or switch off.",
+                "Mit dem Debug-Stab dimmen (10), aufhellen (15) oder ausschalten.",
+                "Con el palo de depuración, atenúa (10), ilumina (15) o apaga.",
             ),
         }.items():
             entries[key] = labels[language_index]
@@ -1578,9 +1703,9 @@ def generate_languages(
             "Next: %s", "Als Nächstes: %s", "Siguiente: %s",
         )[language_index]
         entries["tooltip.daedalon.olympian_god.swap"] = (
-            "Use on a statue's side to change its god; sneak to go backwards.",
-            "Seitlich auf eine Statue anwenden, um den Gott zu wechseln; schleichen für die umgekehrte Reihenfolge.",
-            "Úsalo en el lateral de una estatua para cambiar de dios; agáchate para retroceder.",
+            "Use on an Olympian’s side to swap. Sneak to go back.",
+            "Seitlich an einer Olympierstatue wechseln. Schleichen kehrt die Reihenfolge um.",
+            "Úsalo en el lateral de un dios olímpico para cambiarlo. Agáchate para retroceder.",
         )[language_index]
         entries.update(GLAUX_CATALOGUE["translations"].get(language, {}))
         entries.update(CLIENT_SETTINGS_TRANSLATIONS[language])

@@ -167,7 +167,7 @@ final class DaedalonConfigUi {
         private String fittedSource;
         private int fittedWidth = -1;
         private Text fitted;
-        private boolean overflow;
+        private Text help;
 
         Button(int x, int y, int width, Text message, PressAction action, Style style) {
             super(x, y, width, DaedalonConfigLayout.BUTTON_HEIGHT, message, action, DEFAULT_NARRATION_SUPPLIER);
@@ -176,6 +176,11 @@ final class DaedalonConfigUi {
         }
 
         DaedalonConfigLayout.ControlSample controlSample() { return controlSample; }
+
+        void help(Text help) {
+            this.help = help;
+            setTooltip(Tooltip.of(help));
+        }
 
         @Override public void onPress() {
             pressedUntil = Util.getMeasuringTimeMs() + 120L;
@@ -189,15 +194,16 @@ final class DaedalonConfigUi {
                 fittedSource = source;
                 fittedWidth = available;
                 fitted = display(getMessage());
-                overflow = renderer.getWidth(fitted) > available;
-                if (overflow) {
+                Text tip = help;
+                if (renderer.getWidth(fitted) > available) {
                     int end = source.length();
                     do {
                         end = source.offsetByCodePoints(end, -1);
                         fitted = display(Text.literal(source.substring(0, end) + "..."));
                     } while (end > 0 && renderer.getWidth(fitted) > available);
+                    tip = help == null ? getMessage() : getMessage().copy().append("\n").append(help);
                 }
-                if (overflow && getTooltip() == null) setTooltip(Tooltip.of(getMessage()));
+                setTooltip(tip == null ? null : Tooltip.of(tip));
             }
             return fitted;
         }

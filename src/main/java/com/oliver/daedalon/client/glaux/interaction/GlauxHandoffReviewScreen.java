@@ -5,6 +5,7 @@ import com.oliver.daedalon.client.glaux.dialogue.HandoffCodec;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
@@ -35,13 +36,20 @@ final class GlauxHandoffReviewScreen extends Screen {
         panelY = Math.max(10, (height - 184) / 2);
         question = new TextFieldWidget(textRenderer, panelX + 14, panelY + 61, panelWidth - 28, 20, label("composer"));
         question.setMaxLength(2000);
+        question.setTooltip(Tooltip.of(label("review_question_help")));
         question.setText(view.handoffDraft == null ? service.enquiryText(view.session) : view.handoffDraft);
         question.setChangedListener(value -> { view.handoffDraft = value; if (open != null) open.active = !value.isBlank(); });
         addDrawableChild(question);
         int buttonWidth = (panelWidth - 40) / 3;
-        open = addDrawableChild(ButtonWidget.builder(label("review_open"), ignored -> open()).dimensions(panelX + 12, panelY + 144, buttonWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(label("review_copy"), ignored -> copy()).dimensions(panelX + 20 + buttonWidth, panelY + 144, buttonWidth, 20).build());
-        addDrawableChild(ButtonWidget.builder(label("review_back"), ignored -> close()).dimensions(panelX + 28 + buttonWidth * 2, panelY + 144, buttonWidth, 20).build());
+        open = addDrawableChild(ButtonWidget.builder(label("review_open"), ignored -> open())
+                .tooltip(Tooltip.of(label("review_open_help")))
+                .dimensions(panelX + 12, panelY + 144, buttonWidth, 20).build());
+        addDrawableChild(ButtonWidget.builder(label("review_copy"), ignored -> copy())
+                .tooltip(Tooltip.of(label("review_copy_help")))
+                .dimensions(panelX + 20 + buttonWidth, panelY + 144, buttonWidth, 20).build());
+        addDrawableChild(ButtonWidget.builder(label("review_back"), ignored -> close())
+                .tooltip(Tooltip.of(label("review_back_help")))
+                .dimensions(panelX + 28 + buttonWidth * 2, panelY + 144, buttonWidth, 20).build());
         open.active = !question.getText().isBlank();
         setInitialFocus(question);
     }
