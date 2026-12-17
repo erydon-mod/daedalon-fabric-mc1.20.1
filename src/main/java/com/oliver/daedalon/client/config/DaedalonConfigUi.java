@@ -38,7 +38,7 @@ final class DaedalonConfigUi {
     static int lineHeight(TextRenderer renderer) { return renderer.fontHeight + 3; }
 
     static void drawPage(DrawContext context, int screenWidth, int screenHeight,
-                         DaedalonConfigLayout.Frame panel, Text title) {
+                         DaedalonConfigLayout.Frame panel, Text title, boolean logoAvailable) {
         int sampleWidth = screenWidth >= screenHeight ? 1024
                 : Math.max(1, Math.round(1024F * screenWidth / Math.max(1, screenHeight)));
         int sampleHeight = screenHeight >= screenWidth ? 1024
@@ -47,10 +47,15 @@ final class DaedalonConfigUi {
                 (1024 - sampleHeight) / 2F, sampleWidth, sampleHeight, 1024, 1024);
         context.fill(0, 0, screenWidth, screenHeight, 0xE6000000);
         drawPanel(context, panel);
-        drawDisplay(context, Text.literal("ERYDON Daedalon"), panel.left() + panel.width() / 2,
-                panel.top() + 17, panel.width() - 36, 0.9F, MUTED_TEXT_COLOR);
-        drawDisplay(context, title, panel.left() + panel.width() / 2,
-                panel.top() + 43, panel.width() - 36, 1.2F, TEXT_COLOR);
+        int centerX = panel.left() + panel.width() / 2;
+        int availableWidth = Math.max(1, panel.width() - 36);
+        if (PortoriumLogo.fits(panel, logoAvailable)) {
+            PortoriumLogo.draw(context, centerX, panel.top());
+        } else {
+            drawDisplay(context, Text.literal("ERYDON Daedalon"), centerX,
+                    panel.top() + 17, availableWidth, 0.9F, MUTED_TEXT_COLOR);
+        }
+        drawDisplay(context, title, centerX, panel.top() + 43, availableWidth, 1.2F, TEXT_COLOR);
     }
 
     private static void drawPanel(DrawContext context, DaedalonConfigLayout.Frame panel) {

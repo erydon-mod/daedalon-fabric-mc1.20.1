@@ -23,6 +23,10 @@ height and pointer travel as ERYDON. Each button captures its own texture sample
 when its unscrolled layout is built, so scrolling moves the control without
 changing its marble crop.
 
-Existing Daedalon logo artwork and animation exports are unchanged. The settings
-header uses the product name as display text until an approved GUI logo export
-is supplied through the branding workflow.
+All settings pages show the animated ERYDON Daedalon plaque in the existing
+header. The approved 156-frame sheet uses 256 x 91 frames at 20 fps. The
+renderer skips the unused cells in its last row. The product name appears
+as text if the texture is unavailable or the panel is too small.
+The translated page title, narration and controls keep their existing positions
+and behaviour. The sheet lives in the mod's own namespace and its identity
+is recorded in `config/branding-assets.json`.

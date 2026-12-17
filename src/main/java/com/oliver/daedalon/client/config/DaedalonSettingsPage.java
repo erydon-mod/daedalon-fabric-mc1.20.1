@@ -18,6 +18,7 @@ abstract class DaedalonSettingsPage extends Screen {
     private int scroll;
     private DaedalonConfigLayout.ScrollBar scrollBar;
     private boolean draggingScroll;
+    private boolean logoAvailable;
 
     DaedalonSettingsPage(Screen parent, Text title) {
         super(title);
@@ -26,6 +27,7 @@ abstract class DaedalonSettingsPage extends Screen {
 
     @Override protected final void init() {
         panel = DaedalonConfigLayout.frame(width, height);
+        logoAvailable = PortoriumLogo.available(client.getResourceManager());
         paragraphs.clear();
         controls.clear();
         cursor = 0;
@@ -102,7 +104,7 @@ abstract class DaedalonSettingsPage extends Screen {
     }
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        DaedalonConfigUi.drawPage(context, width, height, panel, title);
+        DaedalonConfigUi.drawPage(context, width, height, panel, title, logoAvailable);
         context.enableScissor(panel.contentLeft(), panel.contentTop(),
                 panel.contentLeft() + panel.contentWidth(), panel.contentBottom());
         int lineHeight = DaedalonConfigUi.lineHeight(textRenderer);

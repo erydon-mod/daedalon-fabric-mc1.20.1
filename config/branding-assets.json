@@ -17,8 +17,8 @@
     {
       "path": "src/main/resources/assets/daedalon/icon.png",
       "role": "static_icon",
-      "sha256": "2fb967a803f3eb7e62571e9c8dfd2a86b26331abd9fc9509e3e667dea7d0fee3",
-      "bytes": 211823,
+      "sha256": "b905d830c7fe2a05871109f55a14118d5f79516791faf8e1e747505ada2088f3",
+      "bytes": 145922,
       "size": [
         512,
         512
@@ -37,6 +37,21 @@
       "frame_size": [
         64,
         64
+      ]
+    },
+    {
+      "path": "src/main/resources/assets/daedalon/textures/gui/daedalon-logo-gui.png",
+      "role": "gui_logo",
+      "sha256": "a234900666bac51fa70c061d5002062a81a7fcd0d06ad3fa7e13c7d313fbef32",
+      "bytes": 4730919,
+      "size": [
+        2048,
+        1820
+      ],
+      "frames": 156,
+      "frame_size": [
+        256,
+        91
       ]
     }
   ],
@@ -62,6 +77,34 @@
     {
       "path": "src/main/java/com/oliver/daedalon/registry/ModItemGroups.java",
       "pattern": "ModItems\\.EMBLEM"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/PortoriumLogo.java",
+      "pattern": "textures/gui/daedalon-logo-gui\\.png"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/PortoriumLogo.java",
+      "pattern": "FRAME_WIDTH\\s*=\\s*256\\b"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/PortoriumLogo.java",
+      "pattern": "FRAME_HEIGHT\\s*=\\s*91\\b"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/PortoriumLogo.java",
+      "pattern": "COLUMNS\\s*=\\s*8\\b"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/PortoriumLogo.java",
+      "pattern": "FRAME_COUNT\\s*=\\s*156\\b"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/PortoriumLogo.java",
+      "pattern": "/\\s*50L\\b"
+    },
+    {
+      "path": "src/main/java/com/oliver/daedalon/client/config/DaedalonConfigUi.java",
+      "pattern": "PortoriumLogo\\.draw\\("
     }
   ],
   "forbidden": []

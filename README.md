@@ -10,6 +10,12 @@ Daedalon uses native 16x textures. The unified ERYDON Collection 32x and
 Daedalon does not require or bundle Continuity: its detailed OBJ models already
 use a built-in world-aligned repeat-phase renderer.
 
+**Changed in 1.1.1**
+
+Mod Menu now shows the full ERYDON Daedalon logo. Open the settings to see
+the animated plaque. If there is too little room or the artwork is missing,
+the header shows the mod name as text.
+
 ## Install
 
 For Minecraft 1.20.1 use Java 17, Fabric Loader 0.16.10 and Fabric API
