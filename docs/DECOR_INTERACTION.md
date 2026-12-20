@@ -10,6 +10,8 @@ Aim at the visible part you want. When a decoration and another block share a ce
 
 Statues and busts use the same simplified shape for aiming, movement and the outline. Small details such as hair and curls share a broader surface.
 
+With Axiom Builder Tools, aim directly at the visible surface, including a lantern recessed into a vertical layer or a carving that projects into an empty cell. The tool targets the block that owns that piece. A nearer wall still blocks the pick. Lanterns keep ordinary box selection so you can select them alongside other blocks.
+
 The client aims to show the shape of the piece under the crosshair with at most 50 boxes. On fountains, domes and other assemblies, that budget applies to the highlighted piece. Movement and picking still use the underlying shape, including doors, openings and selectable water.
 
 ## Shape sources

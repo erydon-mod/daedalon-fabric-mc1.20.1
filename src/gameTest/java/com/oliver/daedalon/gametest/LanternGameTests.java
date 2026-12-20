@@ -443,6 +443,59 @@ public final class LanternGameTests {
     }
 
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
+    public void builderToolsPickExposedLanternsAcrossAllLayerOffsets(TestContext context) {
+        int poses = 0, walls = 0, misses = 0, helpers = 0;
+        for (Block fixture : LanternLayerFixture.blocks()) for (Direction anchored : Direction.Type.HORIZONTAL)
+            for (int count = 1; count <= 8; count++) for (Direction face : Direction.Type.HORIZONTAL)
+                for (var style : LanternBlock.Style.values()) for (var size : LanternBlock.Size.values()) {
+                    var support = fixture.getDefaultState().with(Properties.HORIZONTAL_FACING, anchored).with(Properties.LAYERS, count);
+                    var owner = BlockPos.ORIGIN.offset(face);
+                    var lamp = lantern(style).getDefaultState().with(LanternBlock.MOUNT, LanternBlock.Mount.WALL)
+                            .with(LanternBlock.FACING, face).with(LanternBlock.SIZE, size);
+                    var states = wallRayFixture(owner, lamp, support);
+                    var view = lanternCollisionView(context, states);
+                    Vec3d shift = LanternSupport.offset(view, owner, lamp);
+                    var shape = LanternGeometry.fullShape(style, LanternBlock.Mount.WALL, size, face, false)
+                            .offset(shift.x, shift.y, shift.z);
+                    Vec3d normal = Vec3d.of(face.getVector());
+                    poses++;
+                    // Front-on rays at the lowest, centre and highest pieces include shifted helpers.
+                    var points = shape.getBoundingBoxes().stream().map(net.minecraft.util.math.Box::getCenter)
+                            .sorted(java.util.Comparator.comparingDouble(p -> p.y)).toList();
+                    for (int i : new int[]{0, points.size() / 2, points.size() - 1}) {
+                        var aim = Vec3d.of(owner).add(points.get(i));
+                        var start = aim.add(normal.multiply(i == 0 ? 80 : 4));
+                        var end = aim.subtract(normal.multiply(2));
+                        var expected = shape.raycast(start, end, owner);
+                        var target = owner.withY(BlockPos.ofFloored(aim).getY());
+                        // Axiom sees only the outlines in the traversed cells. A recessed
+                        // body can leave the lantern's own cell completely empty.
+                        var original = view.getBlockState(target).getOutlineShape(view, target).raycast(start, end, target);
+                        if (original == null) original = support.getOutlineShape(view, BlockPos.ORIGIN).raycast(start, end, BlockPos.ORIGIN);
+                        if (original == null) {
+                            var cursor = start.subtract(normal.multiply(64));
+                            original = BlockHitResult.createMissed(cursor, face.getOpposite(), BlockPos.ofFloored(cursor));
+                            misses++;
+                        } else if (original.getBlockPos().equals(BlockPos.ORIGIN)) walls++;
+                        if (!target.equals(owner)) helpers++;
+                        var hit = DecorBuilderTarget.resolve(view, start, normal.negate(), original);
+                        context.assertTrue(expected != null && hit.getBlockPos().equals(target)
+                                        && expected.getPos().squaredDistanceTo(hit.getPos()) < 1e-10,
+                                "Wrong builder pick for " + lamp + " on " + support + " at " + aim + ": " + hit);
+                        // An edge-mounted lantern can sit laterally outside its owner column.
+                        var blocker = BlockPos.ofFloored(aim.add(normal.multiply(2)));
+                        var nearer = net.minecraft.util.shape.VoxelShapes.fullCube().raycast(start, end, blocker);
+                        context.assertTrue(nearer != null, "Blocker missed the test ray");
+                        context.assertTrue(DecorBuilderTarget.resolve(view, start, normal.negate(), nearer) == nearer,
+                                "Hidden lantern displaced a nearer target for " + lamp + " on " + support + " at " + aim);
+                    }
+                }
+        context.assertTrue(poses == 1536 && walls > 0 && misses > 0 && helpers > 0, "Incomplete builder pick coverage");
+        System.out.printf("DAEDALON_BUILDER_LANTERNS poses=%d walls=%d misses=%d helpers=%d%n", poses, walls, misses, helpers);
+        context.complete();
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE)
     public void translatedOwnerAndHelperRaysCannotSkipAnOpaqueDdaCell(TestContext context) {
         var player=context.createMockCreativeServerPlayerInWorld();
         var fixture=LanternLayerFixture.SOLID;

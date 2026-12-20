@@ -52,7 +52,7 @@ public final class DecorOverhangs {
         return box!=null && (box.minX<0 || box.minY<0 || box.minZ<0 || box.maxX>1 || box.maxY>1 || box.maxZ>1) ? box : null;
     }
 
-    private static boolean contains(BlockPos cell,Vec3d p) {
+    static boolean contains(BlockPos cell,Vec3d p) {
         return p.x>=cell.getX()-EPSILON && p.x<=cell.getX()+1+EPSILON
                 && p.y>=cell.getY()-EPSILON && p.y<=cell.getY()+1+EPSILON
                 && p.z>=cell.getZ()-EPSILON && p.z<=cell.getZ()+1+EPSILON;
@@ -62,13 +62,19 @@ public final class DecorOverhangs {
                                          BlockState current,BlockHitResult vanilla,RaycastContext context) {
         if (!(world instanceof FinialRaycast.IndexedWorld))
             return LanternRaycast.closest(world,start,end,cell,current,vanilla);
-        var type=context==null ? RaycastContext.ShapeType.OUTLINE : ((DecorRaycastContext)context).daedalon$type();
-        if (type!=RaycastContext.ShapeType.OUTLINE && type!=RaycastContext.ShapeType.COLLIDER) return vanilla;
+        var type=context==null ? null : ((DecorRaycastContext)context).daedalon$type();
+        if (type!=null && type!=RaycastContext.ShapeType.OUTLINE && type!=RaycastContext.ShapeType.COLLIDER) return vanilla;
         // A hit in a future DDA cell must wait until any intervening opaque block or fluid has been tested.
         BlockHitResult best=vanilla;
         if (context!=null && best!=null && !contains(cell,best.getPos()) && (candidate(current) || current.getBlock() instanceof LanternPartBlock))
             best=null;
-        for (long key:FinialRaycast.owners(world,cell.asLong())) {
+        return closestOwner(world,start,end,cell,current,best,context,FinialRaycast.owners(world,cell.asLong()),type);
+    }
+
+    static BlockHitResult closestOwner(BlockView world, Vec3d start, Vec3d end, BlockPos cell,
+                                       BlockState current, BlockHitResult best, RaycastContext context,
+                                       long[] owners, RaycastContext.ShapeType traversal) {
+        for (long key:owners) {
             var owner=BlockPos.fromLong(key);
             var state=world.getBlockState(owner);
             if (!candidate(state)) continue;
@@ -79,14 +85,15 @@ public final class DecorOverhangs {
             if (assembly) {
                 origin=cell;
                 shape=DecorAssemblyShapes.part(world,owner,state,cell.getX()-owner.getX(),cell.getY()-owner.getY(),
-                        cell.getZ()-owner.getZ(),type==RaycastContext.ShapeType.OUTLINE);
+                        cell.getZ()-owner.getZ(),traversal!=RaycastContext.ShapeType.COLLIDER);
             } else {
                 origin=owner;
                 shape=context==null ? state.getOutlineShape(world,owner) : context.getBlockShape(state,world,owner);
             }
             if (shape.isEmpty()) continue;
             var hit=shape.raycast(start,end,origin);
-            if (hit==null || context!=null && !contains(cell,hit.getPos())) continue;
+            // Direct shape queries have no traversal. Ordered rays must hit the current cell.
+            if (hit==null || traversal!=null && !contains(cell,hit.getPos())) continue;
             // Exact ties retain the actual resident block. Remaining owners are sorted by their stable coordinates.
             if (best!=null && hit.getPos().squaredDistanceTo(start)>=best.getPos().squaredDistanceTo(start)) continue;
             BlockPos target=target(world,state,owner,cell);

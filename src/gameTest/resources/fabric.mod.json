@@ -13,6 +13,7 @@
     ],
     "fabric-gametest": [
       "com.oliver.daedalon.gametest.DecorOverhangGameTests",
+      "com.oliver.daedalon.gametest.DecorBuilderTargetGameTests",
       "com.oliver.daedalon.gametest.DecorCatalogueShapeGameTests",
       "com.oliver.daedalon.gametest.DecorTooltipGameTests",
       "com.oliver.daedalon.gametest.PropertyPickGameTests",
