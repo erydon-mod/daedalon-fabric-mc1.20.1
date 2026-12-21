@@ -1,5 +1,37 @@
 # Daedalon model UV review
 
+## Combined review for 1.1.2
+
+[Full measurements](evidence/uv-review/catalogue-1.1.2.csv) cover 115 packaged
+meshes, 128 model/material pairs and 1,486,128 triangles. Run `./gradlew test --tests '*CatalogueUvReviewTest'`
+to regenerate `build/reports/uv-review/catalogue.csv`. The test reads the staged
+geometry through the OBJ parser and measures the baked texture coordinates.
+A ratio of 4:1 means a square texel looks four times longer in one direction.
+Area percentages weight triangles by their physical size.
+
+| Surface | Change |
+| --- | --- |
+| [Sculptures](evidence/limit-sculptures.csv) | 23 statues and 13 busts use 260,190 triangles, down from 440,259. The 15 cut statues retain the original figure scale. At Large size their feet sit 0.23–0.52 blocks lower. Phaeton uses the later version without the wheel. The two horses keep their existing meshes. |
+| Authored stone | The 19 sculptures with authored texture charts use the same positions, winding, normals and groups as the reviewed Limit files. The UVs can separate at sharp folds beside stretched faces. The solver balances texel shape, area and distance from the original mapping. Apollo fell from 4.4425% of its surface above 4:1 in the Limit input to 0.0014%. The highest remaining share on any figure was 0.0082% on Ares. |
+| Lanterns | [Stone and metal](LANTERN_UV_MAPPING.md) follow the slope of each patch. All three designs use corrected coordinates for the thin [glass rims](LANTERN_GLAZING.md). The flame, front and back panes keep their original artwork. |
+| Panels, corbels, capitals and held friezes | Neighbouring bevels share an axis when the whole patch can use it. On the 20 tested display meshes, 259 large jumps across nearly flat indexed edges fell to zero. This test uses the actual display sections and caps of each frieze. |
+| Urns, finials and Pege | The projector keeps the continuous wrap and changes only patches containing a face above 4:1. The authored relief and Diota handles retain their separate mappings. None of the 75,104 triangles across these 17 meshes exceeded 4:1. Large jumps on smooth edges fell from 127 to 111. |
+| [Glaux](GLAUX.md) | All six meshes share the same bronze origin and retain the lower/upper body join. Peak stretch is 2.25:1 or better. Large jumps on smooth edges fell from 174 to one. |
+
+The edge check looks for a change of at least a quarter tile across surfaces
+within five degrees on edges at least 5 cm long. A separate chart across
+a seam can be intentional. The CSV includes every frieze component, even
+pieces left out of the held display. Placed friezes and fitted capitals
+project separately. All UVs stayed in the sample window. All 1,109 collapsed
+mappings in this pass occur in the frieze component data, where 151
+zero-area geometry triangles are counted separately. The count uses
+a singular-value threshold and includes unused components. The earlier
+collar and end-cap limitations below still apply. Extremely thin
+triangles, including some on lantern mouldings, can show large ratios
+from 32-bit rounding even when the theoretical projection is near 1:1. The checks run before atlas filtering and shader effects.
+
+## Earlier catalogue review
+
 The Exedra and Hedra seats now take one continuous patch of stone across the sitting surface. A move by one block along any axis picks a different part of the stone on benches, planters, statues, busts, urns and finials. Enlarging one of these decorations keeps the size of the texture detail. [Exedra before and after](evidence/uv-review/exedra-seat.png)
 
 ## Diagonal placement
@@ -47,10 +79,10 @@ For sculptures, all 38 meshes were replayed across three sizes, eight turns and 
 
 All 54 stone and aged colour textures give six distinct origins at native resolution and in each installed Collection pack, for all three texture-window sizes. The 64× pack was enabled in the inspected profile. The 32× pack was also checked directly from its installed ZIP. [Placement measurements for all 162 texture sheets](evidence/uv-review/position-textures.csv)
 
-## Remaining visible trade-offs
+## Earlier findings and follow-up
 
-- Apollo has the largest affected area among the authored statues at 3.75% over 4:1. One exposed patch reaches about 14.5:1. A trial edit to that patch increased the number of surrounding stretched triangles. A new continuous chart for that part of the sculpt is still open.
-- On rounded stone, some high-stretch areas remain on Balanos (6.72% over 4:1), Konche (6.24%) and Pege (4.93%). The cuts around a leaf or scale can also change the direction of sharply veined stone.
+- Before the Limit changes, Apollo had 3.75% of its original surface over 4:1. The combined review above covers the replacement mesh.
+- Balanos (6.72% over 4:1), Konche (6.24%) and Pege (4.93%) have since received the patch correction above. The cuts around a leaf or scale can still change the direction of sharply veined stone.
 - At the approved shaft contact, the Large square and Large Gothic collars each have eight short edges that run end-on to the texture projection and at least 24 collapsed side triangles. Giving those flutes a separate chart would move the grain at the shaft joint. [Capital fit and collar measurements](CAPITAL_COLUMN_TRANSITIONS.md)
 - The frieze component bake contains 810 collapsed mapping triangles. Only three reach an actual item display, all on end caps, with a combined area of about 0.00000000123 m². Placed friezes reproject their components.
 

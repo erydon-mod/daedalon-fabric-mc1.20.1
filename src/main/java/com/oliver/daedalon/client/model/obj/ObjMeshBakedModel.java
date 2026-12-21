@@ -59,6 +59,7 @@ import net.minecraft.world.BlockRenderView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -176,6 +177,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         }
         ObjMeshData.Bounds transformedBounds = ObjMeshData.Bounds.of(transformedPositions);
         UvProjector uvProjector = UvProjector.create(definition, transformedPositions, transformedBounds, layout);
+        uvProjector.preparePatches(data, transformedPositions);
         SmoothNormals smoothNormals = definition.smoothNormals()
                 ? SmoothNormals.create(transformedPositions, data.faces(), definition.smoothAngleDegrees())
                 : null;
@@ -457,6 +459,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         if (definition.forceUvProjection() || missing || (definition.repairDegenerateUvs() && invalid)) {
             counters.repairedUvFaceCount++;
             projectUvs(u, v, positions, refs, face.material(), geometricNormal, nominalFace, uvProjector);
+        } else if (face.material().equals("glass") && LanternMeshParts.isPath(data.objId().getPath())) {
+            LanternGlazing.alignRim(positions, refs, u, v);
         }
         return new FaceUvs(u, v);
     }
@@ -2160,6 +2164,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         private final boolean fountainBasin;
         private final MonopterosRoofUv domeRoof;
         private final float textureWindowAspect;
+        private Map<List<ObjMeshData.VertexRef>, Direction> architecturalFaces = Map.of();
 
         private UvProjector(ObjMeshDefinition definition,
                             ObjMeshData.Bounds bounds,
@@ -2210,6 +2215,55 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                     span, Math.max(bounds.largestSpan(), definition.boxProjectionSpan()));
         }
 
+        private void preparePatches(ObjMeshData mesh, List<ObjMeshData.Vec3> positions) {
+            if (!definition.uvProjection().isCylindrical()) {
+                architecturalFaces = ArchitecturalUv.bake(mesh, positions);
+                return;
+            }
+            // Check the actual wrap once per shared mesh, before material variants and placement.
+            // Keep the authored leaves/scales and Diota's independently mapped handles out of the patches.
+            var faces = new ArrayList<ObjMeshData.Face>();
+            var stretched = new BitSet();
+            float[] u = new float[3], v = new float[3];
+            for (var face : mesh.faces()) {
+                var refs = face.vertices();
+                if (!face.isTriangle() || definition.materialUvProjections().containsKey(face.material())) continue;
+                if (!definition.forceUvProjection() && refs.get(0).textureCoordinateIndex() != ObjMeshData.VertexRef.MISSING) continue;
+                var normal = geometricNormal(positions, refs);
+                if (normal == null) continue;
+                projectUvs(u, v, positions, refs, face.material(), normal, closestAxis(normal), this);
+                if (stretchedWrap(positions.get(refs.get(0).positionIndex()), positions.get(refs.get(1).positionIndex()),
+                        positions.get(refs.get(2).positionIndex()), u, v)) stretched.set(faces.size());
+                faces.add(face);
+            }
+            if (stretched.isEmpty()) return;
+            // Preserve the sharp ridges of carved finials. On rounded vessels a wider patch keeps
+            // the boundary off the smooth lip, with the same minimum normal alignment in both cases.
+            String path = mesh.objId().getPath();
+            int degrees = switch (path) {
+                // A wider threshold walks around the entire Strobilos neck and onto the Amphora shoulder.
+                case "models/mesh/finial_strobilos.obj" -> 2;
+                case "models/mesh/urn_amphora.obj" -> 5;
+                default -> path.startsWith("models/mesh/finial_") ? 5 : 10;
+            };
+            architecturalFaces = ArchitecturalUv.group(faces, positions, Math.cos(Math.toRadians(degrees)), stretched);
+        }
+
+        private boolean stretchedWrap(ObjMeshData.Vec3 a, ObjMeshData.Vec3 b, ObjMeshData.Vec3 c,
+                                      float[] u, float[] v) {
+            // In square tile units the sum of squared UV gradients divided by the absolute
+            // Jacobian determinant is r + 1/r, where r is the pixel aspect ratio. Test r > 4
+            // without dividing by a possibly collapsed texture area.
+            double bx = (double) b.x() - a.x(), by = (double) b.y() - a.y(), bz = (double) b.z() - a.z();
+            double cx = (double) c.x() - a.x(), cy = (double) c.y() - a.y(), cz = (double) c.z() - a.z();
+            double ab2 = bx*bx + by*by + bz*bz, ac2 = cx*cx + cy*cy + cz*cz, dot = bx*cx + by*cy + bz*cz;
+            double bs = ((double) u[1] - u[0]) * textureWindowAspect, bt = (double) v[1] - v[0];
+            double cs = ((double) u[2] - u[0]) * textureWindowAspect, ct = (double) v[2] - v[0];
+            double gradient = ac2 * (bs*bs + bt*bt) + ab2 * (cs*cs + ct*ct) - 2 * dot * (bs*cs + bt*ct);
+            double area = Math.sqrt(Math.max(0, ab2 * ac2 - dot * dot));
+            return gradient >= 4.25 * area * Math.abs(bs*ct - bt*cs);
+        }
+
         private ProjectionChoice chooseProjection(List<ObjMeshData.Vec3> positions,
                                                    List<ObjMeshData.VertexRef> refs,
                                                    String materialName,
@@ -2219,6 +2273,12 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                     .getOrDefault(materialName, definition.uvProjection());
             if (mode == ObjMeshDefinition.UvProjection.STABLE_BOX) {
                 return new ProjectionChoice(ProjectionKind.BOX, stableBoxFace(geometricNormal), false, 1);
+            }
+            if ((mode == ObjMeshDefinition.UvProjection.AXIS_STABILIZED_BOX || mode.isCylindrical())
+                    && !architecturalFaces.isEmpty()) {
+                var basis = architecturalFaces.get(refs);
+                if (basis != null) return new ProjectionChoice(ProjectionKind.BOX, basis, false,
+                        mode.isCylindrical() ? textureWindowAspect : 1);
             }
             ObjMeshData.Vec3 centroid = centroid(positions, refs);
             if (mode == ObjMeshDefinition.UvProjection.GLOBAL_PLANAR) {

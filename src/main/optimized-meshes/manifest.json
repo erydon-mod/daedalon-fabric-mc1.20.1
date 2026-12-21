@@ -256,27 +256,27 @@
     "source_sha256": "c77bd3bb0fd4ae31e02dee40ba61386224209a4f1e013b69a8aa893ea6bdc1b1"
   },
   "glaux_body_lower.obj": {
-    "optimized_sha256": "7188da650da6c19675c456cba0b8bd748d56b537c18b948f127c6571b859649d",
+    "optimized_sha256": "e59dab1b8d0ec52081dd4f920132fa2d1c2199c2ef22f112dedb79c481ae2b09",
     "source_sha256": "78dbe740123be0516f80dd9bdb91ddfae8d079ffd77d7cbdc20a988fba2c0de8"
   },
   "glaux_body_upper.obj": {
-    "optimized_sha256": "b0e9370f0b52995a5a3d56ea88790e57ada59c8b4ff6a63b5f34dffa3096dddf",
+    "optimized_sha256": "312c245869ae68af629a7794acea1a1c1230b8e950958043b398a68699ae2d49",
     "source_sha256": "28ee03ad5209a062e7505af89a1b5547d78245f87d769a0b0a52fa42f878b258"
   },
   "glaux_head_far.obj": {
-    "optimized_sha256": "2a15e42d146fddb38cbd5b75156f35b1d46372e33b1581514eca1b82eb623b02",
+    "optimized_sha256": "0791f212c8c4edc0e8a584a69af46fdb48010689b8058d181890c94c26cb7f6c",
     "source_sha256": "076563bda601a03cb2cf36d6e15616b1d3a9bea926ccd229a96ff04ec12c9573"
   },
   "glaux_head_mid.obj": {
-    "optimized_sha256": "7a72e0928ea9694201b12899a90f6e1074673b8d2a93616921c95dfc4a06be5c",
+    "optimized_sha256": "91775bbdd3b9f068833e1891a9798001b2a9ee51b872e7c8a796920cf43912b5",
     "source_sha256": "7383a6075a024aa853064591263632d3efdf94931c0f8553908edafd5782d6de"
   },
   "glaux_head_near.obj": {
-    "optimized_sha256": "2be75ff3ff8074dead3179b63d97885bbec8a2fe2bf3fcd63805a65605583c56",
+    "optimized_sha256": "0ab28efa18a70e4304df66f6a9b97f455d59af568941c9d4cec040b70b35c69d",
     "source_sha256": "75a2e1d561d4879f447c1f8e2aace6695bf43c2c8b582238679121d8357f5aa5"
   },
   "glaux_item.obj": {
-    "optimized_sha256": "724676e5541b53df4083c3de9ca0b6613348dd6f6ad8b8186042d3df8f62ed96",
+    "optimized_sha256": "24119f9a60b48da89e6b2624a75467ffd2473d49e9dedd1079f35993030d9a57",
     "source_sha256": "3529fa7c13b7aecab38a87bc6d907df6cbc4004aea240e1e65fb668b7e52779f"
   },
   "gothic_frieze.obj": {

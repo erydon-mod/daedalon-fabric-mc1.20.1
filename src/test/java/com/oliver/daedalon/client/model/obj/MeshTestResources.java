@@ -65,10 +65,19 @@ final class MeshTestResources {
 
         FaceMapper(ObjMeshDefinition definition, ObjMeshData mesh, List<ObjMeshData.Vec3> positions,
                    WorldTexturePhase.Layout layout) throws ReflectiveOperationException {
+            this(definition, mesh, positions, layout, true);
+        }
+
+        FaceMapper(ObjMeshDefinition definition, ObjMeshData mesh, List<ObjMeshData.Vec3> positions,
+                   WorldTexturePhase.Layout layout, boolean groupArchitecturalFaces) throws ReflectiveOperationException {
             this.definition = definition;
             this.mesh = mesh;
             this.positions = positions;
             this.projector = projector(definition, positions, layout);
+            if (groupArchitecturalFaces) {
+                method(projector.getClass(), "preparePatches", ObjMeshData.class, List.class)
+                        .invoke(projector, mesh, positions);
+            }
             var model = ObjMeshBakedModel.class;
             var counterType = Class.forName(model.getName() + "$BakeCounters");
             var constructor = counterType.getDeclaredConstructor(int.class);

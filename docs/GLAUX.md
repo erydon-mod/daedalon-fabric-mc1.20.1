@@ -46,9 +46,11 @@ shells at both moving LODs; projection/normal seams share their geometric
 positions so they cannot tear open as the head turns. Creative/REI use the
 shared cached silhouette icon.
 
-All six mesh variants share one authored 2 m rest-space UV projection, including
-interpolated vertices at the lower/upper body seam. Their hashes, counts and
-bounds are pinned in the shared asset audit. Bronze reuses the native Daedalon
+All six mesh variants share one 2 m rest-space UV frame. The optimised meshes
+project bronze onto the final faces, grouping adjoining surfaces within 10°
+where a common axis is available. At the block boundary both body halves keep
+the original 917 shared texture samples. The rig, face order and normals stay
+unchanged. The shared asset audit pins the mesh hashes. Bronze reuses the native Daedalon
 bronze texture/specular map; the inspected Collection 32x and 64x packs do not
 replace it or apply a bronze CTM rule. Stone Synapheia rules are not applicable
 to this finish. Shader appearance remains a separate visual check.

@@ -56,9 +56,24 @@ for measured density, placement coverage and remaining surface seams.
 
 Reviewed render reductions live in `src/main/optimized-meshes`. The build
 checks each candidate against its source hash and installs it at the original
-OBJ path in the JAR. The authored files under `src/main/resources` continue to
-supply reference geometry for placement and collision generation. If an authored
-mesh changes, review its render reduction and update the manifest together.
+OBJ path in the JAR. Keep the original geometry in `src/main/resources`. When
+an authored mesh changes, review its reduction and update the manifest together.
+
+For the [36 Limit sculptures](evidence/limit-sculptures.csv), the manifest's
+`sculpture` field selects the shared definition for rendering and collision.
+The `plinth_removed` flag keeps the original fit scale, horizontal centre and
+texture span while lowering the new lowest vertex to the support plane.
+`tools/apply_optimized_meshes.py` supplies this fit to both the staged JAR and
+`tools/generate_decor_collision.py`. Regenerate the packed grids after shape
+changes. The two horses keep their existing geometry and separate supports.
+
+The evidence records each reviewed gallery input before UV adjustments.
+For the rows marked `uv_relaxed`, run
+`python tools/relax_sculpture_uvs.py source.obj limit.obj result.obj`
+with NumPy and SciPy to rework the authored UVs. This offline step keeps
+positions, winding, normal references and groups intact. Check the result
+with `CatalogueUvReviewTest` before accepting new hashes. The normal build
+uses the saved assets and requires neither of those Python packages.
 
 Glaux is the fixed-size bronze character exception: its two-cell body and rigid
 head/feathers share the OBJ parser, material pipeline, display model and mesh

@@ -5,8 +5,9 @@ renderer places the texture after applying mount, size, facing and support
 offset. Stone courses therefore keep the same scale and world phase across
 the Georgian, Gothic and Byzantine bodies. Body frames, burners, half/full
 chains and ceiling canopies all use this path, including standalone chain cells.
-Clear panes and flame cards retain
-their complete authored sprite UVs at either physical size.
+The front and back of each clear pane and the flame cards keep their
+authored UVs at both sizes. The [thin glass rims](LANTERN_GLAZING.md)
+use a strip scaled to the actual glass thickness.
 
 `LanternUvCharts` groups adjoining opaque triangles once when baking each
 shared OBJ. Starting from the largest faces, it fits one texture plane to

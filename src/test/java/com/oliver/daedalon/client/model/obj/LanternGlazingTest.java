@@ -2,6 +2,7 @@ package com.oliver.daedalon.client.model.obj;
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.util.Identifier;
+import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -11,10 +12,53 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class LanternGlazingTest {
+    @Test
+    void allPaneFacesKeepTheirArtworkAndThinRimsHaveSquareTexels() throws Exception {
+        var resources = MeshTestResources.packaged();
+        int rims = 0, broad = 0;
+        for (String style : List.of("georgian", "gothic", "byzantine")) {
+            var definition = ObjMeshDefinition.load(resources, new Identifier("daedalon", "models/mesh/lantern_" + style + ".json"));
+            var mesh = ObjMeshParser.parse(resources, definition);
+            var positions = MeshTestResources.transformed(definition, mesh);
+            var mapper = new MeshTestResources.FaceMapper(definition, mesh, positions, WorldTexturePhase.blockSurface());
+            for (var face : mesh.faces()) {
+                if (!face.material().equals("glass")) continue;
+                var mapped = mapper.read(face);
+                var refs = face.vertices();
+                double shortest = Double.POSITIVE_INFINITY, minScale = Double.POSITIVE_INFINITY, maxScale = 0;
+                for (int i = 0; i < 3; i++) {
+                    int j = (i + 1) % 3;
+                    var a = positions.get(refs.get(i).positionIndex());
+                    var b = positions.get(refs.get(j).positionIndex());
+                    double length = Vector3d.distance(a.x(), a.y(), a.z(), b.x(), b.y(), b.z());
+                    shortest = Math.min(shortest, length);
+                    double scale = Math.hypot(mapped.u()[i] - mapped.u()[j], mapped.v()[i] - mapped.v()[j]) / length;
+                    minScale = Math.min(minScale, scale);
+                    maxScale = Math.max(maxScale, scale);
+                    assertEquals(mesh.textureCoordinates().get(refs.get(i).textureCoordinateIndex()).u(), mapped.u()[i]);
+                    assertTrue(mapped.v()[i] >= 0 && mapped.v()[i] <= 1);
+                }
+                // All 47 panes are between 1.4 and 1.6 mm thick in the unit mesh.
+                if (shortest < .002) {
+                    rims++;
+                    assertEquals(1, maxScale / minScale, .0002, style);
+                } else {
+                    broad++;
+                    for (int i = 0; i < 3; i++) {
+                        assertEquals(mesh.textureCoordinates().get(refs.get(i).textureCoordinateIndex()).v(), mapped.v()[i]);
+                    }
+                }
+            }
+        }
+        assertEquals(3050, rims);
+        assertEquals(2862, broad);
+    }
+
     @Test
     void onlyTheDedicatedPaneSpriteReceivesGlassClassification() {
         assertTrue(LanternGlazing.isGlazingTexture(new Identifier("daedalon", "block/lantern_glazing")));

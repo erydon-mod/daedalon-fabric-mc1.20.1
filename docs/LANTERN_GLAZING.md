@@ -1,9 +1,15 @@
 # Shared lantern glazing
 
 Lantern panes use the native ERYDON crystal glazing colour and transparency.
-Their fixed sprite is `daedalon:block/lantern_glazing`; stone, lead frames and
-bronze fittings remain separate OBJ materials. Panes must use a translucent
+Their fixed sprite is `daedalon:block/lantern_glazing`. Stone, lead frames and
+bronze fittings remain separate OBJ materials. Panes use a translucent
 Fabric render material, while opaque lantern components retain solid rendering.
+
+The front and back of each pane keep their authored coordinates. At bake
+time, each narrow rim uses a centred strip of the sprite as wide as the
+glass is thick, relative to the edge length. This keeps texels square on
+3,050 rim triangles across all three designs. `LanternGlazingTest` also
+checks the original UVs of all 2,862 broad pane triangles.
 
 The native texture copies are recorded with their source commit and exact
 SHA-256 values in [the texture evidence](evidence/lantern-glazing-textures.json):

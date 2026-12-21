@@ -40,7 +40,7 @@ final class LanternSurfaceEmitter {
                     target.y(v)+(float)offset.y, target.z(v)+(float)offset.z);
             int tag = ShaderTerrainNormalBridge.decodeObjMaterialTag(target.tag());
             if (tag == glassTag || tag == flameTag) {
-                // Glazing and flame cards have complete authored images, independent of body size.
+                // Retain the baked pane, rim and flame UVs at both sizes.
                 materialPass.transform(target);
                 target.emit();
                 return;
