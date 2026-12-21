@@ -67,8 +67,9 @@ public final class LouterionChunkRepair {
             if (!world.isChunkLoaded(pos)) continue;
             BlockState state = world.getBlockState(pos);
             if (LouterionBasinBlock.isLarge(state)) {
-                LouterionBasinBlock.occupyParts(world, pos);
-                for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
+                var basin = (LouterionBasinBlock) state.getBlock();
+                basin.occupyParts(world, pos);
+                for (BlockPos offset : basin.geometry.largeOffsets) {
                     BlockPos target = pos.add(offset);
                     if (!world.isChunkLoaded(target)) queue.waitFor(target, pos);
                 }

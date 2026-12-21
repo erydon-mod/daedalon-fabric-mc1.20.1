@@ -52,8 +52,9 @@ public final class FountainGameTests {
     public void louterionBucketWaterStaysInTheBasin(TestContext context) {
         ServerWorld world = context.getWorld();
         BlockPos anchor = context.getAbsolutePos(new BlockPos(3, 2, 3));
-        for (String material : new String[]{"aganite", "aganite_aged"}) {
-            Identifier id = new Identifier("daedalon", material + "_louterion_basin");
+        for (String name : new String[]{"aganite_louterion_basin", "aganite_aged_louterion_basin",
+                "aganite_pege_fountain", "aganite_aged_pege_fountain"}) {
+            Identifier id = new Identifier("daedalon", name);
             LouterionBasinBlock basin = (LouterionBasinBlock) Registries.BLOCK.get(id);
             BlockState dry = basin.getDefaultState();
             var savedWithoutProperties = new NbtCompound();
@@ -94,6 +95,34 @@ public final class FountainGameTests {
                     "Draining must return one water bucket and leave the Louterion in place");
             world.setBlockState(anchor, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    public void pegeKeepsBothBowlsFilledWhenResized(TestContext context) {
+        ServerWorld world = context.getWorld();
+        BlockPos owner = context.getAbsolutePos(new BlockPos(3, 2, 3));
+        var pege = (LouterionBasinBlock) Registries.BLOCK.get(new Identifier("daedalon", "aganite_pege_fountain"));
+        BlockState small = pege.getDefaultState();
+        BlockState large = small.with(LouterionBasinBlock.SIZE, TwoSizeDecorBlock.Size.LARGE);
+        var wet = large.with(LouterionBasinBlock.WATERLOGGED, true);
+        world.setBlockState(owner, small, Block.NOTIFY_ALL);
+        world.setBlockState(owner, large, Block.NOTIFY_ALL);
+        BlockPos rim = owner.east().up();
+        BlockState part = world.getBlockState(rim);
+        context.assertTrue(owner.equals(FountainBasinPartBlock.resolveAnchorPos(world, rim, part)),
+                "The Large Pege must own its projecting rim");
+        context.assertTrue(pege.waterSurfaces().size() == 2
+                        && ((Waterloggable) part.getBlock()).tryFillWithFluid(world, rim, part, Fluids.WATER.getStill(false))
+                        && world.getBlockState(owner) == wet && world.getFluidState(rim).isEmpty(),
+                "One bucket at the rim must fill both Pege tiers without leaking");
+        BlockState smallWet = wet.with(LouterionBasinBlock.SIZE, TwoSizeDecorBlock.Size.SMALL);
+        world.setBlockState(owner, smallWet, Block.NOTIFY_ALL);
+        context.assertTrue(world.getBlockState(rim).isAir()
+                        && pege.tryDrainFluid(world, owner, smallWet).isOf(Items.WATER_BUCKET)
+                        && world.getBlockState(owner) == small,
+                "Shrinking Pege must release its rim and retain one bucket of water");
+        world.setBlockState(owner, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         context.complete();
     }
 

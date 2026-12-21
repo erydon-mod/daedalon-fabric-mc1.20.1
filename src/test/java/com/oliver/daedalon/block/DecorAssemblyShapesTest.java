@@ -22,8 +22,13 @@ final class DecorAssemblyShapesTest {
         }
         for (boolean large : new boolean[]{false, true}) {
             double scale = large ? 2 : 1;
-            checkWater(LouterionBasinGeometry.collision(large), LouterionBasinGeometry.outline(large, true),
+            checkWater(LouterionBasinGeometry.LOUTERION.collision(large), LouterionBasinGeometry.LOUTERION.outline(large, true),
                     FountainWaterShape.LOUTERION.surfaceY() * scale, .2 * scale);
+            var pege = LouterionBasinGeometry.PEGE;
+            checkWater(pege.collision(large), pege.outline(large, true),
+                    FountainWaterShape.PEGE_LOWER.surfaceY() * scale, .36 * scale);
+            checkWater(pege.collision(large), pege.outline(large, true),
+                    FountainWaterShape.PEGE_UPPER.surfaceY() * scale, .15 * scale);
         }
     }
 

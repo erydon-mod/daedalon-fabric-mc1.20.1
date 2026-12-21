@@ -11,7 +11,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/** Immutable, offline-measured, star-shaped and X-monotone fountain waterlines. */
+/** Immutable fountain waterlines with an optional concentric stone core. */
 public final class FountainWaterShape {
     public static final FountainWaterShape GEORGIAN = load("georgian");
     public static final FountainWaterShape GREEK = load("greek");
@@ -19,13 +19,17 @@ public final class FountainWaterShape {
     public static final FountainWaterShape GEORGIAN_BOWL = load("georgian_bowl");
     public static final FountainWaterShape GREEK_BOWL = load("greek_bowl");
     public static final FountainWaterShape LOUTERION = load("louterion");
+    public static final FountainWaterShape PEGE_LOWER = load("pege_lower");
+    public static final FountainWaterShape PEGE_UPPER = load("pege_upper");
     private static final int PRISM_STRIPS = 48;
     private final float[] x;
     private final float[] z;
     private final float surfaceY;
     private final float halfWidth;
+    private final float innerFraction;
 
-    private FountainWaterShape(float[] x, float[] z, float surfaceY) {
+    private FountainWaterShape(float[] x, float[] z, float surfaceY, float innerFraction) {
+        this.innerFraction = innerFraction;
         this.x = x;
         this.z = z;
         this.surfaceY = surfaceY;
@@ -53,7 +57,8 @@ public final class FountainWaterShape {
                 x[i] = points.get(i).getAsJsonArray().get(0).getAsFloat();
                 z[i] = points.get(i).getAsJsonArray().get(1).getAsFloat();
             }
-            return new FountainWaterShape(x, z, profile.get("water_surface_y").getAsFloat());
+            return new FountainWaterShape(x, z, profile.get("water_surface_y").getAsFloat(),
+                    profile.has("inner_fraction") ? profile.get("inner_fraction").getAsFloat() : 0);
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot read fountain waterline: " + path, exception);
         }
@@ -65,7 +70,13 @@ public final class FountainWaterShape {
     public float halfWidth() { return halfWidth; }
     public float surfaceY() { return surfaceY; }
 
+    public float innerFraction() { return innerFraction; }
+
     public boolean contains(double px, double pz) {
+        return insideRim(px, pz) && (innerFraction == 0 || !insideRim(px / innerFraction, pz / innerFraction));
+    }
+
+    private boolean insideRim(double px, double pz) {
         boolean inside = false;
         for (int i = 0, j = x.length - 1; i < x.length; j = i++) {
             if ((z[i] > pz) != (z[j] > pz)

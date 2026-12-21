@@ -91,15 +91,13 @@ class FinialDecorSafetyTests(unittest.TestCase):
             self.assertEqual(stem not in {"finial_kynara", "finial_strobilos"}, definition["force_uv_projection"], stem)
             self.assertTrue(definition["repair_degenerate_uvs"], stem)
             self.assertEqual(
-                "cylindrical_with_radial_caps"
-                if stem == "fountain_pege"
-                else "cylindrical"
+                "cylindrical"
                 if stem.startswith("finial_")
                 else "axis_stabilized_box",
                 definition["uv_projection"],
                 stem,
             )
-            if stem == "basin_louterion":
+            if stem in {"basin_louterion", "fountain_pege"}:
                 self.assertEqual(6.0, definition["box_projection_span"])
 
     def test_states_items_loot_languages_and_search_tags_are_complete(self) -> None:

@@ -1495,9 +1495,9 @@ def generate_languages(
                 "Usa un cubo para llenar o vaciar la pila.",
             ),
             "tooltip.daedalon.pege": (
-                "A decorative fountain with a fixed size and shape.",
-                "Dekobrunnen mit fester Größe und Form.",
-                "Fuente decorativa de tamaño y forma fijos.",
+                "One bucket fills or drains both bowls.",
+                "Ein Eimer füllt oder leert beide Schalen.",
+                "Un cubo llena o vacía las dos pilas.",
             ),
             "tooltip.daedalon.krene": (
                 "Turn the fountain with the debug stick.",

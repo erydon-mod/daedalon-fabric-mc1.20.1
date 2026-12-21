@@ -123,7 +123,7 @@ public final class FountainBasinPartBlock extends Block implements Waterloggable
             return VoxelShapes.empty();
         }
         if (LouterionBasinBlock.isLarge(anchor.state())) {
-            return LouterionBasinGeometry.part(anchor.state().get(LouterionBasinBlock.WATERLOGGED),
+            return LouterionBasinBlock.geometry(anchor.state()).part(anchor.state().get(LouterionBasinBlock.WATERLOGGED),
                     offsetX(state), state.get(OFFSET_Y), offsetZ(state));
         }
         return FountainBasinBlock.outlinePartShape(
@@ -151,7 +151,7 @@ public final class FountainBasinPartBlock extends Block implements Waterloggable
             return VoxelShapes.empty();
         }
         if (LouterionBasinBlock.isLarge(anchor.state())) {
-            return LouterionBasinGeometry.part(false, offsetX(state), state.get(OFFSET_Y), offsetZ(state));
+            return LouterionBasinBlock.geometry(anchor.state()).part(false, offsetX(state), state.get(OFFSET_Y), offsetZ(state));
         }
         return FountainBasinBlock.collisionPartShape(
                 world,
@@ -289,7 +289,7 @@ public final class FountainBasinPartBlock extends Block implements Waterloggable
         BlockState anchorState = world.getBlockState(anchorPos);
         boolean valid = louterionPart
                 ? LouterionBasinBlock.isLarge(anchorState)
-                    && !LouterionBasinGeometry.part(true, offsetX(partState), partState.get(OFFSET_Y), offsetZ(partState)).isEmpty()
+                    && !LouterionBasinBlock.geometry(anchorState).part(true, offsetX(partState), partState.get(OFFSET_Y), offsetZ(partState)).isEmpty()
                 : anchorState.getBlock() instanceof FountainBasinBlock
                     && !FountainBasinBlock.outlinePartShape(world, anchorPos, anchorState,
                     offsetX(partState), partState.get(OFFSET_Y), offsetZ(partState)).isEmpty();

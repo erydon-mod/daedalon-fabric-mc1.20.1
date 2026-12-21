@@ -521,8 +521,8 @@ public final class ModBlocks {
             for (boolean aged : new boolean[]{false, true}) {
                 String path = material.id() + (aged ? "_aged" : "") + "_" + style.idSuffix();
                 Block decor;
-                if (style == FixedDecorBlock.Style.LOUTERION_BASIN) {
-                    decor = new LouterionBasinBlock(decorSettings());
+                if (style == FixedDecorBlock.Style.LOUTERION_BASIN || style == FixedDecorBlock.Style.PEGE_FOUNTAIN) {
+                    decor = new LouterionBasinBlock(decorSettings(), style);
                 } else if (style.isFinial()) {
                     decor = new FinialBlock(decorSettings(), style);
                 } else {

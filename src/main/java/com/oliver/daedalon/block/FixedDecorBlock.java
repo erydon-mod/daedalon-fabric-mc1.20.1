@@ -49,7 +49,7 @@ public class FixedDecorBlock extends Block {
         SPHAIRA_FINIAL("sphaira_finial", "finial_sphaira", "Sphaira Finial", 0.661462481, 1.0, 0.662851611),
         STROBILOS_FINIAL("strobilos_finial", "finial_strobilos", "Strobilos Finial", 0.510813963, 1.0, 0.513596362),
         LOUTERION_BASIN("louterion_basin", "basin_louterion", "Louterion Basin", 1.0, 0.958789790, 0.999205574),
-        PEGE_FOUNTAIN("pege_fountain", "fountain_pege", "Pege Fountain", 1.0, 0.974990921, 0.994125107);
+        PEGE_FOUNTAIN("pege_fountain", "fountain_pege", "Pege Fountain", 1.0, 0.975, 1.0);
 
         private final String idSuffix;
         private final String resourceStem;

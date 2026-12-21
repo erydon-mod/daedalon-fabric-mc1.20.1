@@ -1,5 +1,17 @@
 # Daedalon model UV review
 
+## Pege Fountain in 1.1.4
+
+The new two-tier Pege uses the same axis-stabilized projection and six-block
+span as Louterion. Baking the geometry again at twice its size preserves
+the scale of the stone. The original single-bowl mesh remains in the source
+archive. The measurements below describe that older version.
+
+Run `python -B tools/generate_pege.py` to rebuild the shared runtime mesh
+and both waterlines. Each ring meets the bowl and the stem at a common
+height. Rebuild collision with `python -B tools/generate_decor_collision.py`
+after changing the profile and check the stone bands in `LouterionBasinGeometry`.
+
 ## Combined review for 1.1.2
 
 [Full measurements](evidence/uv-review/catalogue-1.1.2.csv) cover 115 packaged

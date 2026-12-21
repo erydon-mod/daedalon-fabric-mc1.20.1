@@ -10,6 +10,14 @@ Daedalon uses native 16x textures. The unified ERYDON Collection 32x and
 Daedalon does not require or bundle Continuity: its detailed OBJ models already
 use a built-in world-aligned repeat-phase renderer.
 
+**Changed in 1.1.4**
+
+The Pege Fountain has two carved bowls in both Small and Large. One water
+bucket fills both bowls and an empty bucket drains them. The stone pattern
+matches Louterion's scale. Existing Pege fountains start Small and dry.
+
+Landing on a projecting decoration now uses its visible material for particles.
+
 **Changed in 1.1.3**
 
 The Stamnos, Pithos and Pelike now have hollow interiors. With ERYDON

@@ -66,6 +66,20 @@ final class ContainedWaterSurface {
     }
 
     private static void addMeasuredOutline(FloatArrayList result, FountainWaterShape outline, float scale, float phase) {
+        // The Pege's central stone crosses both waterlines. Clip each
+        // annular sector independently so no water is drawn inside the stem.
+        if (outline.innerFraction() > 0) {
+            float inner = scale * outline.innerFraction();
+            for (int i = 0; i < outline.vertexCount(); i++) {
+                int j = (i + 1) % outline.vertexCount();
+                add(result, List.of(
+                        vertex(.5F + outline.x(i) * inner, .5F + outline.z(i) * inner, phase),
+                        vertex(.5F + outline.x(j) * inner, .5F + outline.z(j) * inner, phase),
+                        vertex(.5F + outline.x(j) * scale, .5F + outline.z(j) * scale, phase),
+                        vertex(.5F + outline.x(i) * scale, .5F + outline.z(i) * scale, phase)));
+            }
+            return;
+        }
         var center = vertex(.5F, .5F, phase);
         var arc = new ArrayList<LanternWorldUv.Vertex>();
         arc.add(center);

@@ -226,7 +226,9 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         int emittedQuadCount = lantern?displayCount[0]:(frieze ? displayFaces : data.finalQuadCount()) * (definition.doubleSided() ? 2 : 1);
         long estimatedVertexBytes = (long) (data.finalQuadCount() + (frieze ? displayFaces : 0))
                 * (definition.doubleSided() ? 2 : 1) * 4L * ESTIMATED_BYTES_PER_VERTEX;
-        Mesh largeMesh = !largeLouterion && definition.objId().getPath().equals("models/mesh/basin_louterion.obj")
+        String path = definition.objId().getPath();
+        Mesh largeMesh = !largeLouterion && (path.equals("models/mesh/basin_louterion.obj")
+                || path.equals("models/mesh/fountain_pege.obj"))
                 ? bakeGeometry(definition, data, layout, true).mesh() : null;
         return new GeometryBakeResult(
                 data.objId(),
@@ -786,12 +788,13 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             return;
         }
 
-        if (state.getBlock() instanceof LouterionBasinBlock) {
+        if (state.getBlock() instanceof LouterionBasinBlock basin) {
             if (state.get(LouterionBasinBlock.WATERLOGGED)) {
-                FountainWaterShape outline = FountainWaterShape.LOUTERION;
                 float scale = LouterionBasinBlock.isLarge(state) ? LouterionBasinBlock.LARGE_SCALE : 1.0F;
-                emitWaterProfile(blockView, pos, context, outline, scale, outline.surfaceY() * scale,
-                        ShaderTerrainNormalBridge.stationaryWaterTag());
+                for (FountainWaterShape outline : basin.waterSurfaces()) {
+                    emitWaterProfile(blockView, pos, context, outline, scale, outline.surfaceY() * scale,
+                            ShaderTerrainNormalBridge.stationaryWaterTag());
+                }
             }
             return;
         }

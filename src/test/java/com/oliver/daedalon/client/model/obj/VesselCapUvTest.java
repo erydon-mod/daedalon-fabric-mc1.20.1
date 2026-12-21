@@ -35,7 +35,7 @@ final class VesselCapUvTest {
                         // have different physical widths on a 12-by-6 tile sprite.
                         double tilesU = (layout.mapU(u[i],5)-layout.mapU(u[0],5))*12;
                         double tilesV = (layout.mapV(v[i])-layout.mapV(v[0]))*6;
-                        double tilesPerMetre = layout.sourceRows()/span;
+                        double tilesPerMetre = layout.sourceRows()/Math.max(span, definition.boxProjectionSpan());
                         assertEquals(Math.abs(point.x()-first.x())*tilesPerMetre, Math.abs(tilesU), 2e-5, name);
                         assertEquals(Math.abs(point.z()-first.z())*tilesPerMetre, Math.abs(tilesV), 2e-5, name);
                         assertTrue(layout.mapU(u[i],0)>=-1e-6 && layout.mapU(u[i],5)<=1+1e-6, name);

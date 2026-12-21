@@ -29,15 +29,36 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 
-/** A freestanding fountain whose water is contained inside the bowl. */
+import java.util.List;
+
+/** Shared placement and contained water for the Louterion and Pege. */
 public final class LouterionBasinBlock extends FixedDecorBlock implements Waterloggable {
     public static final EnumProperty<TwoSizeDecorBlock.Size> SIZE = TwoSizeDecorBlock.SIZE;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final float LARGE_SCALE = 2.0F;
 
+    final LouterionBasinGeometry geometry;
+
     public LouterionBasinBlock(Settings settings) {
-        super(settings.pistonBehavior(PistonBehavior.BLOCK), Style.LOUTERION_BASIN);
+        this(settings, Style.LOUTERION_BASIN);
+    }
+
+    public LouterionBasinBlock(Settings settings, Style style) {
+        super(settings.pistonBehavior(PistonBehavior.BLOCK), style);
+        geometry = switch (style) {
+            case LOUTERION_BASIN -> LouterionBasinGeometry.LOUTERION;
+            case PEGE_FOUNTAIN -> LouterionBasinGeometry.PEGE;
+            default -> throw new IllegalArgumentException("Unsupported basin style " + style);
+        };
         setDefaultState(getDefaultState().with(SIZE, TwoSizeDecorBlock.Size.SMALL).with(WATERLOGGED, false));
+    }
+
+    public List<FountainWaterShape> waterSurfaces() {
+        return geometry.surfaces;
+    }
+
+    static LouterionBasinGeometry geometry(BlockState state) {
+        return ((LouterionBasinBlock) state.getBlock()).geometry;
     }
 
     @Override
@@ -61,7 +82,7 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
     @Override
     public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
         if (!isLarge(state)) return true;
-        for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
+        for (BlockPos offset : geometry.largeOffsets) {
             BlockPos cell = pos.add(offset);
             if (world.isOutOfHeightLimit(cell) || !world.getWorldBorder().contains(cell)) return false;
         }
@@ -80,7 +101,7 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
             if (next.isOf(this) && isLarge(next)) {
                 // Also repairs accessible cells of older Large placements on their next edit.
                 occupyParts(world, pos);
-            } else if (isLarge(state) && !isLarge(next)) {
+            } else if (isLarge(state) && (!isLarge(next) || geometry(next) != geometry)) {
                 releaseParts(world, pos);
             }
         }
@@ -93,9 +114,9 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
         return ActionResult.PASS;
     }
 
-    static void occupyParts(World world, BlockPos anchor) {
+    void occupyParts(World world, BlockPos anchor) {
         FountainBasinPartBlock part = ModBlocks.fountainBasinPart();
-        for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
+        for (BlockPos offset : geometry.largeOffsets) {
             BlockPos cell = anchor.add(offset);
             if (!canCheckPart(world, cell)) continue;
             BlockState existing = world.getBlockState(cell);
@@ -112,8 +133,8 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
         return !world.isOutOfHeightLimit(cell) && world.getWorldBorder().contains(cell) && world.isChunkLoaded(cell);
     }
 
-    private static void releaseParts(World world, BlockPos anchor) {
-        for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
+    private void releaseParts(World world, BlockPos anchor) {
+        for (BlockPos offset : geometry.largeOffsets) {
             BlockPos cell = anchor.add(offset);
             if (!canCheckPart(world, cell)) continue;
             BlockState existing = world.getBlockState(cell);
@@ -128,12 +149,12 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         boolean wet = state.get(WATERLOGGED);
-        return isLarge(state) ? LouterionBasinGeometry.part(wet, 0, 0, 0) : LouterionBasinGeometry.outline(false, wet);
+        return isLarge(state) ? geometry.part(wet, 0, 0, 0) : geometry.outline(false, wet);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return isLarge(state) ? LouterionBasinGeometry.part(false, 0, 0, 0) : LouterionBasinGeometry.collision(false);
+        return isLarge(state) ? geometry.part(false, 0, 0, 0) : geometry.collision(false);
     }
 
     @Override
@@ -149,7 +170,7 @@ public final class LouterionBasinBlock extends FixedDecorBlock implements Waterl
     }
 
     public static VoxelShape fullCollisionShape(BlockState state) {
-        return LouterionBasinGeometry.collision(isLarge(state));
+        return geometry(state).collision(isLarge(state));
     }
 
     @Override

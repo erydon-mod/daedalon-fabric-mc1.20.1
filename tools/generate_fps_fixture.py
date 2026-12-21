@@ -92,7 +92,7 @@ def gallery():
                 # Display wall-mounted work on the south face of a solid backing.
                 item.state = "facing=south"
                 item.before.append(f"setblock {x} {Y} {z-1} minecraft:smooth_stone")
-            elif family == "louterion_basin":
+            elif family in ("louterion_basin", "pege_fountain"):
                 item.state = "waterlogged=true"
             elif family in GENERATOR.FOUNTAIN_BASIN_FAMILIES:
                 item.state = "waterlogged=true,size=medium"

@@ -46,6 +46,7 @@ public final class PropertyPickGameTests {
                 state("aganite_tuscan_capital").with(CapitalBlock.SIZE, CapitalBlock.Size.DOUBLE),
                 state("glacium_aged_gothic_lantern").with(LanternBlock.MOUNT, LanternBlock.Mount.WALL),
                 state("aganite_louterion_basin").with(LouterionBasinBlock.SIZE, TwoSizeDecorBlock.Size.LARGE),
+                state("aganite_pege_fountain").with(LouterionBasinBlock.SIZE, TwoSizeDecorBlock.Size.LARGE),
                 state("aganite_gothic_fountain_basin").with(FountainBasinBlock.SIZE, FountainBasinBlock.Size.LARGE),
                 state("bronze_monopteros_dome"),
                 state("aganite_obeliskos_monument").with(SizedDecorBlock.SIZE, SizedDecorBlock.Size.LARGE));

@@ -53,8 +53,11 @@ final class ContainedWaterSurfaceTest {
                     checkProfile(style.waterOutline(), size.diameter(), phase, false);
                 }
             }
-            checkProfile(FountainWaterShape.LOUTERION, 1, phase, true);
-            checkProfile(FountainWaterShape.LOUTERION, LouterionBasinBlock.LARGE_SCALE, phase, true);
+            for (var shape : new FountainWaterShape[]{FountainWaterShape.LOUTERION,
+                    FountainWaterShape.PEGE_LOWER, FountainWaterShape.PEGE_UPPER}) {
+                checkProfile(shape, 1, phase, true);
+                checkProfile(shape, LouterionBasinBlock.LARGE_SCALE, phase, true);
+            }
             for (int width = 2; width <= 4; width++) {
                 var p = AnthophorosFillProfile.forWidth(width);
                 var surface = ContainedWaterSurface.planter(p, phase);
@@ -72,7 +75,7 @@ final class ContainedWaterSurfaceTest {
         }
         var surface = ContainedWaterSurface.profile(outline, scale, phase);
         assertSame(surface, ContainedWaterSurface.profile(outline, scale, phase));
-        check(surface, phase, .5 * twiceArea * scale * scale, stationary, outline, scale);
+        check(surface, phase, .5 * twiceArea * scale * scale * (1 - Math.pow(outline.innerFraction(), 2)), stationary, outline, scale);
     }
 
     private static void check(ContainedWaterSurface surface, int phase, double expectedArea,

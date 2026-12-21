@@ -26,7 +26,7 @@ public final class DecorAssemblySelection {
         if (LouterionBasinBlock.isLarge(owner)) {
             List<BlockPos> cells = new ArrayList<>();
             cells.add(anchor.toImmutable());
-            for (BlockPos offset : LouterionBasinGeometry.LARGE_OFFSETS) {
+            for (BlockPos offset : LouterionBasinBlock.geometry(owner).largeOffsets) {
                 BlockPos pos = anchor.add(offset);
                 var part=world.getBlockState(pos);
                 if (isVisibleHelper(world,anchor,owner,pos,part)) cells.add(pos);

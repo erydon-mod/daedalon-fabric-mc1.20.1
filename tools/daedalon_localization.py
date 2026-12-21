@@ -143,7 +143,7 @@ PHRASES = {
     "Stack matching blocks to form a base and tapered shaft.": ("Empilez des blocs identiques pour former la base et le fût effilé.", "同じブロックを積むと柱脚ができ、柱の上部が細くなります。"),
     "The base adjusts to slabs and Georgian coping.": ("La base s’adapte aux dalles et aux chaperons géorgiens.", "土台はハーフブロックやジョージアン様式の笠石に合わせて調整されます。"),
     "Use a bucket to fill or drain the basin.": ("Utilisez un seau pour remplir ou vider le bassin.", "バケツで水盤に水を入れたり、くみ出したりできます。"),
-    "A decorative fountain with a fixed size and shape.": ("Fontaine décorative de taille et de forme fixes.", "大きさと形が固定された装飾用の噴水です。"),
+    "One bucket fills or drains both bowls.": ("Un seau remplit ou vide les deux vasques.", "バケツ1杯で上下の水盤に水を入れたり、くみ出したりできます。"),
     "Turn the fountain with the debug stick.": ("Orientez la fontaine avec le bâton de débogage.", "デバッグ棒で噴水の向きを変えられます。"),
     "Use the same stone plinth repeatedly to add tiers.": ("Utilisez plusieurs fois le même socle en pierre pour ajouter des étages.", "同じ石の台座を繰り返し使うと段を追加できます。"),
     "Sneak and use an empty hand to remove the top tier.": ("Accroupissez-vous et interagissez à main vide pour retirer l’étage du haut.", "スニークしながら素手で使うと最上段を取り外せます。"),

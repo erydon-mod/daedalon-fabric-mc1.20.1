@@ -38,8 +38,9 @@ public class DecorBlockItem extends BlockItem {
         if (block instanceof CapitalBlock) return Hints.CAPITAL;
         if (block instanceof EntasisColumnBlock) return Hints.ENTASIS;
         if (block instanceof FinialBlock) return Hints.FINIAL;
-        if (block instanceof LouterionBasinBlock) return Hints.LOUTERION;
-        if (block instanceof FixedDecorBlock) return Hints.PEGE;
+        if (block instanceof LouterionBasinBlock basin) {
+            return basin.style() == FixedDecorBlock.Style.PEGE_FOUNTAIN ? Hints.PEGE : Hints.LOUTERION;
+        }
         if (block instanceof FacingDecorBlock) return Hints.KRENE;
         if (block instanceof FountainBasinBlock) return Hints.FOUNTAIN;
         if (block instanceof MonopterosBlock) return Hints.DOME;
@@ -62,7 +63,7 @@ public class DecorBlockItem extends BlockItem {
         ENTASIS("entasis"),
         FINIAL("finial", "decor.size"),
         LOUTERION("basin.bucket", "decor.size"),
-        PEGE("pege"),
+        PEGE("pege", "decor.size"),
         KRENE("krene"),
         FOUNTAIN("basin.bucket", "fountain.build", "fountain.remove"),
         DOME("dome"),

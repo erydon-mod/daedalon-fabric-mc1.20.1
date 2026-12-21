@@ -53,7 +53,7 @@ public final class DecorAssemblyShapes {
         }
         if (block instanceof CapitalBlock capital) return capital.renderedBounds(state);
         if (block instanceof SizedDecorBlock) return SizedDecorBlock.fullShape(state).getBoundingBox();
-        if (block instanceof LouterionBasinBlock) return LouterionBasinGeometry.collision(LouterionBasinBlock.isLarge(state)).getBoundingBox();
+        if (block instanceof LouterionBasinBlock) return LouterionBasinBlock.fullCollisionShape(state).getBoundingBox();
         if (block instanceof LanternBlock lantern) {
             if (state.get(LanternBlock.MOUNT) == LanternBlock.Mount.WALL) return WALL_LANTERN_EXTENT;
             return LanternGeometry.fullShape(lantern.style(), state.get(LanternBlock.MOUNT), state.get(LanternBlock.SIZE),
@@ -85,10 +85,10 @@ public final class DecorAssemblyShapes {
             return DecorShapeCells.part(LanternGeometry.placedWhole(lantern.style(), state,
                     LanternSupport.offset(world, owner, state)), x, y, z);
         }
-        if (block instanceof LouterionBasinBlock) {
+        if (block instanceof LouterionBasinBlock basin) {
             boolean wet = outline && state.get(LouterionBasinBlock.WATERLOGGED);
-            if (LouterionBasinBlock.isLarge(state)) return LouterionBasinGeometry.part(wet, x, y, z);
-            return DecorShapeCells.part(LouterionBasinGeometry.outline(false, wet), x, y, z);
+            if (LouterionBasinBlock.isLarge(state)) return basin.geometry.part(wet, x, y, z);
+            return DecorShapeCells.part(basin.geometry.outline(false, wet), x, y, z);
         }
         return VoxelShapes.empty();
     }

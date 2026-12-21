@@ -215,7 +215,7 @@ final class CatalogueUvReviewTest {
             if (model.startsWith("glaux_")) return "uniform bronze";
             if (model.endsWith("_item") || model.endsWith("_medallion")) return "item";
             if (material.equals("bronze_handles")) return "fixed bronze on medium stone Diota";
-            if (model.equals("basin_louterion")) return "standard - large rebakes";
+            if (model.equals("basin_louterion") || model.equals("fountain_pege")) return "standard - large rebakes";
             if (model.equals("monument_obeliskos")) return "standard - large clips";
             return "full-size bake";
         }

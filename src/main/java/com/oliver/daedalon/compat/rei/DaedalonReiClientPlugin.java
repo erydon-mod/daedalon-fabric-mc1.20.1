@@ -22,8 +22,8 @@ public final class DaedalonReiClientPlugin implements REIClientPlugin {
     public void registerEntries(EntryRegistry registry) {
         // REI's default item registration runs at priority -100; this plugin's
         // default priority is 0. It supplies only the standard basin stacks.
-        var largeBasins = DaedalonCatalogue.groups().designs().getOrDefault("louterion_basin", List.of())
-                .stream().filter(LouterionBasinItem::isLarge).toList();
+        var largeBasins = DaedalonCatalogue.groups().designs().values().stream()
+                .flatMap(List::stream).filter(LouterionBasinItem::isLarge).toList();
         registry.addEntries(entries(largeBasins));
 
         // Keep both sizes adjacent in the established material order.

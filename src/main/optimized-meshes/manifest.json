@@ -252,7 +252,8 @@
     "source_sha256": "746624bd8a541b56d0594b1dbce883d0bc5a89f8d2d372a60ee8d798b0bc2016"
   },
   "fountain_pege.obj": {
-    "optimized_sha256": "d652bf27f91f173c3e09ede12df622ebf4f48b434bd9b514370a77c5f746115c",
+    "collision": "fountain_pege",
+    "optimized_sha256": "ce933ec072e8d910dd992a37ddf9e14849aef77064c5700120daf5218010e2b3",
     "source_sha256": "c77bd3bb0fd4ae31e02dee40ba61386224209a4f1e013b69a8aa893ea6bdc1b1"
   },
   "glaux_body_lower.obj": {

@@ -10,7 +10,7 @@ import net.minecraft.util.shape.VoxelShapes;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Radial stone bands measured from the fitted Louterion OBJ, with an open bowl above its floor. */
+/** Radial stone bands for the freestanding basins. Both sizes share the same profile. */
 final class LouterionBasinGeometry {
     static final double SMALL_HEIGHT = 0.958789790D;
     private static final double HALF_DEPTH = 0.499602787D;
@@ -27,56 +27,89 @@ final class LouterionBasinGeometry {
             {.951, .501, .402}, {SMALL_HEIGHT, .496, .423},
     };
 
-    private static final Profile SMALL = createProfile(1.0D);
-    private static final Profile LARGE = createProfile(2.0D);
-    private static final VoxelShape[] LARGE_COLLISION_PARTS = split(LARGE.stone());
-    private static final VoxelShape[] LARGE_WET_OUTLINE_PARTS = split(LARGE.wetOutline());
-    static final List<BlockPos> LARGE_OFFSETS = occupiedOffsets();
+    static final LouterionBasinGeometry LOUTERION = new LouterionBasinGeometry(
+            BANDS, HALF_DEPTH, List.of(FountainWaterShape.LOUTERION));
 
-    private LouterionBasinGeometry() { }
+    // Pege has a central stem inside both bowls. The optional fourth value
+    // keeps that core solid while leaving the surrounding water accessible.
+    static final LouterionBasinGeometry PEGE = new LouterionBasinGeometry(new double[][] {
+            {.058, .268, 0}, {.103, .231, 0}, {.115, .217, 0}, {.155, .165, 0},
+            {.218, .155, 0}, {.251, .151, 0}, {.294, .128, 0}, {.315, .103, 0},
+            {.350, .155, 0}, {.361, .223, 0}, {.388, .312, 0}, {.425, .390, 0},
+            {.464, .439, 0}, {.470, .446, .155, .155}, {.476, .449, .255, .125},
+            {.500, .461, .273, .111}, {.518, .475, .345, .102},
+            {.534, .475, .374, .102}, {.550, .494, .400, .101},
+            {.566, .500, .412, .081}, {.582, .500, .425, .072},
+            {.594, .500, .436, .068}, {.650, .064, 0}, {.687, .077, 0},
+            {.709, .083, 0}, {.726, .135, 0}, {.748, .199, 0}, {.779, .247, 0},
+            {.783, .250, 0}, {.789, .255, .084, .084}, {.798, .261, .143, .065},
+            {.822, .272, .161, .056}, {.833, .288, .210, .048},
+            {.850, .294, .220, .043}, {.865, .294, .236, .035},
+            {.875, .292, .246, .054}, {.926, .064, 0}, {.957, .053, 0}, {.975, .024, 0},
+    }, .5, List.of(FountainWaterShape.PEGE_LOWER, FountainWaterShape.PEGE_UPPER));
 
-    static VoxelShape collision(boolean large) {
-        return (large ? LARGE : SMALL).stone();
+    final List<FountainWaterShape> surfaces;
+    final List<BlockPos> largeOffsets;
+    private final Profile small;
+    private final Profile large;
+    private final VoxelShape[] largeCollisionParts;
+    private final VoxelShape[] largeWetOutlineParts;
+
+    private LouterionBasinGeometry(double[][] bands, double halfDepth, List<FountainWaterShape> surfaces) {
+        this.surfaces = surfaces;
+        small = createProfile(1.0D, bands, halfDepth);
+        large = createProfile(2.0D, bands, halfDepth);
+        largeCollisionParts = split(large.stone());
+        largeWetOutlineParts = split(large.wetOutline());
+        largeOffsets = occupiedOffsets();
     }
 
-    static VoxelShape outline(boolean large, boolean wet) {
-        Profile profile = large ? LARGE : SMALL;
+    VoxelShape collision(boolean isLarge) {
+        return (isLarge ? large : small).stone();
+    }
+
+    VoxelShape outline(boolean isLarge, boolean wet) {
+        Profile profile = isLarge ? large : small;
         return wet ? profile.wetOutline() : profile.stone();
     }
 
-    static VoxelShape part(boolean wetOutline, int x, int y, int z) {
+    VoxelShape part(boolean wetOutline, int x, int y, int z) {
         if (x < -1 || x > 1 || y < 0 || y > 1 || z < -1 || z > 1) return VoxelShapes.empty();
-        return (wetOutline ? LARGE_WET_OUTLINE_PARTS : LARGE_COLLISION_PARTS)[partIndex(x, y, z)];
+        return (wetOutline ? largeWetOutlineParts : largeCollisionParts)[partIndex(x, y, z)];
     }
 
-    private static Profile createProfile(double scale) {
+    private Profile createProfile(double scale, double[][] bands, double halfDepth) {
         double[] xGrid = horizontalGrid(0.5D, scale);
-        double[] zGrid = horizontalGrid(HALF_DEPTH, scale);
-        double[] yGrid = new double[BANDS.length + 1];
-        BitSetVoxelSet stone = new BitSetVoxelSet(HORIZONTAL_STEPS, BANDS.length, HORIZONTAL_STEPS);
-        for (int y = 0; y < BANDS.length; y++) {
-            double[] band = BANDS[y];
+        double[] zGrid = horizontalGrid(halfDepth, scale);
+        double[] yGrid = new double[bands.length + 1];
+        BitSetVoxelSet stone = new BitSetVoxelSet(HORIZONTAL_STEPS, bands.length, HORIZONTAL_STEPS);
+        for (int y = 0; y < bands.length; y++) {
+            double[] band = bands[y];
             yGrid[y + 1] = band[0] * scale;
             double outer = band[1] * scale;
             double inner = band[2] * scale;
+            double core = band.length > 3 ? band[3] * scale : 0;
             for (int x = 0; x < HORIZONTAL_STEPS; x++) {
                 double xNear = nearCenter(xGrid, x);
                 double xFar = farFromCenter(xGrid, x);
                 for (int z = 0; z < HORIZONTAL_STEPS; z++) {
                     double zNear = nearCenter(zGrid, z);
                     double zFar = farFromCenter(zGrid, z);
-                    if (xNear * xNear + zNear * zNear < outer * outer
-                            && xFar * xFar + zFar * zFar > inner * inner) {
+                    double nearSquared = xNear * xNear + zNear * zNear;
+                    if (nearSquared < outer * outer
+                            && (nearSquared < core * core || xFar * xFar + zFar * zFar > inner * inner)) {
                         stone.set(x, y, z);
                     }
                 }
             }
         }
         VoxelShape shell = new RadialVoxels(stone, xGrid, yGrid, zGrid);
-        FountainWaterShape water = FountainWaterShape.LOUTERION;
-        double level = water.surfaceY() * scale;
-        VoxelShape wetOutline = VoxelShapes.combine(shell,
-                water.prism(scale, level - scale / 128.0D, level, true), BooleanBiFunction.OR);
+        VoxelShape wetOutline = shell;
+        for (FountainWaterShape water : surfaces) {
+            double level = water.surfaceY() * scale;
+            wetOutline = VoxelShapes.combine(wetOutline,
+                    water.prism(scale, level - scale / 128.0D, level, true), BooleanBiFunction.OR);
+        }
         return new Profile(shell, wetOutline);
     }
 
@@ -108,7 +141,7 @@ final class LouterionBasinGeometry {
         return result;
     }
 
-    private static List<BlockPos> occupiedOffsets() {
+    private List<BlockPos> occupiedOffsets() {
         List<BlockPos> offsets = new ArrayList<>(PART_COUNT - 1);
         for (int y = 0; y < 2; y++) {
             for (int z = -1; z <= 1; z++) {
