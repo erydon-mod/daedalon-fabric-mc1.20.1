@@ -10,6 +10,13 @@ Daedalon uses native 16x textures. The unified ERYDON Collection 32x and
 Daedalon does not require or bundle Continuity: its detailed OBJ models already
 use a built-in world-aligned repeat-phase renderer.
 
+**Changed in 1.1.3**
+
+The Stamnos, Pithos and Pelike now have hollow interiors. With ERYDON
+2.1.3, standard capitals turn with bare square and Gothic shafts.
+Glaux keeps smooth highlights on its moving head and feathers with
+Iris 1.7.6 and Sodium 0.5.13.
+
 **Changed in 1.1.2**
 
 Seated and hanging lanterns now shield their outer stone from their own
