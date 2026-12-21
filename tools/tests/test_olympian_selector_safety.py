@@ -48,6 +48,7 @@ class OlympianSelectorSafetyTests(unittest.TestCase):
     def test_large_obelisk_helper_is_empty_and_has_no_item_or_loot(self) -> None:
         state = load_json(DAEDALON_ASSETS / "blockstates/obeliskos_part.json")
         self.assertEqual({"variants": {"": {"model": "daedalon:block/internal/obeliskos_part"}}}, state)
-        self.assertEqual({"elements": []}, load_json(DAEDALON_ASSETS / "models/block/internal/obeliskos_part.json"))
+        self.assertEqual({"textures": {"particle": "daedalon:block/aganite_block"}, "elements": []},
+                         load_json(DAEDALON_ASSETS / "models/block/internal/obeliskos_part.json"))
         self.assertFalse((DAEDALON_ASSETS / "models/item/obeliskos_part.json").exists())
         self.assertFalse((DAEDALON_DATA / "loot_tables/blocks/obeliskos_part.json").exists())

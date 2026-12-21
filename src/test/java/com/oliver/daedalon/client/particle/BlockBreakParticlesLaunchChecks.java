@@ -1,6 +1,9 @@
 package com.oliver.daedalon.client.particle;
 
 import com.oliver.daedalon.block.MonopterosBlock;
+import com.oliver.daedalon.block.MonopterosPartBlock;
+import com.oliver.daedalon.block.LandingParticleSurface;
+import com.oliver.daedalon.client.model.obj.LandingParticleModelsLaunchChecks;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -33,6 +36,7 @@ public final class BlockBreakParticlesLaunchChecks {
 
     /** Run after Minecraft bootstrap, while the test registry is still writable. */
     public static void run() throws Exception {
+        LandingParticleModelsLaunchChecks.run();
         Field singleton = field(MinecraftClient.class, "instance");
         Object previous = singleton.get(null);
         try {
@@ -112,6 +116,17 @@ public final class BlockBreakParticlesLaunchChecks {
         try {
             Block dome = Registry.register(Registries.BLOCK, new Identifier("daedalon", "hit_particle_probe_monopteros"),
                     new MonopterosBlock(Block.Settings.copy(Blocks.STONE).dynamicBounds()));
+            var part = Registry.register(Registries.BLOCK, new Identifier("daedalon", "landing_probe_part"),
+                    new MonopterosPartBlock(Block.Settings.copy(Blocks.STONE)));
+            BlockState helper = part.stateForOffset(new BlockPos(1, 0, 0));
+            world.state = dome.getDefaultState();
+            require(LandingParticleSurface.resolve(world, pos.east(), helper) == world.state,
+                    "Landing on a dome helper must send its visible material");
+            world.state = Blocks.STONE.getDefaultState();
+            require(LandingParticleSurface.resolve(world, pos.east(), helper) == helper,
+                    "An orphan must not borrow a different block's material");
+            require(LandingParticleSurface.resolve(world, pos, world.state) == world.state,
+                    "Vanilla stone landing dust changed");
             for (var diameter : MonopterosBlock.Diameter.values()) {
                 BlockState anchor = dome.getDefaultState().with(MonopterosBlock.DIAMETER, diameter);
                 require(anchor.getOutlineShape(world, pos).isEmpty(), "The Monopteros owner cell must remain hollow");

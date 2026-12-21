@@ -21,6 +21,7 @@
     "compat.starlight.MonopterosLightRecalculationMixin",
     "compat.starlight.MonopterosSkyLightEngineMixin",
     "EntityMixin",
+    "LandingParticlesMixin",
     "ServerPlayerInteractionManagerMixin",
     "ServerPlayNetworkHandlerMixin"
   ],

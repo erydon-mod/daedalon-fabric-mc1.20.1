@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "minecraft:block/air"
+      "model": "daedalon:block/internal/capital_part"
     }
   }
 }

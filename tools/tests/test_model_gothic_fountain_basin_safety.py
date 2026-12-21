@@ -238,7 +238,7 @@ class GothicFountainBasinSafetyTests(unittest.TestCase):
         self.assertIn("FountainBasinBlock.outlinePartShape", part)
         self.assertIn("FountainBasinBlock.collisionPartShape", part)
         self.assertEqual(
-            "minecraft:block/air",
+            "daedalon:block/internal/fountain_basin_part",
             load_json(
                 DAEDALON_ASSETS / "blockstates/fountain_basin_part.json"
             )["variants"][""]["model"],

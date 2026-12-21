@@ -938,10 +938,8 @@ def generate_models_and_loot(
     families: tuple[str, ...], check: bool, changed: list[Path]
 ) -> None:
     if any(family in LANTERN_FAMILIES for family in families):
-        for helper, model in (("lantern_part", "minecraft:block/air"),
-                              ("lantern_chain", f"{NAMESPACE}:mesh/internal/lantern_suspension")):
-            write(RESOURCES / f"assets/{NAMESPACE}/blockstates/{helper}.json",
-                  json_bytes({"variants": {"": {"model": model}}}), check, changed)
+        write(RESOURCES / f"assets/{NAMESPACE}/blockstates/lantern_chain.json",
+              json_bytes({"variants": {"": {"model": f"{NAMESPACE}:mesh/internal/lantern_suspension"}}}), check, changed)
     for family in families:
         for block_id in family_block_ids(family):
             if family == ENTASIS_COLUMN:
@@ -2186,6 +2184,17 @@ def generate_tags(
     return vocabulary
 
 
+def generate_particle_helpers(check: bool, changed: list[Path]) -> None:
+    # Landings normally use the owner's state. Dust can also be made directly
+    # from an invisible collision cell, including when the owner is unavailable.
+    for helper in ("capital_part", "fountain_basin_part", "obeliskos_part", "lantern_part"):
+        texture = "lantern_lead" if helper == "lantern_part" else "aganite_block"
+        write(RESOURCES / f"assets/{NAMESPACE}/blockstates/{helper}.json",
+              json_bytes({"variants": {"": {"model": f"{NAMESPACE}:block/internal/{helper}"}}}), check, changed)
+        write(RESOURCES / f"assets/{NAMESPACE}/models/block/internal/{helper}.json",
+              json_bytes({"textures": {"particle": f"{NAMESPACE}:block/{texture}"}, "elements": []}), check, changed)
+
+
 def generate(families: tuple[str, ...], check: bool = False) -> list[Path]:
     changed: list[Path] = []
     remove_obsolete_unpublished_urn_assets(check, changed)
@@ -2196,10 +2205,7 @@ def generate(families: tuple[str, ...], check: bool = False) -> list[Path]:
     remove_creative_only_loot(families, check, changed)
     generate_models_and_loot(families, check, changed)
     generate_olympian_god_items(check, changed)
-    write(RESOURCES / f"assets/{NAMESPACE}/blockstates/obeliskos_part.json",
-          json_bytes({"variants": {"": {"model": f"{NAMESPACE}:block/internal/obeliskos_part"}}}), check, changed)
-    write(RESOURCES / f"assets/{NAMESPACE}/models/block/internal/obeliskos_part.json",
-          json_bytes({"elements": []}), check, changed)
+    generate_particle_helpers(check, changed)
     vocabulary = generate_tags(families, check, changed)
     generate_languages(families, check, changed, vocabulary)
     return changed
