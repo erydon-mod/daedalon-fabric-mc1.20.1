@@ -8,9 +8,9 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .apply_optimized_meshes import sculpture_meshes
+    from .apply_optimized_meshes import collision_meshes
 else:
-    from apply_optimized_meshes import sculpture_meshes
+    from apply_optimized_meshes import collision_meshes
 
 ROOT = Path(__file__).resolve().parents[1]
 MESH = ROOT / 'src/main/resources/assets/daedalon/models/mesh'
@@ -19,16 +19,16 @@ OUTPUT = ROOT / 'src/main/resources/data/daedalon/geometry/decor_collision.bin.g
 
 def definitions():
     # Both the compiler and the independent ray audit read this same manifest.
-    # A removed pedestal must disappear from picking and movement as well as rendering.
-    sculptures = sculpture_meshes()
+    # Removed pedestals and closed urn mouths must also disappear from picking.
+    overrides = collision_meshes()
     for file in sorted(MESH.glob('*.json')):
         name = file.stem
         if name.endswith('_item') or name.startswith('monopteros_') or name == 'olympian_god_medallion':
             continue
         if name in ('glaux_head_mid', 'glaux_head_far'):
             continue
-        if name in sculptures:
-            path, model = sculptures[name]
+        if name in overrides:
+            path, model = overrides[name]
             obj = os.path.relpath(path, MESH)
         else:
             model = json.loads(file.read_text())

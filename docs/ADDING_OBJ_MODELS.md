@@ -175,6 +175,15 @@ single-tile architectural projections retain a 1x1 window, and detailed models
 retain the complete 6x6 window, so texture density does not change. Items and
 GUI icons always use origin zero, while dedicated OBJ materials remain fixed.
 
+The reviewed Stamnos, Pithos and Pelike meshes replace the shallow closures
+in the Meshy imports with open bowls. Their inner walls join the existing
+necks and curve down to a closed floor. Pithos keeps a solid pedestal beneath
+its bowl. Preserve the original imports and edit the shared runtime OBJs in
+`src/main/optimized-meshes`. Their manifest's `collision` entries select those
+same OBJs for picking and movement. After changes, refresh the optimized hashes,
+run `python tools/generate_decor_collision.py`, then verify with `--audit`,
+`test_decor_collision.py` and `UrnBodyProjectionTest`.
+
 After changing any native or Collection `statue_spartan_promachos_*` source
 sheet, run `python tools/extend_repeat_surface_textures.py` for validation (or
 with `--write` to extend a square source). Pass each Collection `textures/block`

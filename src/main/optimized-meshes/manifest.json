@@ -469,11 +469,13 @@
     "source_sha256": "f2144cd41250da57f76fab036b2219de30c79b45ff2f2454c4db9cbaa2a2dab9"
   },
   "urn_pelike.obj": {
-    "optimized_sha256": "cd928bb56de3ccf4c9986b550daef805b5bf2415edd9ce5eb93758fdc0041f58",
+    "collision": "urn_pelike",
+    "optimized_sha256": "279139fb9fe89fd9560e2bcce1b205ab110106927382ad6bf7f0ef5831dd2f8b",
     "source_sha256": "db65061de3ae1729c2b308197bcd2894f93fe3c66f1af071ce7eee762b9d8743"
   },
   "urn_pithos.obj": {
-    "optimized_sha256": "bf5a64c2bc3e0b35f477de3e1fef0306193b02c49851b12ad61d944767bc1eae",
+    "collision": "urn_pithos",
+    "optimized_sha256": "ab16c6228cae898e81b5b180910b2424f44dfc898549fb0f6b3b969abf3984dd",
     "source_sha256": "6cbd8067609ae1a7ed93498d810e7072aa647db46638028e0f4eed427a98e627"
   },
   "urn_rhabdos.obj": {
@@ -485,7 +487,8 @@
     "source_sha256": "ed83f60d7b1a8c99fd3de3e4f1f6e2f66fcb77a531f5fb80bd27d19d0845d559"
   },
   "urn_stamnos.obj": {
-    "optimized_sha256": "104195e2e1ac3cc7c5e8f0d6b1891508246a91c80d7076d459708d54033d3b15",
+    "collision": "urn_stamnos",
+    "optimized_sha256": "22c8eaf1c18557b5b95b086d8379079f1e2bef74bcd72e9ab09f6863d9f0a1cd",
     "source_sha256": "59653359311e684c11c378defedcf9194e240e7cbb0f896202b83c56822c6d80"
   },
   "zeus.obj": {

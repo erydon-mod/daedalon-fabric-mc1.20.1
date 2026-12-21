@@ -44,15 +44,22 @@ def _bounds(path: Path):
 
 
 def sculpture_meshes() -> dict[str, tuple[Path, dict]]:
-    """Use the same geometry and placement for rendering and server collision."""
+    """Sculptures with reviewed placement overrides for the staged resources."""
+    return collision_meshes(sculptures_only=True)
+
+
+def collision_meshes(*, sculptures_only: bool = False) -> dict[str, tuple[Path, dict]]:
+    """Render and pick the same geometry where an edit changes the solid volume."""
     result = {}
     for name, record in _manifest().items():
         stem = record.get('sculpture')
+        if not stem and not sculptures_only:
+            stem = record.get('collision')
         if not stem:
             continue
         model = json.loads((SOURCE_DIRECTORY / (stem + '.json')).read_bytes())
         if stem in result or model['obj'] != 'daedalon:models/mesh/' + name:
-            raise ValueError(f'Unexpected sculpture definition for {name}')
+            raise ValueError(f'Unexpected collision definition for {name}')
         path = OPTIMIZED_DIRECTORY / name
         if record.get('plinth_removed'):
             # Fitting the shorter mesh again would enlarge the figure. Keep the

@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class UrnBodyProjectionTest {
     @ParameterizedTest
     @CsvSource({"amphora,1.5", "lekythos,2", "kylix,4.1", "diota,2.4",
-            "kalyx,3", "pithos,.4", "rhabdos,2", "salpinx,1.6"})
+            "kalyx,3", "pelike,0", "pithos,0", "stamnos,0", "rhabdos,2", "salpinx,1.6"})
     void packagedVesselKeepsDistortionWithinItsMeasuredAreaBudget(String style, double maxPercent) throws Exception {
         var resources = MeshTestResources.packaged();
         var definition = ObjMeshDefinition.load(resources, new Identifier("daedalon", "models/mesh/urn_" + style + ".json"));
