@@ -262,12 +262,19 @@ public final class OlympianGodItemGameTests {
         context.assertTrue(tool.getCount() == 1 && OlympianGodItem.nextIndex(tool) == 0 && tool.getNbt() == null,
                 "Survival editing must leave count and the fresh placement cursor unchanged");
         player.changeGameMode(GameMode.CREATIVE);
+        // The fitted statue can end below the nominal three-block cell boundary.
+        // Aim at the top face of its actual outline, as the player's raycast does.
+        var crown = zeus.getOutlineShape(world, anchor).getBoundingBoxes().stream()
+                .max(java.util.Comparator.comparingDouble(box -> box.maxY)).orElseThrow();
+        Vec3d hit = Vec3d.of(anchor).add(crown.getCenter().x, crown.maxY, crown.getCenter().z);
         ItemUsageContext top = new ItemUsageContext(player, Hand.MAIN_HAND,
-                new BlockHitResult(Vec3d.of(anchor).add(.5, 3, .5), Direction.UP, anchor, false));
+                new BlockHitResult(hit, Direction.UP, anchor, false));
         context.assertTrue(tool.useOnBlock(top).isAccepted() && world.getBlockState(anchor) == zeus
                         && Registries.BLOCK.getId(world.getBlockState(anchor.up(3)).getBlock()).getPath().equals("glacium_zeus_statue")
                         && OlympianGodItem.nextIndex(tool) == 1,
-                "A top click must place the selected statue on the crown and advance placement, not edit the support");
+                "A top click must place the selected statue on the crown and advance placement, not edit the support"
+                        + " (height " + crown.maxY + ", block " + world.getBlockState(anchor.up(3))
+                        + ", cursor " + OlympianGodItem.nextIndex(tool) + ")");
         world.removeBlock(anchor.up(3), false);
         world.removeBlock(anchor, false);
         context.complete();
