@@ -55,6 +55,15 @@ bronze texture/specular map; the inspected Collection 32x and 64x packs do not
 replace it or apply a bronze CTM rule. Stone Synapheia rules are not applicable
 to this finish. Shader appearance remains a separate visual check.
 
+With Iris 1.7.6 and Sodium 0.5.13 on Minecraft 1.20.1, the head and feathers
+submit three corners per face in the shader colour pass. This preserves the
+authored corner normals for bronze highlights. Iris otherwise replaces them
+with one flat normal per quad. The renderer reuses the atlas cutout state and
+checks for duplicate fourth corners once per resource reload. Shadows,
+breaking overlays, meshes with true quads and other renderer configurations
+keep the original quad path. Check the highlights across the neck as Glaux
+turns, then check the shadow and breaking overlay.
+
 Nearby attention is limited to three blocks from the head pivot and is client-only,
 with restrained acceleration and shortest-path
 head rotation. Occlusion is checked at bounded intervals; there is no server
