@@ -193,6 +193,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         boolean lantern = LanternMeshParts.isPath(definition.objId().getPath());
         boolean suspension = definition.objId().getPath().endsWith("/lantern_suspension.obj");
         var charts = lantern ? LanternUvCharts.bake(data, transformedPositions) : null;
+        var exterior = lantern && !suspension ? LanternStoneLighting.exterior(data) : null;
         int displaySection = frieze ? friezeStyle.displaySection() : 0;
         Map<String, MeshBuilder> partBuilders = new LinkedHashMap<>();
         int displayFaces = 0;
@@ -204,11 +205,11 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             QuadEmitter target = frieze || lantern ? partBuilders.computeIfAbsent(partKey,
                     ignored -> renderer.meshBuilder()).getEmitter() : emitter;
             emitFace(target, definition, data, transformedPositions, uvProjector, smoothNormals,
-                    face, materialTag, counters, lantern ? charts[i] : null);
+                    face, materialTag, counters, lantern ? charts[i] : null, exterior != null && exterior.get(i));
             if (frieze && (face.objectName().equals("straight_"+displaySection)
                     || face.objectName().equals("cap_left_"+displaySection) || face.objectName().equals("cap_right_"+displaySection))) {
                 emitFace(emitter, definition, data, transformedPositions, uvProjector, smoothNormals,
-                        face, materialTag, displayCounters, null);
+                        face, materialTag, displayCounters, null, false);
                 displayFaces += face.isTriangle() ? 1 : face.vertices().size() - 2;
             }
         }
@@ -307,7 +308,8 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
                                  ObjMeshData.Face face,
                                  int materialTag,
                                  BakeCounters counters,
-                                 LanternUvCharts.Chart chart) {
+                                 LanternUvCharts.Chart chart,
+                                 boolean exterior) {
         List<ObjMeshData.VertexRef> refs = face.vertices();
         ObjMeshData.Vec3 geometricNormal = geometricNormal(positions, refs);
         if (geometricNormal == null) {
@@ -324,7 +326,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
             tag = ShaderTerrainNormalBridge.encodeObjTag(materialTag);
             faceUvs = faceUvs(definition, data, positions, uvProjector, face, geometricNormal, nominalFace, counters);
         } else {
-            tag = ShaderTerrainNormalBridge.lanternSurfaceTag(materialTag, chart.face());
+            tag = ShaderTerrainNormalBridge.lanternSurfaceTag(materialTag, chart.face(), exterior);
             faceUvs = new FaceUvs(new float[refs.size()], new float[refs.size()]);
             for (int i = 0; i < refs.size(); i++) {
                 chart.project(positions.get(refs.get(i).positionIndex()), faceUvs.u(), faceUvs.v(), i);

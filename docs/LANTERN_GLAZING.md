@@ -58,6 +58,36 @@ occlusion for luminous blocks, making the same metal surface look flatter when
 switched on. The cached surface material remains non-emissive and honours the
 renderer-wide ambient-occlusion setting; glass and flame keep their own flags.
 
+## Exterior stone
+
+The seated and hanging bodies sit near the centre of the emitting block.
+Sampling that block and its neighbours used to light both sides of solid
+stone. During the shared geometry bake, `LanternStoneLighting` traces from
+each mount's flame centre to the centre of each flame-facing stone triangle.
+It marks outward faces and those hidden by another stone layer. This keeps
+the inner floor, ceiling and jambs lit where the flame can reach them.
+The marker follows any fragments split at a texture seam. Wall lighting,
+metal finishes, burner, frame, panes and suspension keep their previous paths.
+
+On lit stone and aged stone, `LanternExteriorLight` estimates the surrounding
+block light without the lantern. It uses a five-block cube of cached light
+levels once per terrain draw. Stronger readings and adjacent light sources
+seed the estimate. The measured light bounds its spread through dark cells.
+Minecraft records only the brightest source in a cell, so a weaker distant
+lamp hidden throughout the sample area can still be underestimated.
+Indigo and Indium retain this block light through shading and apply their
+usual sky light and ambient occlusion. The world still receives the same
+Low or Bright light from the lantern.
+
+`LanternStoneLightingTest` checks the first and second stone layers on the
+packaged designs. `DecorSurfaceLightingTest` covers isolated flames, nearby
+torches, barriers and retention through native shading. The optional
+`./gradlew verifyLanternSurfaces` check bakes the packaged bodies and runs
+the Fabric mesh emitter without a game window. It uses synthetic light and
+inspects coordinates before atlas sampling. It does not evaluate shaders.
+
+## Flame artwork and previews
+
 `tools/generate_lantern_flame_texture.py` deterministically authors the 64x128
 colour sprite and a neutral, non-reflective LabPBR emission map. Its active
 pixels use alpha 254 for full emission, following the

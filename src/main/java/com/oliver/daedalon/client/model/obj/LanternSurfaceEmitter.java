@@ -90,8 +90,11 @@ final class LanternSurfaceEmitter {
     private void finish(QuadEmitter target, boolean repeat, int outputTag) {
         if (repeat) FriezeAtlasRepeatGuard.protect(target);
         materialPass.transform(target);
-        int material = outputTag >= 0 ? outputTag : ShaderTerrainNormalBridge.decodeObjMaterialTag(target.tag());
-        target.tag(ShaderTerrainNormalBridge.encodeObjTag(material));
+        // Only stone and aged stone use repeat sheets. Keep the exterior flag
+        // on every clipped fragment until the placed lighting transform runs.
+        if (outputTag >= 0) target.tag(ShaderTerrainNormalBridge.encodeObjTag(outputTag));
+        else if (!repeat) target.tag(ShaderTerrainNormalBridge.encodeObjTag(
+                ShaderTerrainNormalBridge.decodeObjMaterialTag(target.tag())));
         target.emit();
     }
 

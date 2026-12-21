@@ -20,6 +20,7 @@ public final class ShaderTerrainNormalBridge {
     private static final int FLAME_OBJ_TAG_SIGNATURE = 0x0DB10000;
     private static final int SAMPLED_BLOCK_LIGHT_OBJ_TAG_SIGNATURE = 0x0DB20000;
     private static final int LANTERN_SURFACE_SIGNATURE = 0x0DB30000;
+    private static final int LANTERN_EXTERIOR = 1 << 11;
     private static final int OBJ_TAG_SIGNATURE_MASK = 0xFFFF0000;
     private static final int OBJ_MATERIAL_TAG_MASK = 0x0000FFFF;
     private static final Logger LOGGER = LoggerFactory.getLogger("Daedalon/ObjShaderNormals");
@@ -42,15 +43,19 @@ public final class ShaderTerrainNormalBridge {
                 || signature == SAMPLED_BLOCK_LIGHT_OBJ_TAG_SIGNATURE || signature == LANTERN_SURFACE_SIGNATURE;
     }
 
-    // Only the shared, unplaced mesh needs this metadata. Keep the texture
-    // orientation separate from the geometric face used for native lighting.
-    static int lanternSurfaceTag(int material, Direction projection) {
+    // Shared meshes carry the chart orientation separately from the native
+    // lighting face. Exterior stone also carries its visibility through clipping.
+    static int lanternSurfaceTag(int material, Direction projection, boolean exterior) {
         if (material < 0 || material > 255) throw new IllegalArgumentException("Invalid lantern material");
-        return LANTERN_SURFACE_SIGNATURE | projection.getId() << 8 | material;
+        return LANTERN_SURFACE_SIGNATURE | (exterior ? LANTERN_EXTERIOR : 0) | projection.getId() << 8 | material;
     }
 
     static Direction lanternProjection(int tag) {
         return Direction.byId((tag >> 8) & 7);
+    }
+
+    static boolean isLanternExterior(int tag) {
+        return (tag & (OBJ_TAG_SIGNATURE_MASK | LANTERN_EXTERIOR)) == (LANTERN_SURFACE_SIGNATURE | LANTERN_EXTERIOR);
     }
 
     static int markSampledBlockLightObjQuad(int tag) {

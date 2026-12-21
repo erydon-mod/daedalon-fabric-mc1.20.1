@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.LightType;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,7 @@ import java.util.function.ToIntBiFunction;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class DecorSurfaceLightingTest {
@@ -113,6 +115,80 @@ final class DecorSurfaceLightingTest {
             assertArrayEquals(new int[]{owner, LightmapTextureManager.pack(preserve ? 13 : 14, 11),
                     LightmapTextureManager.pack(preserve ? 12 : 14, 11),
                     LightmapTextureManager.pack(preserve ? 12 : 14, 11)}, light);
+        }
+    }
+
+    @Test
+    void litLanternKeepsSelfLightOffOnlyTheMarkedExteriorThroughNativeShading() {
+        int stone = ShaderTerrainNormalBridge.lanternSurfaceTag(3, Direction.UP, false);
+        int outside = ShaderTerrainNormalBridge.lanternSurfaceTag(3, Direction.UP, true);
+        for (int level : new int[]{10, 15}) {
+            var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.SKY ? 6
+                    : level - pos.getManhattanDistance(ORIGIN), ORIGIN, level);
+            int[] light = new int[4];
+            var shell = quad(light, false, outside, new float[]{0, .25f, -.75f, 1.25f});
+            assertTrue(lighting.transform(shell));
+            assertTrue(ShaderTerrainNormalBridge.preservesBlockLight(shell.tag()));
+            assertEquals(3, ShaderTerrainNormalBridge.decodeObjMaterialTag(shell.tag()));
+            for (int value : light) {
+                assertEquals(LightmapTextureManager.pack(0, 6), value);
+                assertEquals(LightmapTextureManager.pack(0, 11),
+                        afterNativeShade(shell.tag(), value, LightmapTextureManager.pack(level, 11)));
+            }
+            for (int tag : new int[]{stone, ShaderTerrainNormalBridge.encodeGlazingObjTag(1)}) {
+                int[] inner = new int[4];
+                var face = quad(inner, false, tag);
+                assertTrue(lighting.transform(face));
+                assertEquals(tag, face.tag());
+                assertEquals(LightmapTextureManager.pack(level, 6), inner[2]);
+            }
+        }
+    }
+
+    @Test
+    void lanternReconstructsNearbyTorchFalloffAndReusesBoundedSamples() {
+        int tag = ShaderTerrainNormalBridge.lanternSurfaceTag(3, Direction.SOUTH, true);
+        BlockPos torch = ORIGIN.east(2);
+        for (int level : new int[]{10, 15}) {
+            Set<LightQuery> queries = new HashSet<>();
+            var lighting = new DecorSurfaceLighting((type, pos) -> {
+                assertTrue(queries.add(new LightQuery(type, pos.toImmutable())));
+                return type == LightType.SKY ? 6 : Math.max(level - pos.getManhattanDistance(ORIGIN),
+                        14 - pos.getManhattanDistance(torch));
+            }, ORIGIN, level);
+            for (int pass = 0; pass < 2; pass++) {
+                int[] light = new int[4];
+                assertTrue(lighting.transform(quad(light, false, tag, new float[]{.5f, .5f, .25f, .5f})));
+                assertArrayEquals(new int[]{LightmapTextureManager.pack(10, 6), LightmapTextureManager.pack(11, 6),
+                        LightmapTextureManager.pack(12, 6) - 4, LightmapTextureManager.pack(13, 6)}, light);
+            }
+            assertEquals(2 * 5 * 5 * 5, queries.size());
+        }
+    }
+
+    @Test
+    void adjacentTorchTiedWithBrightLanternStopsAtDarkBarrier() {
+        var field = new LanternExteriorLight(
+                (x, y, z) -> x == 1 ? 0 : 15 - Math.abs(x) - Math.abs(y) - Math.abs(z),
+                (x, y, z) -> x == -1 && y == 0 && z == 0 ? 14 : 0);
+        field.rebuild(15);
+        assertEquals(14, field.sample(-1, 0, 0));
+        assertEquals(13, field.sample(0, 0, 0));
+        assertEquals(0, field.sample(1, 0, 0));
+        assertEquals(0, field.sample(2, 0, 0));
+    }
+
+    @Test
+    void lanternLeavesExternalOnlyPreviewLightingAlone() {
+        for (int level : new int[]{0, 10, 15}) {
+            var lighting = new DecorSurfaceLighting(gradientView(new HashSet<>()), ORIGIN, level);
+            int tag = ShaderTerrainNormalBridge.lanternSurfaceTag(3, Direction.EAST, true);
+            int[] light = new int[4];
+            var face = quad(light, false, tag);
+            assertTrue(lighting.transform(face));
+            assertFalse(ShaderTerrainNormalBridge.preservesBlockLight(face.tag()));
+            assertArrayEquals(new int[]{LightmapTextureManager.pack(2, 7), LightmapTextureManager.pack(4, 7),
+                    LightmapTextureManager.pack(6, 7), LightmapTextureManager.pack(8, 7)}, light);
         }
     }
 

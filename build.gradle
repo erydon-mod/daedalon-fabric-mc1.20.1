@@ -247,6 +247,10 @@ def collectionPackProbe = registerClientProbe('verifyCollectionPackProfiles',
 def blockParticleProbe = registerClientProbe('verifyBlockParticles',
         'Checks mining hits and break particles in the transformed ParticleManager without opening Minecraft.',
         'block-particles', 'daedalon_block_particle_probe', 'com.oliver.daedalon.client.particle.BlockBreakParticlesLaunchProbe')
+registerClientProbe('verifyLanternSurfaces',
+        'Checks packaged lantern surfaces through Fabric mesh emission without opening Minecraft.',
+        'lantern-surfaces', 'daedalon_lantern_surface_probe',
+        'com.oliver.daedalon.client.model.obj.LanternSurfaceLaunchProbe')
 tasks.named('check') { dependsOn collectionPackProbe, blockParticleProbe }
 
 tasks.withType(Test).configureEach {

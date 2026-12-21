@@ -1,5 +1,6 @@
 package com.oliver.daedalon.client.model.obj;
 
+import com.oliver.daedalon.block.LanternBlock;
 import com.oliver.daedalon.block.MonopterosBlock;
 import com.oliver.daedalon.client.model.obj.MonopterosSurfaceLighting.Side;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
@@ -33,6 +34,9 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     private BlockRenderView world;
     private MonopterosBlock.Diameter dome;
     private boolean preserveBlockLight;
+    private int lanternLevel;
+    private LanternExteriorLight exterior;
+    private boolean exteriorReady;
     private ToIntBiFunction<LightType, BlockPos> readLight;
     private int originX, originY, originZ;
     private int stamp;
@@ -45,7 +49,12 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
 
     DecorSurfaceLighting(ToIntBiFunction<LightType, BlockPos> readLight, BlockPos origin, boolean preserveBlockLight) {
         this.readLight = readLight;
-        start(origin, preserveBlockLight);
+        start(origin, preserveBlockLight, 0);
+    }
+
+    DecorSurfaceLighting(ToIntBiFunction<LightType, BlockPos> readLight, BlockPos origin, int lanternLevel) {
+        this.readLight = readLight;
+        start(origin, false, lanternLevel);
     }
 
     public static DecorSurfaceLighting acquire(BlockRenderView world, BlockPos pos) {
@@ -66,7 +75,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         var state = world.getBlockState(pos);
         lighting.world = world;
         lighting.dome = state.getBlock() instanceof MonopterosBlock ? state.get(MonopterosBlock.DIAMETER) : null;
-        lighting.start(pos, preserveBlockLight);
+        lighting.start(pos, preserveBlockLight, state.getBlock() instanceof LanternBlock ? LanternBlock.lightLevel(state) : 0);
         return lighting;
     }
 
@@ -85,8 +94,10 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         }
     }
 
-    private void start(BlockPos origin, boolean preserveBlockLight) {
+    private void start(BlockPos origin, boolean preserveBlockLight, int lanternLevel) {
         this.preserveBlockLight = preserveBlockLight;
+        this.lanternLevel = lanternLevel;
+        exteriorReady = false;
         originX = origin.getX();
         originY = origin.getY();
         originZ = origin.getZ();
@@ -102,13 +113,16 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         world = null;
         dome = null;
         preserveBlockLight = false;
+        lanternLevel = 0;
     }
 
     @Override
     public boolean transform(MutableQuadView quad) {
         if (quad.material().emissive()) return true;
+        var outside = lanternLevel > 0 && ShaderTerrainNormalBridge.isLanternExterior(quad.tag())
+                ? lanternExterior() : null;
         Side side = Side.ALL;
-        if ((dome != null || preserveBlockLight) && ShaderTerrainNormalBridge.isObjQuad(quad.tag())) {
+        if ((outside != null || dome != null || preserveBlockLight) && ShaderTerrainNormalBridge.isObjQuad(quad.tag())) {
             if (dome != null) side = MonopterosSurfaceLighting.surface(dome, quad);
             quad.tag(ShaderTerrainNormalBridge.markSampledBlockLightObjQuad(quad.tag()));
         }
@@ -118,7 +132,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
             float x = quad.x(vertex), y = quad.y(vertex), z = quad.z(vertex);
             // Fabric stores triangles with the final vertex repeated.
             if (x != lastX || y != lastY || z != lastZ) {
-                local = side == Side.ALL ? lightAt(x, y, z) : domeLightAt(dome, side, x, y, z);
+                local = side == Side.ALL ? lightAt(null, side, x, y, z, outside) : domeLightAt(dome, side, x, y, z);
                 lastX = x;
                 lastY = y;
                 lastZ = z;
@@ -126,6 +140,25 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
             quad.lightmap(vertex, brighter(quad.lightmap(vertex), local));
         }
         return true;
+    }
+
+    private LanternExteriorLight lanternExterior() {
+        if (!exteriorReady) {
+            // Previews and incomplete light snapshots may not include this source at all.
+            if ((sample(0, 0, 0) & 15) < lanternLevel) {
+                lanternLevel = 0;
+                return null;
+            }
+            if (exterior == null) exterior = new LanternExteriorLight(this::sample, this::neighbourEmission);
+            exterior.rebuild(lanternLevel);
+            exteriorReady = true;
+        }
+        return exterior;
+    }
+
+    private int neighbourEmission(int x, int y, int z) {
+        if (world == null) return 0;
+        return world.getBlockState(cursor.set(originX + x, originY + y, originZ + z)).getLuminance();
     }
 
     void emitRaisedBase(Mesh base, RenderContext context) {
@@ -210,16 +243,16 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     }
 
     public int lightAt(float x, float y, float z) {
-        return lightAt(null, Side.ALL, x, y, z);
+        return lightAt(null, Side.ALL, x, y, z, null);
     }
 
     int domeLightAt(MonopterosBlock.Diameter diameter, Side side, float x, float y, float z) {
-        int light = lightAt(diameter, side, x, y, z);
+        int light = lightAt(diameter, side, x, y, z, null);
         if ((light & NO_BLOCK_SAMPLE) == 0) return light;
         // A few underside vertices in the steepest part of the dome have no
         // interior corner in their immediate lattice. Sample towards the cavity.
         int inside = side == Side.INSIDE
-                ? lightAt(diameter, side, stepToCentre(x), y - 1, stepToCentre(z)) : 0;
+                ? lightAt(diameter, side, stepToCentre(x), y - 1, stepToCentre(z), null) : 0;
         return (light & 0xFFFF0000) | (inside & 0xFF);
     }
 
@@ -227,7 +260,8 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         return value < .5f ? Math.min(.5f, value + 1) : Math.max(.5f, value - 1);
     }
 
-    private int lightAt(MonopterosBlock.Diameter diameter, Side side, float x, float y, float z) {
+    private int lightAt(MonopterosBlock.Diameter diameter, Side side, float x, float y, float z,
+                        LanternExteriorLight outside) {
         // Light values are located at block centers. Interpolate each channel separately.
         x -= .5F;
         y -= .5F;
@@ -244,7 +278,8 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
                 for (int dz = 0; dz <= 1; dz++) {
                     float weight = xyWeight * (dz == 0 ? 1 - fz : fz);
                     if (weight == 0) continue;
-                    int light = sample(cellX + dx, cellY + dy, cellZ + dz);
+                    int light = outside == null ? sample(cellX + dx, cellY + dy, cellZ + dz)
+                            : outside.sample(cellX + dx, cellY + dy, cellZ + dz);
                     if (side == Side.ALL || (side == Side.INSIDE) == MonopterosSurfaceLighting.insideSample(
                             diameter, cellX + dx, cellY + dy, cellZ + dz)) {
                         block += (light & 15) * weight;

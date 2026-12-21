@@ -63,7 +63,7 @@ final class LanternSurfaceProjectionTest {
                         continue;
                     }
                     assertNotNull(chart);
-                    var tag = ShaderTerrainNormalBridge.lanternSurfaceTag(3, chart.face());
+                    var tag = ShaderTerrainNormalBridge.lanternSurfaceTag(3, chart.face(), false);
                     assertEquals(chart.face(), ShaderTerrainNormalBridge.lanternProjection(tag));
                     assertEquals(3, ShaderTerrainNormalBridge.decodeObjMaterialTag(tag));
                     groups.add(model + "/" + face.objectName());
