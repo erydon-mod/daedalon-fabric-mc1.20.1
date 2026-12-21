@@ -10,11 +10,16 @@ Daedalon uses native 16x textures. The unified ERYDON Collection 32x and
 Daedalon does not require or bundle Continuity: its detailed OBJ models already
 use a built-in world-aligned repeat-phase renderer.
 
-**Changed in 1.1.1**
+**Changed in 1.1.2**
 
-Mod Menu now shows the full ERYDON Daedalon logo. Open the settings to see
-the animated plaque. If there is too little room or the artwork is missing,
-the header shows the mod name as text.
+Seated and hanging lanterns now shield their outer stone from their own
+flame. Texture alignment has improved across all three lantern styles,
+sculptures, Glaux, architectural carving, urns, finials and Pege.
+
+The 23 updated statues and 13 busts use 41% fewer triangles. Fifteen
+statues now rest directly on the supporting surface. Existing placements
+will sit lower by the height of the removed base. Separate plinth blocks
+are unchanged. Phaeton's wheel has also been removed.
 
 ## Install
 
