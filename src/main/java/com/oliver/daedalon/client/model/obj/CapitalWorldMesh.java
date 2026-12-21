@@ -61,7 +61,8 @@ final class CapitalWorldMesh {
 
     private Variant variant(CapitalOrientation orientation, CapitalBlock.Size size, CapitalTransition support, float fitScale) {
         if (!Float.isFinite(fitScale) || fitScale <= 0) throw new IllegalArgumentException("Invalid capital fit scale");
-        int index = (support.ordinal() * SIZES + size.ordinal()) * ORIENTATIONS + orientation.ordinal();
+        // A rotated collar changes the shaft join, not the carving with the same pose.
+        int index = (support.straightProfile().ordinal() * SIZES + size.ordinal()) * ORIENTATIONS + orientation.ordinal();
         Variant value = variants.get(index);
         if (value != null) return checkedFit(value, fitScale);
         synchronized (variants) {

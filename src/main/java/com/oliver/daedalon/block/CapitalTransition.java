@@ -13,7 +13,9 @@ public enum CapitalTransition implements StringIdentifiable {
     PILASTER_NORTH("pilaster_north", 0.0, Direction.NORTH),
     PILASTER_EAST("pilaster_east", 0.0, Direction.EAST),
     PILASTER_SOUTH("pilaster_south", 0.0, Direction.SOUTH),
-    PILASTER_WEST("pilaster_west", 0.0, Direction.WEST);
+    PILASTER_WEST("pilaster_west", 0.0, Direction.WEST),
+    SQUARE_SHAFT_DIAGONAL("square_shaft_diagonal", 11.0 / 16.0),
+    GOTHIC_SHAFT_DIAGONAL("gothic_shaft_diagonal", 11.8496003069 / 16.0);
 
     public static final double HEIGHT = 2.0 / 16.0;
     public static final double JOIN_DIAMETER = 11.5 / 16.0;
@@ -33,6 +35,34 @@ public enum CapitalTransition implements StringIdentifiable {
     }
 
     public boolean isPilaster() { return facing != null; }
+
+    /** Only the collar follows the shaft outline. The carving keeps its own orientation. */
+    public CapitalTransition straightProfile() {
+        return switch (this) {
+            case SQUARE_SHAFT_DIAGONAL -> SQUARE_SHAFT;
+            case GOTHIC_SHAFT_DIAGONAL -> GOTHIC_SHAFT;
+            default -> this;
+        };
+    }
+
+    CapitalTransition turnedShaft() {
+        return switch (this) {
+            case SQUARE_SHAFT -> SQUARE_SHAFT_DIAGONAL;
+            case GOTHIC_SHAFT -> GOTHIC_SHAFT_DIAGONAL;
+            default -> this;
+        };
+    }
+
+    /** Align on a shaft turn, never on a repeated support refresh or a carving edit. */
+    CapitalOrientation fitOrientation(CapitalTransition previous, CapitalOrientation carving) {
+        if (isDiagonalShaft() == previous.isDiagonalShaft()) return carving;
+        if (!isDiagonalShaft() && this != SQUARE_SHAFT && this != GOTHIC_SHAFT) return carving;
+        return carving.withinQuadrant(isDiagonalShaft());
+    }
+
+    private boolean isDiagonalShaft() {
+        return this == SQUARE_SHAFT_DIAGONAL || this == GOTHIC_SHAFT_DIAGONAL;
+    }
 
     /** World direction of the outward curve, or null for a full capital. */
     public Direction pilasterFacing() { return facing; }

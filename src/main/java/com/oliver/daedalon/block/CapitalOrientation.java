@@ -34,4 +34,8 @@ public enum CapitalOrientation implements StringIdentifiable {
     public CapitalOrientation turn(int degrees, boolean ionic) {
         return TURNS[Math.floorMod(this.degrees + degrees, ionic ? 360 : 90) / 45];
     }
+
+    CapitalOrientation withinQuadrant(boolean diagonal) {
+        return TURNS[2 * (degrees / 90) + (diagonal ? 1 : 0)];
+    }
 }

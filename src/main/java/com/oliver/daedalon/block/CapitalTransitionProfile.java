@@ -35,8 +35,9 @@ public final class CapitalTransitionProfile {
         return switch (transition) {
             case SQUARE -> SQUARE_HEAD;
             case GOTHIC -> GOTHIC_HEAD;
-            case SQUARE_SHAFT, GOTHIC_SHAFT -> Shafts.PROFILES.get(transition.asString()
-                    + (size == CapitalBlock.Size.DOUBLE ? "_double" : ""));
+            case SQUARE_SHAFT, GOTHIC_SHAFT, SQUARE_SHAFT_DIAGONAL, GOTHIC_SHAFT_DIAGONAL ->
+                    Shafts.PROFILES.get(size == CapitalBlock.Size.DOUBLE
+                            ? transition.straightProfile().asString() + "_double" : transition.asString());
             case PILASTER_NORTH, PILASTER_EAST, PILASTER_SOUTH, PILASTER_WEST ->
                     throw new IllegalArgumentException("A mounted neck is not a radial loft");
             case NONE -> throw new IllegalArgumentException("An unfitted capital has no collar profile");
@@ -68,6 +69,20 @@ public final class CapitalTransitionProfile {
         return new CapitalTransitionProfile(points, angles, triangles);
     }
 
+    /** Rotate both rims as a unit, preserving the flute triangulation and winding. */
+    private CapitalTransitionProfile diagonal() {
+        double[][] rotated = new double[points.length][2];
+        double[] turns = new double[points.length];
+        double c = Math.sqrt(.5);
+        for (int i = 0; i < points.length; i++) {
+            double x = points[i][0] - .5, z = points[i][1] - .5;
+            rotated[i][0] = .5 + (x - z) * c;
+            rotated[i][1] = .5 + (x + z) * c;
+            turns[i] = angles[i] + Math.PI / 4;
+        }
+        return new CapitalTransitionProfile(rotated, turns, triangles);
+    }
+
     private static final class Shafts {
         private static final Map<String, CapitalTransitionProfile> PROFILES = load();
 
@@ -94,6 +109,8 @@ public final class CapitalTransitionProfile {
                         triangles[i][v] = faces.get(i).getAsJsonArray().get(v).getAsInt();
                     result.put(name, new CapitalTransitionProfile(points, angles, triangles));
                 }
+                result.put("square_shaft_diagonal", result.get("square_shaft").diagonal());
+                result.put("gothic_shaft_diagonal", result.get("gothic_shaft").diagonal());
                 return Map.copyOf(result);
             } catch (java.io.IOException exception) {
                 throw new IllegalStateException("Cannot read capital shaft profiles", exception);

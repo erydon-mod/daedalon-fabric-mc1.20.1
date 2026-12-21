@@ -441,6 +441,54 @@ public final class CapitalGameTests {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
+    public void fittedIonicFollowsOnlyWholeShaftTurns(TestContext context) {
+        if (!hasRealErydon(context)) { context.complete(); return; }
+        var capability = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("erydon")
+                .orElseThrow().getMetadata().getCustomValue("erydon:whole_column_rotation");
+        boolean turns = capability != null && capability.getType() == net.fabricmc.loader.api.metadata.CustomValue.CvType.BOOLEAN
+                && capability.getAsBoolean();
+        var world = context.getWorld();
+        BlockPos anchor = context.getAbsolutePos(new BlockPos(3, 4, 3));
+        var capital = (CapitalBlock) Registries.BLOCK.get(new net.minecraft.util.Identifier("daedalon", "aganite_greek_ionic_capital"));
+        var ready = capital.getDefaultState().with(CapitalBlock.IONIC_ORIENTATION, CapitalOrientation.STRAIGHT_180);
+        var player = new WarningPlayer(world.getServer(), world);
+        player.sneaking = true;
+        for (String form : java.util.List.of("square", "gothic")) {
+            Block column = Registries.BLOCK.get(new net.minecraft.util.Identifier("erydon", "aganite_column_" + form));
+            var straight = form.equals("square") ? CapitalTransition.SQUARE_SHAFT : CapitalTransition.GOTHIC_SHAFT;
+            var diagonal = form.equals("square") ? CapitalTransition.SQUARE_SHAFT_DIAGONAL : CapitalTransition.GOTHIC_SHAFT_DIAGONAL;
+            var shaft = withNamed(column.getDefaultState(), "capital", "none");
+            world.setBlockState(anchor.down(2), shaft, Block.NOTIFY_ALL);
+            world.setBlockState(anchor.down(), shaft, Block.NOTIFY_ALL);
+            var bareTop = world.getBlockState(anchor.down());
+            for (String flag : java.util.List.of("capital_orientation", "base_orientation")) {
+                var legacy = withNamed(bareTop, flag, "diagonal");
+                var fitted = com.oliver.daedalon.block.CapitalSupportPlacement.fitted(ready,
+                        new SingleSupportView(world, anchor.down(), legacy), anchor);
+                context.assertTrue(fitted.get(CapitalBlock.SUPPORT) == (turns ? diagonal : straight)
+                                && capital.orientation(fitted) == (turns ? CapitalOrientation.DIAGONAL_225 : CapitalOrientation.STRAIGHT_180),
+                        "A single saved end flag must follow the installed ERYDON shaft behaviour");
+            }
+            world.setBlockState(anchor, ready, Block.NOTIFY_ALL);
+            clickColumn(column, world, anchor.down(), player);
+            var turned = world.getBlockState(anchor);
+            context.assertTrue(turned.get(CapitalBlock.SUPPORT) == (turns ? diagonal : straight)
+                            && capital.orientation(turned) == (turns ? CapitalOrientation.DIAGONAL_225 : CapitalOrientation.STRAIGHT_180),
+                    "Shaft and collar must turn together without losing the Ionic quadrant");
+            world.removeBlock(anchor, false);
+            world.setBlockState(anchor, ready, Block.NOTIFY_ALL);
+            context.assertTrue(world.getBlockState(anchor) == turned, "Fitting after the turn must give the same join");
+            clickColumn(column, world, anchor.down(), player);
+            context.assertTrue(world.getBlockState(anchor) == ready.with(CapitalBlock.SUPPORT, straight),
+                    "Turning back must restore the original carving and straight collar");
+            world.removeBlock(anchor, false);
+            world.removeBlock(anchor.down(), false);
+            world.removeBlock(anchor.down(2), false);
+        }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
     public void actualLargeErydonSupportsRequireFourMatchingProfilesNotOnlyTheSameBlock(TestContext context) {
         if (!hasRealErydon(context)) { context.complete(); return; }
         var world = context.getWorld();

@@ -30,6 +30,7 @@ final class CapitalTransitionSharedEdgeTest {
         for (var support : CapitalTransition.values()) {
             if (support == CapitalTransition.NONE || support.isPilaster()) continue;
             for (var size : CapitalBlock.Size.values()) {
+                if (size == CapitalBlock.Size.DOUBLE && support != support.straightProfile()) continue;
                 int width = size == CapitalBlock.Size.DOUBLE ? 2 : 1;
                 var rings = CapitalTransitionMesh.rings(support, size);
                 for (int i = 0; i < rings[0].length; i++) {
@@ -97,6 +98,7 @@ final class CapitalTransitionSharedEdgeTest {
         for (var support : CapitalTransition.values()) {
             if (support == CapitalTransition.NONE || support.isPilaster()) continue;
             for (var size : CapitalBlock.Size.values()) {
+                if (size == CapitalBlock.Size.DOUBLE && support != support.straightProfile()) continue;
                 double centre = size == CapitalBlock.Size.DOUBLE ? 1 : 0.5;
                 var rim = CapitalTransitionMesh.rings(support, size)[2];
                 for (var point : rim) {
@@ -119,7 +121,8 @@ final class CapitalTransitionSharedEdgeTest {
                 }
             }
         }
-        assertEquals(2856, checked, "Compare all approved rim points, both sizes and every world repeat phase");
+        assertEquals(2856 + 7 * (100 + 56), checked,
+                "Original fits plus the two turned standard shaft outlines at seven world positions");
         assertEquals(new HashSet<>(CapitalProjection.SIDES), planes, "Exercise all four directional projection patches");
     }
 

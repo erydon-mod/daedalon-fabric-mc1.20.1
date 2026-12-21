@@ -60,7 +60,7 @@ final class CapitalTransitionMesh {
         return java.util.Arrays.stream(builders).map(net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder::build).toArray(Mesh[]::new);
     }
 
-    /** Keep the square world-aligned while the capital carving turns independently above it. */
+    /** The collar follows the shaft, even when the player turns the carving independently. */
     static double[][][] rings(CapitalTransition transition, CapitalBlock.Size size) {
         return transition.rings(size);
     }
