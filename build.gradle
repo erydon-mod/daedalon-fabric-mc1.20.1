@@ -325,6 +325,8 @@ tasks.withType(Jar).configureEach {
 }
 
 tasks.register('verifyDaedalonAssets', Exec) {
+    inputs.file(optimizedMeshTool)
+    inputs.dir(optimizedMeshDirectory)
     group = 'verification'
     description = 'Runs Daedalon OBJ, generated-resource, texture, state, and shape safety tests.'
     workingDir projectDir

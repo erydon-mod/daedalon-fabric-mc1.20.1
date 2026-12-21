@@ -155,9 +155,11 @@ public final class DecorCollisionCompiler {
         if (isSculpture(name)) {
             Grid sourceGrid = rasterize(name, points, triangles, limits, resolution);
             boolean separateSupports = SculptureSupportCollision.appliesTo(name);
-            BitSet protectedAir = angle == 0 ? diagonalOverhang(points.values(), limits, sourceGrid) : new BitSet();
+            BitSet overhang = angle == 0 ? diagonalOverhang(points.values(), limits, sourceGrid) : new BitSet();
+            BitSet protectedAir = overhang;
             if (separateSupports) {
-                protectedAir.or(SculptureSupportCollision.protectedSpace(name, angle, sourceGrid.size, sourceGrid.solid, limits));
+                protectedAir = SculptureSupportCollision.protectedSpace(name, angle, sourceGrid.size, sourceGrid.solid, limits);
+                protectedAir.or(overhang);
             }
             var partitions = separateSupports
                     ? SculptureSupportCollision.partitions(name, sourceGrid.size, sourceGrid.solid, limits)
@@ -165,7 +167,7 @@ public final class DecorCollisionCompiler {
             java.util.function.Predicate<BitSet> preserves = separateSupports
                     ? SculptureSupportCollision.validator(name, angle, sourceGrid.size, sourceGrid.solid, limits)
                     : cells -> true;
-            BitSet compact = SculptureCollision.compact(sourceGrid.size, partitions, protectedAir, budget, preserves);
+            BitSet compact = SculptureCollision.compact(sourceGrid.size, partitions, protectedAir, overhang, budget, preserves);
             if (compact == null) throw new IOException("Could not retain sculpture clearances for " + name + "/" + angle);
             grid = new Grid(sourceGrid.size, compact);
         } else if (budget == 1) {

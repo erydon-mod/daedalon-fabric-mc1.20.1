@@ -13,7 +13,7 @@ TEST_ROOT = REPO_ROOT / "tools/tests"
 sys.path.insert(0, str(TEST_ROOT))
 sys.path.insert(0, str(REPO_ROOT))
 
-from tools.apply_optimized_meshes import optimized_meshes  # noqa: E402
+from tools.apply_optimized_meshes import optimized_meshes, sculpture_meshes  # noqa: E402
 
 from daedalon_test_support import (  # noqa: E402
     GENERATOR,
@@ -399,6 +399,12 @@ def audit(
                 )
 
         optimized = optimized_meshes()
+        for stem, (_, definition) in sculpture_meshes().items():
+            require(json.loads(archive.read(f"assets/daedalon/models/mesh/{stem}.json")) == definition,
+                    f"{stem} sculpture placement differs from collision inputs")
+        collision = "data/daedalon/geometry/decor_collision.bin.gz"
+        require(archive.read(collision) == (REPO_ROOT / "src/main/resources" / collision).read_bytes(),
+                "JAR does not contain the verified collision grids")
         require(set(optimized) <= {record['obj'] for record in all_meshes.values()},
                 "Optimized render mesh is not part of the catalogue")
         for family, expected in all_meshes.items():

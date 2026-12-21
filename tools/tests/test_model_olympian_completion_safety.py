@@ -255,10 +255,8 @@ class OlympianCompletionSafetyTests(unittest.TestCase):
                 for expected_value, actual_value in zip(support, measured_support):
                     self.assertAlmostEqual(expected_value, actual_value, delta=1e-7)
                 self.assertAlmostEqual(evidence["fitted_three_block_height"], max(point[1] for point in fitted), delta=1e-8)
-                from decor_collision_data import grids
-                grid = grids()[stem if stem.startswith('bust_') else stem + '_statue', 0]
-                for x, y, z in fitted:
-                    self.assertTrue(grid.contains((x-.5, y, z-.5)), (stem, x, y, z))
+                # These are the pre-cut source measurements. test_decor_collision
+                # checks both grids against every vertex of the shipped figures.
 
     def test_portable_provenance_locks_source_counts_and_current_runtime_coordinates(self) -> None:
         self.assertIn("Oliver-authored Meshy creations", self.evidence["provenance"])

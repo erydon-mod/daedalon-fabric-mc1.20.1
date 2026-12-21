@@ -9,7 +9,8 @@ import java.util.function.Predicate;
 final class SculptureCollision {
     private SculptureCollision() {}
 
-    static BitSet compact(int[] size, List<BitSet> partitions, BitSet protectedAir, int budget, Predicate<BitSet> preserves) {
+    static BitSet compact(int[] size, List<BitSet> partitions, BitSet protectedAir, BitSet overhang,
+                          int budget, Predicate<BitSet> preserves) {
         var air = protectedAir.isEmpty() ? null : new Volume(size, protectedAir);
         var whole = new Box(new int[3], size.clone());
         var leaves = new ArrayList<Box>();
@@ -38,6 +39,9 @@ final class SculptureCollision {
         for (int i = candidates.size() - 1; i >= 0; i--) {
             BitSet candidate = new BitSet(size[0] * size[1] * size[2]);
             for (Box leaf : candidates.get(i)) leaf.paint(candidate, size);
+            // A box corner can exceed the diagonal envelope even after the best split.
+            // Trim only empty cells, then check the actual merged box count in every rotation.
+            candidate.andNot(overhang);
             if (preserves.test(candidate) && DecorCollisionCompiler.withinBoxBudget(size, candidate, budget)) {
                 return candidate;
             }

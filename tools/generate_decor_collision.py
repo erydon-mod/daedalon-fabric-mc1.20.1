@@ -1,10 +1,16 @@
 """Compile the placed OBJ definitions into material-independent, server-side hit shapes."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+if __package__:
+    from .apply_optimized_meshes import sculpture_meshes
+else:
+    from apply_optimized_meshes import sculpture_meshes
 
 ROOT = Path(__file__).resolve().parents[1]
 MESH = ROOT / 'src/main/resources/assets/daedalon/models/mesh'
@@ -12,18 +18,26 @@ OUTPUT = ROOT / 'src/main/resources/data/daedalon/geometry/decor_collision.bin.g
 
 
 def definitions():
+    # Both the compiler and the independent ray audit read this same manifest.
+    # A removed pedestal must disappear from picking and movement as well as rendering.
+    sculptures = sculpture_meshes()
     for file in sorted(MESH.glob('*.json')):
         name = file.stem
         if name.endswith('_item') or name.startswith('monopteros_') or name == 'olympian_god_medallion':
             continue
         if name in ('glaux_head_mid', 'glaux_head_far'):
             continue
-        model = json.loads(file.read_text())
+        if name in sculptures:
+            path, model = sculptures[name]
+            obj = os.path.relpath(path, MESH)
+        else:
+            model = json.loads(file.read_text())
+            obj = Path(model['obj']).name
         if name == 'glaux_head_near':
             # The head renderer supplies this pivot in owner coordinates; the collision belongs to the upper cell.
             x, y, z = json.loads((MESH.parents[1] / 'glaux/rig.json').read_text())['pivot']
             model['translate'] = [x + .5, y - 1, z + .5]
-        args = [name, Path(model['obj']).name, str(model.get('fit_to_block', True)).lower(),
+        args = [name, obj, str(model.get('fit_to_block', True)).lower(),
                 *map(str, model.get('scale', [1] * 3)), *map(str, model.get('translate', [0] * 3))]
         yield '\t'.join(args)
 
