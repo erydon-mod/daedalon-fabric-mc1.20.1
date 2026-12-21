@@ -32,6 +32,7 @@ final class LanternSurfaceEmitter {
     void emit(Mesh mesh, LanternMeshTransform pose, Vec3d offset, BlockPos origin, RenderContext context, int outputTag) {
         QuadEmitter target = context.getEmitter();
         double[] s = new double[4], t = new double[4];
+        double cx = pose.x(.5F, .5F) + offset.x, cy = pose.y(.5F) + offset.y, cz = pose.z(.5F, .5F) + offset.z;
         mesh.forEach(source -> {
             target.copyFrom(source);
             pose.transform(target);
@@ -45,12 +46,14 @@ final class LanternSurfaceEmitter {
                 return;
             }
             boolean repeat = tag >= 0 && tag < repeatMaterials.size() && repeatMaterials.get(tag);
-            Direction projection = projectionFace(target);
+            Direction projection = pose.rotateFace(ShaderTerrainNormalBridge.lanternProjection(source.tag()));
+            double centreS = LanternWorldUv.s(projection, origin, cx, cz);
+            double centreT = LanternWorldUv.t(projection, origin, cy, cz);
             double minS=Double.POSITIVE_INFINITY, maxS=Double.NEGATIVE_INFINITY;
             double minT=Double.POSITIVE_INFINITY, maxT=Double.NEGATIVE_INFINITY;
             for (int v=0; v<4; v++) {
-                s[v] = LanternWorldUv.s(projection, origin, target.x(v), target.z(v));
-                t[v] = LanternWorldUv.t(projection, origin, target.y(v), target.z(v));
+                s[v] = centreS + pose.surfaceS(projection, source.u(v), source.v(v));
+                t[v] = centreT + pose.surfaceT(projection, source.u(v), source.v(v));
                 minS=Math.min(minS,s[v]); maxS=Math.max(maxS,s[v]);
                 minT=Math.min(minT,t[v]); maxT=Math.max(maxT,t[v]);
             }
@@ -87,7 +90,8 @@ final class LanternSurfaceEmitter {
     private void finish(QuadEmitter target, boolean repeat, int outputTag) {
         if (repeat) FriezeAtlasRepeatGuard.protect(target);
         materialPass.transform(target);
-        if (outputTag>=0) target.tag(ShaderTerrainNormalBridge.encodeObjTag(outputTag));
+        int material = outputTag >= 0 ? outputTag : ShaderTerrainNormalBridge.decodeObjMaterialTag(target.tag());
+        target.tag(ShaderTerrainNormalBridge.encodeObjTag(material));
         target.emit();
     }
 
@@ -95,18 +99,4 @@ final class LanternSurfaceEmitter {
         return quad.x(a)==quad.x(b) && quad.y(a)==quad.y(b) && quad.z(a)==quad.z(b);
     }
 
-    static Direction projectionFace(QuadView quad) {
-        float ax=quad.x(1)-quad.x(0), ay=quad.y(1)-quad.y(0), az=quad.z(1)-quad.z(0);
-        float bx=quad.x(2)-quad.x(0), by=quad.y(2)-quad.y(0), bz=quad.z(2)-quad.z(0);
-        float nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
-        float horizontal=Math.max(Math.abs(nx),Math.abs(nz));
-        // Shallow roofs and undersides need X/Z mapping too. A wall projection
-        // collapses their short vertical span into stretched rows of pixels.
-        if (Math.abs(ny)>=horizontal-1e-5F*(Math.abs(ny)+horizontal))
-            return ny>=0?Direction.UP:Direction.DOWN;
-        // The plane normal, not a triangle's centroid, chooses its common basis.
-        if (Math.abs(nx)>=Math.abs(nz)-1e-5F*(Math.abs(nx)+Math.abs(nz)))
-            return nx>=0?Direction.EAST:Direction.WEST;
-        return nz>=0?Direction.SOUTH:Direction.NORTH;
-    }
 }

@@ -6,11 +6,23 @@
   "texture_sources_modified": false,
   "density": {
     "world_metres_per_texture_tile": 1,
-    "projection_stage": "After size, mount, facing and support offset",
+    "projection_stage": "Shared mesh bake, followed by placement scale, rotation and world phase including support offset",
     "coordinate_precision": "Double world S/T coordinates; float local mesh positions",
-    "axis_choice": "Dominant X/Y/Z component of the placed geometric triangle normal, with stable axis ties",
+    "axis_choice": "Rotate each connected surface patch onto its starting face's closest cardinal axis",
     "triangle_centroid_selects_axis": false,
     "smoothed_corner_normals_select_axis": false
+  },
+  "connected_surface_regression": {
+    "test": "LanternSurfaceProjectionTest",
+    "maximum_normal_deviation_degrees": 15,
+    "maximum_projection_stretch_bound": 1.035277,
+    "packaged_opaque_triangles": 229850,
+    "sizes_metres": [0.75, 1.25],
+    "horizontal_facings": 4,
+    "aligned_stone_edge_minimum_length_metres_at_large_size": 0.05,
+    "aligned_stone_edge_maximum_angle_degrees": 0.1,
+    "display_and_placed_surfaces_share_charts": true,
+    "authored_glass_and_flame_retained": true
   },
   "shallow_surface_regression": {
     "review_date": "2026-11-15",
@@ -149,6 +161,7 @@
     "other_families_projection_policy_modified": false
   },
   "implementation": {
+    "charts": "src/main/java/com/oliver/daedalon/client/model/obj/LanternUvCharts.java",
     "helper": "src/main/java/com/oliver/daedalon/client/model/obj/LanternWorldUv.java",
     "world_emitter": "src/main/java/com/oliver/daedalon/client/model/obj/LanternSurfaceEmitter.java",
     "focused_test": "src/test/java/com/oliver/daedalon/client/model/obj/LanternWorldUvTest.java",

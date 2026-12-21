@@ -1,24 +1,30 @@
 # Lantern surface textures
 
-Placed opaque lantern surfaces use one texture tile per world metre. Projection
-runs after the mount, size, facing and support offset have positioned the
-geometry. Stone courses therefore keep the same scale and world phase across
+Placed opaque lantern surfaces use one texture tile per world metre. The
+renderer places the texture after applying mount, size, facing and support
+offset. Stone courses therefore keep the same scale and world phase across
 the Georgian, Gothic and Byzantine bodies. Body frames, burners, half/full
 chains and ceiling canopies all use this path, including standalone chain cells.
 Clear panes and flame cards retain
 their complete authored sprite UVs at either physical size.
 
-`LanternSurfaceEmitter` handles placed surfaces; `LanternWorldUv` supplies the
-projection and clipping maths. The largest component of the placed triangle's
-geometric normal chooses its projection axis, with stable ties at rounded
-corners. Shallow roofs, undersides and mouldings use the top/bottom projection;
-steeper surfaces use a side projection. Smooth vertex normals and a triangle's
-centroid do not choose its texture axis.
+`LanternUvCharts` groups adjoining opaque triangles once when baking each
+shared OBJ. Starting from the largest faces, it fits one texture plane to
+each patch within 15 degrees of the starting normal. The plane follows
+the slope. All triangles in a patch use the same axes and origin, including
+the nearly 45-degree mouldings where the old projector could switch axes
+across a single diagonal. The lighting normals remain independent.
+
+Held items and icons use these same coordinates inside a single sprite.
+For placement, `LanternSurfaceEmitter` restores the physical span, turns the
+horizontal texture axes into world alignment and translates the patch to
+its world position. `LanternWorldUv` handles the repeat boundaries.
 
 ## World coordinates and density
 
 Let `X`, `Y` and `Z` be the final vertex coordinates in the world. The continuous
-texture coordinates match ERYDON's native 6×6 repeat mapping:
+texture coordinates for the six cardinal planes match ERYDON's native
+6×6 repeat mapping.
 
 | Projection face | S | T |
 | --- | --- | --- |
@@ -31,12 +37,13 @@ texture coordinates match ERYDON's native 6×6 repeat mapping:
 
 One unit of S or T is one world metre and one texture tile. The 0.75m Small body
 covers proportionately less of the pattern than the 1.25m Large body, with the
-same texture density. Rotating or moving the body does not rotate or restart the world pattern.
-Axis-aligned faces retain the resource pack's one-tile-per-metre scale exactly.
-On angled faces, the dominant-axis choice bounds projection stretch to about
-1.733 times the surface distance. The former rule forced wall projection onto
-every slope more than 0.81 degrees from horizontal, which severely stretched
-shallow undersides and roof mouldings.
+same texture density. Axis-aligned surfaces keep their original world phase.
+On sloping surfaces, rotating the patch onto its closest cardinal plane keeps
+the grain at its true scale along the starting face. Other triangles on that
+patch have at most 1/cos(15°), or about 1.0353×, projection stretch before
+atlas sampling. The previous per-triangle box projection reached 1.709× on
+Georgian stone, 1.730× on Gothic and 1.732× on Byzantine. Curved surfaces still
+need cuts between patches.
 
 ## Repeat sheets and atlas seams
 
@@ -105,7 +112,7 @@ three mounts and four horizontal facings. Native, Collection-pack and shader
 appearance still require separate in-game visual acceptance; source and unit
 checks do not provide that proof.
 
-`LanternSurfaceProjectionTest` additionally replays the shipped opaque body and
-suspension triangles through the production projector at both current sizes and
-four horizontal facings. It checks the selected normal component and actual
-world S/T area, including the shallow surfaces that exposed the former rule.
+`LanternSurfaceProjectionTest` replays both the reference and packaged
+meshes at the two body sizes and four horizontal facings. It checks sprite
+bounds, signed texture area, the stretch limit, world phase on cardinal planes
+and alignment across long, nearly coplanar stone edges.

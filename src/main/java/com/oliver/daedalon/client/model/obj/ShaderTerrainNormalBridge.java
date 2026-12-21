@@ -1,5 +1,6 @@
 package com.oliver.daedalon.client.model.obj;
 
+import net.minecraft.util.math.Direction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,6 +19,7 @@ public final class ShaderTerrainNormalBridge {
     private static final int GLAZING_OBJ_TAG_SIGNATURE = 0x0DB00000;
     private static final int FLAME_OBJ_TAG_SIGNATURE = 0x0DB10000;
     private static final int SAMPLED_BLOCK_LIGHT_OBJ_TAG_SIGNATURE = 0x0DB20000;
+    private static final int LANTERN_SURFACE_SIGNATURE = 0x0DB30000;
     private static final int OBJ_TAG_SIGNATURE_MASK = 0xFFFF0000;
     private static final int OBJ_MATERIAL_TAG_MASK = 0x0000FFFF;
     private static final Logger LOGGER = LoggerFactory.getLogger("Daedalon/ObjShaderNormals");
@@ -37,7 +39,18 @@ public final class ShaderTerrainNormalBridge {
     public static boolean isObjQuad(int tag) {
         int signature = tag & OBJ_TAG_SIGNATURE_MASK;
         return signature == OBJ_TAG_SIGNATURE || signature == GLAZING_OBJ_TAG_SIGNATURE || signature == FLAME_OBJ_TAG_SIGNATURE
-                || signature == SAMPLED_BLOCK_LIGHT_OBJ_TAG_SIGNATURE;
+                || signature == SAMPLED_BLOCK_LIGHT_OBJ_TAG_SIGNATURE || signature == LANTERN_SURFACE_SIGNATURE;
+    }
+
+    // Only the shared, unplaced mesh needs this metadata. Keep the texture
+    // orientation separate from the geometric face used for native lighting.
+    static int lanternSurfaceTag(int material, Direction projection) {
+        if (material < 0 || material > 255) throw new IllegalArgumentException("Invalid lantern material");
+        return LANTERN_SURFACE_SIGNATURE | projection.getId() << 8 | material;
+    }
+
+    static Direction lanternProjection(int tag) {
+        return Direction.byId((tag >> 8) & 7);
     }
 
     static int markSampledBlockLightObjQuad(int tag) {
@@ -81,7 +94,7 @@ public final class ShaderTerrainNormalBridge {
         if (!isObjQuad(tag)) {
             throw new IllegalArgumentException("Quad is not owned by Daedalon OBJ rendering: " + tag);
         }
-        return tag & OBJ_MATERIAL_TAG_MASK;
+        return (tag & OBJ_TAG_SIGNATURE_MASK) == LANTERN_SURFACE_SIGNATURE ? tag & 255 : tag & OBJ_MATERIAL_TAG_MASK;
     }
 
     public static void publish(Object vertexArray,
