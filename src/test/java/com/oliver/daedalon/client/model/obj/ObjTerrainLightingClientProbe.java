@@ -166,10 +166,11 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
                     case "getFluidState" -> ORIGIN.equals(args[0]) ? state.getFluidState() : Fluids.EMPTY.getDefaultState();
                     case "getLightLevel" -> {
                         BlockPos pos = (BlockPos) args[1];
-                        if (args[0] == LightType.BLOCK && state.getBlock() instanceof MonopterosBlock) {
-                            // Give each side a uniform but different light level, so any cross-shell blend is visible.
+                        if (state.getBlock() instanceof MonopterosBlock) {
+                            // A lit cavity under an exposed roof gives opposite contrasts in the two channels.
                             boolean inside = MonopterosSurfaceLighting.insideSample(state.get(MonopterosBlock.DIAMETER),
                                     pos.getX() - ORIGIN.getX(), pos.getY() - ORIGIN.getY(), pos.getZ() - ORIGIN.getZ());
+                            if (args[0] == LightType.SKY) yield inside ? 0 : 15;
                             yield inside ? 12 : 3;
                         }
                         yield args[0] == LightType.BLOCK
@@ -283,6 +284,7 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
     private static final class Capture {
         private Consumer<MutableQuadView> lightCheck;
         private final BlockState state;
+        private final DecorSurfaceLighting unfilteredDomeLight;
         private final Renderer renderer = Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer());
         private final ArrayDeque<RenderContext.QuadTransform> transforms = new ArrayDeque<>();
         private final QuadEmitter quad = renderer.meshBuilder().getEmitter();
@@ -301,6 +303,8 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
 
         Capture(BlockState state) {
             this.state = state;
+            unfilteredDomeLight = state.getBlock() instanceof MonopterosBlock
+                    ? new DecorSurfaceLighting(view(state, null)::getLightLevel, ORIGIN) : null;
         }
 
         private void flush() {
@@ -317,19 +321,25 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
                     emissiveFaces++;
                     return;
                 }
-                int domeBlock = -1;
-                if (state.getBlock() instanceof MonopterosBlock) {
+                var side = MonopterosSurfaceLighting.Side.ALL;
+                if (unfilteredDomeLight != null) {
                     require(ShaderTerrainNormalBridge.preservesBlockLight(quad.tag()), "Missing dome-light marker");
-                    var side = MonopterosSurfaceLighting.surface(state.get(MonopterosBlock.DIAMETER), quad);
+                    side = MonopterosSurfaceLighting.surface(state.get(MonopterosBlock.DIAMETER), quad);
                     if (side == MonopterosSurfaceLighting.Side.INSIDE) domeInside++;
                     else domeOutside++;
-                    domeBlock = side == MonopterosSurfaceLighting.Side.INSIDE ? 192 : 48;
                 }
                 for (int vertex = 0; vertex < 4; vertex++) {
                     float x = quad.x(vertex), y = quad.y(vertex), z = quad.z(vertex);
-                    // The usual interpolation is exact for linear fields. Dome block light is uniform on each side.
-                    int block = domeBlock >= 0 ? domeBlock : Math.round((6 + x + z) * 16);
-                    int sky = Math.round((3.5F + y) * 16);
+                    int block = switch (side) {
+                        case ALL -> Math.round((6 + x + z) * 16);
+                        case INSIDE -> 12 * 16;
+                        case OUTSIDE -> 3 * 16;
+                    };
+                    int sky = switch (side) {
+                        case ALL -> Math.round((3.5F + y) * 16);
+                        case INSIDE -> unfilteredDomeLight.lightAt(x, y, z) >>> 16;
+                        case OUTSIDE -> 15 * 16;
+                    };
                     int actual = quad.lightmap(vertex);
                     if (Math.abs((actual & 0xffff) - block) > 1 || Math.abs((actual >>> 16) - sky) > 1) {
                         throw new AssertionError("Wrong local lighting for " + state + " at " + x + "," + y + "," + z

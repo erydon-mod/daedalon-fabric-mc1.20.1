@@ -7,6 +7,8 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.LightType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
@@ -16,8 +18,31 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class MonopterosSurfaceLightingTest {
+    @ParameterizedTest
+    @CsvSource({
+            "FOUR,  1.616000, 1.228649, 1.563130",
+            "SIX,   2.808728, 1.502375, 1.642573",
+            "EIGHT, 2.732000, 2.047749, 2.626260"
+    })
+    void unlitDomeKeepsDaylightOnTheExposedCurve(Diameter diameter, float x, float y, float z) {
+        // Vertices just above the eave of each packaged mesh straddle the skylight barrier.
+        var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.BLOCK
+                || MonopterosSurfaceLighting.insideSample(diameter, pos.getX(), pos.getY(), pos.getZ()) ? 0 : 15,
+                BlockPos.ORIGIN);
+        assertEquals(LightmapTextureManager.pack(0, 15), lighting.domeLightAt(diameter, Side.OUTSIDE, x, y, z));
+    }
+
     @Test
-    void oppositeRoofFacesKeepTheirOwnBlockLightAndShareTheSkyGradient() {
+    void exteriorInterpolatesRealShadeAndUndersideKeepsItsSkyGradient() {
+        // At Y=2.5 the X=1 samples are inside, X=2 outside. Along Z the sky rises from 6 to 12.
+        var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.BLOCK ? 0
+                : pos.getX() == 1 ? 0 : 6 + 6 * pos.getZ(), BlockPos.ORIGIN);
+        assertEquals(168, lighting.domeLightAt(Diameter.SIX, Side.OUTSIDE, 2, 2.5f, 1.25f) >>> 16); // 10.5
+        assertEquals(84, lighting.domeLightAt(Diameter.SIX, Side.INSIDE, 2, 2.5f, 1.25f) >>> 16); // 5.25
+    }
+
+    @Test
+    void oppositeRoofFacesKeepTheirOwnBlockLightInUniformDaylight() {
         var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.SKY ? 8
                 : pos.getX() == 1 ? 12 : 3, BlockPos.ORIGIN);
 

@@ -268,7 +268,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         z -= .5F;
         int cellX = MathHelper.floor(x), cellY = MathHelper.floor(y), cellZ = MathHelper.floor(z);
         float fx = x - cellX, fy = y - cellY, fz = z - cellZ;
-        float block = 0, sky = 0, blockWeight = 0;
+        float block = 0, sky = 0, sideWeight = 0, exteriorSky = 0;
         for (int dx = 0; dx <= 1; dx++) {
             float xWeight = dx == 0 ? 1 - fx : fx;
             if (xWeight == 0) continue;
@@ -280,17 +280,22 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
                     if (weight == 0) continue;
                     int light = outside == null ? sample(cellX + dx, cellY + dy, cellZ + dz)
                             : outside.sample(cellX + dx, cellY + dy, cellZ + dz);
+                    float weightedSky = (light >> 4) * weight;
+                    sky += weightedSky;
                     if (side == Side.ALL || (side == Side.INSIDE) == MonopterosSurfaceLighting.insideSample(
                             diameter, cellX + dx, cellY + dy, cellZ + dz)) {
                         block += (light & 15) * weight;
-                        blockWeight += weight;
+                        sideWeight += weight;
+                        if (side == Side.OUTSIDE) exteriorSky += weightedSky;
                     }
-                    sky += (light >> 4) * weight;
                 }
             }
         }
+        // The roof blocks skylight too. Exclude the darker cavity from the exposed stone,
+        // retaining the ordinary sky gradient under the eave and when no outside sample exists.
+        if (side == Side.OUTSIDE && sideWeight > 0) sky = exteriorSky / sideWeight;
         int blockChannel = side == Side.ALL ? Math.round(block * 16)
-                : blockWeight == 0 ? NO_BLOCK_SAMPLE : Math.round(block * 16 / blockWeight);
+                : sideWeight == 0 ? NO_BLOCK_SAMPLE : Math.round(block * 16 / sideWeight);
         return blockChannel | (Math.round(sky * 16) << 16);
     }
 
