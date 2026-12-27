@@ -23,11 +23,13 @@ import com.oliver.daedalon.registry.DecorMetal;
 import com.oliver.daedalon.registry.ArchitecturalFinish;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
+import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
 import net.minecraft.block.Block;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.Baker;
 import net.minecraft.client.render.model.ModelBakeSettings;
+import net.minecraft.client.render.model.ModelLoader;
 import net.minecraft.client.render.model.UnbakedModel;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.render.model.json.Transformation;
@@ -1048,6 +1050,11 @@ public final class ObjMeshModelLoadingPlugin {
                                Function<SpriteIdentifier, Sprite> textureGetter,
                                ModelBakeSettings rotationContainer,
                                Identifier modelId) {
+            // OBJ models have no vanilla quads. Use the same visible placeholder
+            // as a failed bake without throwing once for every material and state.
+            if (RendererAccess.INSTANCE.getRenderer() == null) {
+                return baker.bake(ModelLoader.MISSING_ID, rotationContainer);
+            }
             return prepared.bake(baker, textureGetter, rotationContainer);
         }
     }

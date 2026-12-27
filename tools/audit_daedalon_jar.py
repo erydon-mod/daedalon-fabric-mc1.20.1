@@ -61,6 +61,8 @@ def project_property(name: str) -> str:
 
 EXPECTED_MOD_VERSION = project_property("mod_version")
 EXPECTED_ARCHIVE_NAME = project_property("archives_base_name")
+INDIUM_ENTRY = "META-INF/jars/indium-1.0.36+mc1.20.1.jar"
+INDIUM_SHA256 = "8434d0abc8826e2540c26741fea45a1ab9d48f650746de282b36850fa1d01999"
 EXPECTED_FAMILY_COMPATIBILITY_GENERATION = int(
     project_property("family_compatibility_generation")
 )
@@ -87,6 +89,16 @@ def require(condition: bool, message: str) -> None:
 
 def sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
+
+
+def validate_renderer_bridge(archive: zipfile.ZipFile, metadata: dict) -> None:
+    nested_jars = [entry for entry in archive.namelist() if entry.lower().endswith(".jar")]
+    require(nested_jars == [INDIUM_ENTRY], "Only the pinned Indium bridge may be nested")
+    require(
+        metadata.get("jars") == [{"file": INDIUM_ENTRY}],
+        "fabric.mod.json must declare exactly the packaged Indium bridge",
+    )
+    require(sha256(archive.read(INDIUM_ENTRY)) == INDIUM_SHA256, "Indium checksum mismatch")
 
 
 def validate_catalogue_resources(entries: set[str]) -> dict[str, set[str]]:
@@ -548,13 +560,7 @@ def audit(
             "JAR contains an obsolete vessel notice",
         )
 
-        nested_jars = sorted(
-            entry for entry in entries if entry.endswith(".jar") and entry != jar_path.name
-        )
-        require(
-            not nested_jars,
-            "Standalone Daedalon JAR must not bundle dependency JARs",
-        )
+        validate_renderer_bridge(archive, metadata)
         alias_details = texture_alias_details(archive, entries)
 
     report = {
@@ -586,7 +592,8 @@ def audit(
         "independence": {
             "forbiddenForeignEntries": 0,
             "foreignModDependencies": 0,
-            "nestedJars": 0,
+            "nestedJars": 1,
+            "indiumSha256": INDIUM_SHA256,
         },
         "textureAliases": alias_details,
     }

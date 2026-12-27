@@ -1,6 +1,7 @@
 package com.oliver.daedalon.client.model.obj;
 
 import com.oliver.daedalon.block.LanternBlock;
+import com.oliver.daedalon.client.glaux.model.GlauxModelLoadingPlugin;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -11,6 +12,12 @@ import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.Baker;
+import net.minecraft.client.render.model.ModelBakeSettings;
+import net.minecraft.client.render.model.ModelLoader;
+import net.minecraft.client.render.model.ModelRotation;
+import net.minecraft.client.render.model.UnbakedModel;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
@@ -21,6 +28,7 @@ import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.LightType;
 
 import java.lang.reflect.Proxy;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +39,8 @@ public final class LanternSurfaceLaunchProbe implements PreLaunchEntrypoint {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
             if (RendererAccess.INSTANCE.getRenderer() == null) {
+                checkMissingRenderer(ObjMeshModelLoadingPlugin.class, (Object) null);
+                checkMissingRenderer(GlauxModelLoadingPlugin.class, null, "body_lower");
                 RendererAccess.INSTANCE.registerRenderer(FabricLoader.getInstance().isModLoaded("indium")
                         ? (Renderer) Class.forName("link.infra.indium.renderer.IndiumRenderer").getField("INSTANCE").get(null)
                         : IndigoRenderer.INSTANCE);
@@ -42,6 +52,28 @@ public final class LanternSurfaceLaunchProbe implements PreLaunchEntrypoint {
             failure.printStackTrace();
             System.exit(1);
         }
+    }
+
+    // The pre-launch phase lets us exercise both unbaked models before registering
+    // the renderer. A missing provider must never access the prepared OBJ or atlas.
+    private static void checkMissingRenderer(Class<?> plugin, Object... args) throws Exception {
+        var type = Arrays.stream(plugin.getDeclaredClasses()).filter(UnbakedModel.class::isAssignableFrom)
+                .findFirst().orElseThrow();
+        var constructor = type.getDeclaredConstructors()[0];
+        constructor.setAccessible(true);
+        var model = (UnbakedModel) constructor.newInstance(args);
+        var missing = (BakedModel) Proxy.newProxyInstance(BakedModel.class.getClassLoader(),
+                new Class<?>[]{BakedModel.class}, (p, m, a) -> { throw new AssertionError(m); });
+        var baker = new Baker() {
+            @Override public UnbakedModel getOrLoadModel(Identifier id) { throw new AssertionError(id); }
+            @Override public BakedModel bake(Identifier id, ModelBakeSettings settings) {
+                assertEquals(ModelLoader.MISSING_ID, id);
+                assertSame(ModelRotation.X0_Y0, settings);
+                return missing;
+            }
+        };
+        assertSame(missing, model.bake(baker, sprite -> { throw new AssertionError(sprite); },
+                ModelRotation.X0_Y0, new Identifier("daedalon", "probe")));
     }
 
     private static void check(LanternBlock.Style style) throws Exception {

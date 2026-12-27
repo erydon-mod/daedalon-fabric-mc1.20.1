@@ -44,9 +44,15 @@ These are the versions used to build and test Daedalon. The older versions
 accepted by the mod metadata have not had the same runtime checks.
 Install Daedalon and Fabric API on the server and each player's client.
 
-Sodium and Iris are optional client mods. If you use Sodium 0.5.x,
-also install a compatible Indium release so Daedalon's models can render.
-Without Sodium, Fabric API's bundled renderer provides that support.
+Plain Fabric uses Indigo from Fabric API. For Sodium 0.5.13, builds from this
+source include Indium 1.0.36 for Minecraft 1.20.1. Fabric Loader selects one
+compatible copy, even with multiple Collection mods. You can keep an existing
+working Indium installation. If your older build lacks the bridge, install
+[Indium 1.0.36](https://modrinth.com/mod/indium/version/nQHYSjxO) alongside
+Sodium on the client and restart. For plain Fabric, remove standalone Indium
+along with Sodium and its add-ons. Iris and shaders are optional.
+Without a Fabric renderer, sculptures and other OBJ models can appear as
+missing blocks. Resolve the warning before placing them.
 
 This repository is source-available under Oliver's restricted licence. It is
 not open-source software; see `LICENSE`. Build-tool licences and branding
