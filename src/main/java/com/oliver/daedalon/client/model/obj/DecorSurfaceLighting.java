@@ -26,8 +26,11 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     private static final int CACHE_VOLUME = CACHE_DIAMETER * CACHE_DIAMETER * CACHE_DIAMETER;
     private static final int LIGHT_BITS = 8;
     private static final int NO_BLOCK_SAMPLE = 1 << LIGHT_BITS;
+    private static final int VERTEX_SLOTS = 512;
 
     private final int[] samples = new int[CACHE_VOLUME];
+    // Direct-mapped, per draw. Keep the full position so a collision only costs a resample.
+    private final int[] vertices = new int[VERTEX_SLOTS * 5]; // stamp, x, y, z, packed light
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
     private final RenderContext.QuadTransform raisedBaseFoot = this::seedRaisedBaseFootSky;
     private DecorSurfaceLighting nested;
@@ -104,6 +107,7 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
         // Stamps let each draw reuse the array without clearing it or keeping old world light.
         if (++stamp == (1 << (Integer.SIZE - LIGHT_BITS))) {
             Arrays.fill(samples, 0);
+            Arrays.fill(vertices, 0);
             stamp = 1;
         }
     }
@@ -132,7 +136,9 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
             float x = quad.x(vertex), y = quad.y(vertex), z = quad.z(vertex);
             // Fabric stores triangles with the final vertex repeated.
             if (x != lastX || y != lastY || z != lastZ) {
-                local = side == Side.ALL ? lightAt(null, side, x, y, z, outside) : domeLightAt(dome, side, x, y, z);
+                if (side != Side.ALL) local = domeLightAt(dome, side, x, y, z);
+                else if (outside != null) local = lightAt(null, side, x, y, z, outside);
+                else local = lightAt(x, y, z);
                 lastX = x;
                 lastY = y;
                 lastZ = z;
@@ -243,7 +249,24 @@ public final class DecorSurfaceLighting implements RenderContext.QuadTransform, 
     }
 
     public int lightAt(float x, float y, float z) {
-        return lightAt(null, Side.ALL, x, y, z, null);
+        // Adjacent faces can share positions even at UV seams. Dome sides and lantern
+        // exteriors bypass this cache because their light also depends on the surface.
+        int bx = Float.floatToRawIntBits(x);
+        int by = Float.floatToRawIntBits(y);
+        int bz = Float.floatToRawIntBits(z);
+        int hash = (bx * 31 + by) * 31 + bz;
+        int slot = ((hash ^ (hash >>> 16)) & (VERTEX_SLOTS - 1)) * 5;
+        if (vertices[slot] == stamp && vertices[slot + 1] == bx
+                && vertices[slot + 2] == by && vertices[slot + 3] == bz) {
+            return vertices[slot + 4];
+        }
+        int light = lightAt(null, Side.ALL, x, y, z, null);
+        vertices[slot] = stamp;
+        vertices[slot + 1] = bx;
+        vertices[slot + 2] = by;
+        vertices[slot + 3] = bz;
+        vertices[slot + 4] = light;
+        return light;
     }
 
     int domeLightAt(MonopterosBlock.Diameter diameter, Side side, float x, float y, float z) {

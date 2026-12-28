@@ -19,11 +19,13 @@ import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.screen.PlayerScreenHandler;
+import net.minecraft.util.Identifier;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /** Static body is chunk geometry. Only the cached head is emitted each frame. */
 public final class GlauxBlockEntityRenderer implements BlockEntityRenderer<GlauxBlockEntity> {
@@ -53,14 +55,35 @@ public final class GlauxBlockEntityRenderer implements BlockEntityRenderer<Glaux
             return layer;
         }
 
-        static boolean colorPass() {
+        static boolean colorPass(boolean vanillaShader) {
             IrisApi iris = IrisApi.getInstance();
-            return iris.isShaderPackInUse() && !iris.isRenderingShadowPass();
+            return !iris.isRenderingShadowPass() && (iris.isShaderPackInUse() || vanillaShader);
         }
 
         static boolean direct(VertexConsumer out) {
             return out instanceof BufferBuilder || out instanceof SodiumBufferBuilder;
         }
+    }
+
+    // Reloading models replaces the atlas-bound head meshes. Check the stock program
+    // once per reload, never speculating about vertex IDs in replacement shaders.
+    private GlauxHeadMeshes checkedMeshes;
+    private boolean vanillaShader;
+
+    static boolean stockCutout(Predicate<String> vanilla) {
+        String program = "shaders/core/rendertype_entity_cutout_no_cull";
+        return vanilla.test(program + ".json") && vanilla.test(program + ".vsh")
+                && vanilla.test(program + ".fsh") && vanilla.test("shaders/include/fog.glsl")
+                && vanilla.test("shaders/include/light.glsl");
+    }
+
+    private boolean vanillaShader(MinecraftClient client, GlauxHeadMeshes meshes) {
+        if (checkedMeshes != meshes) {
+            vanillaShader = stockCutout(path -> client.getResourceManager().getResource(new Identifier("minecraft", path))
+                    .map(resource -> resource.getPack() == client.getDefaultResourcePack()).orElse(false));
+            checkedMeshes = meshes;
+        }
+        return vanillaShader;
     }
 
     private final Matrix4f headPose = new Matrix4f();
@@ -78,7 +101,7 @@ public final class GlauxBlockEntityRenderer implements BlockEntityRenderer<Glaux
         Vector3f pivot=rig.pivot;
         headPose.translation(.5F, 0, .5F).rotateY(facing).translate(pivot).rotateY(yaw).rotateX(pitch).rotateZ(roll);
         headNormal.set(matrices.peek().getNormalMatrix()).rotateY(facing).rotateY(yaw).rotateX(pitch).rotateZ(roll);
-        boolean triangles = meshes.paddedTriangles() && Layers.TRIANGLES != null && IrisHead.colorPass();
+        boolean triangles = meshes.paddedTriangles() && Layers.TRIANGLES != null && IrisHead.colorPass(vanillaShader(client, meshes));
         VertexConsumer consumer = buffers.getBuffer(triangles ? Layers.TRIANGLES : Layers.QUADS);
         // A breaking overlay joins this consumer to a second buffer that requires quads.
         if (triangles && !IrisHead.direct(consumer)) {
@@ -101,24 +124,20 @@ public final class GlauxBlockEntityRenderer implements BlockEntityRenderer<Glaux
                     partNormal.rotate(angle, axis);
                 }
                 renderMatrix.set(matrices.peek().getPositionMatrix()).mul(partPose);
-                emit(consumer, part.vertices(), uniformLight < 0 ? lighting : null, fixedLight, triangles);
+                emit(consumer, part.vertices(), uniformLight < 0 ? lighting : null, fixedLight,
+                        meshes.paddedTriangles(), triangles);
             }
         }
     }
-    void emit(VertexConsumer out, float[] data, DecorSurfaceLighting lighting, int nativeLight, boolean triangles) {
-        float previousX = Float.NaN, previousY = Float.NaN, previousZ = Float.NaN;
+    void emit(VertexConsumer out, float[] data, DecorSurfaceLighting lighting, int nativeLight,
+              boolean padded, boolean triangles) {
         int light = nativeLight;
         for (int i = 0; i < data.length; i += 8) {
-            if (triangles && (i & 31) == 24) continue;
             float x = data[i], y = data[i + 1], z = data[i + 2];
             float nx = data[i + 3], ny = data[i + 4], nz = data[i + 5];
-            // In quad mode each OBJ triangle emits its final corner twice. Reuse that light sample.
-            if (lighting != null && (x != previousX || y != previousY || z != previousZ)) {
+            if (lighting != null) {
                 partPose.transformPosition(x, y, z, localVertex);
                 light = DecorSurfaceLighting.brighter(nativeLight, lighting.lightAt(localVertex.x, localVertex.y, localVertex.z));
-                previousX = x;
-                previousY = y;
-                previousZ = z;
             }
             float px = renderMatrix.m00() * x + renderMatrix.m10() * y + renderMatrix.m20() * z + renderMatrix.m30();
             float py = renderMatrix.m01() * x + renderMatrix.m11() * y + renderMatrix.m21() * z + renderMatrix.m31();
@@ -126,9 +145,14 @@ public final class GlauxBlockEntityRenderer implements BlockEntityRenderer<Glaux
             float a = partNormal.m00() * nx + partNormal.m10() * ny + partNormal.m20() * nz;
             float b = partNormal.m01() * nx + partNormal.m11() * ny + partNormal.m21() * nz;
             float c = partNormal.m02() * nx + partNormal.m12() * ny + partNormal.m22() * nz;
-            out.vertex(px, py, pz).color(255, 255, 255, 255)
-                    .texture(data[i + 6], data[i + 7]).overlay(OverlayTexture.DEFAULT_UV)
-                    .light(light).normal(a, b, c).next();
+            float u = data[i + 6], v = data[i + 7];
+            out.vertex(px, py, pz, 1f, 1f, 1f, 1f, u, v, OverlayTexture.DEFAULT_UV, light, a, b, c);
+            // The baked cache verified that all eight attributes of corners 3 and 4 match.
+            // Quad consumers still need both, including during the breaking overlay.
+            if (padded && (i & 31) == 16) {
+                if (!triangles) out.vertex(px, py, pz, 1f, 1f, 1f, 1f, u, v, OverlayTexture.DEFAULT_UV, light, a, b, c);
+                i += 8;
+            }
         }
     }
     @Override public boolean rendersOutsideBoundingBox(GlauxBlockEntity entity){return true;}

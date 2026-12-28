@@ -68,6 +68,16 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
         });
     }
 
+    static void checkVertexLightLifetime(BlockState state) {
+        var gradient = view(state, null);
+        for (int dx = 0; dx < 2; dx++) {
+            try (var lighting = DecorSurfaceLighting.acquire(gradient, ORIGIN.east(dx))) {
+                require((lighting.lightAt(.5f, .5f, .5f) & 0xffff) == (7 + dx) * 16,
+                        "Reused vertex lighting from another draw");
+            }
+        }
+    }
+
     private static void run(MinecraftClient client) {
         boolean sodiumSnapshot = ObjTerrainLightingClientProbeSnapshot.verify();
         List<Block> representatives = new ArrayList<>();
@@ -83,6 +93,7 @@ public final class ObjTerrainLightingClientProbe implements ClientModInitializer
         BlockState plinth = representatives.stream().map(Block::getDefaultState)
                 .filter(state -> state.getBlock() instanceof PlinthBlock block && block.supportsFountains())
                 .findFirst().orElseThrow().with(PlinthBlock.SIZE, PlinthBlock.Size.LARGE);
+        checkVertexLightLifetime(plinth);
         NbtCompound assembly = new NbtCompound();
         assembly.put("Plinth", NbtHelper.fromBlockState(plinth));
         assembly.putInt("BowlCount", FountainAssemblyLayout.maximumBowlCount());

@@ -38,6 +38,7 @@ public final class LanternSurfaceLaunchProbe implements PreLaunchEntrypoint {
         try {
             SharedConstants.createGameVersion();
             Bootstrap.initialize();
+            ObjTerrainLightingClientProbe.checkVertexLightLifetime(Blocks.STONE.getDefaultState());
             if (RendererAccess.INSTANCE.getRenderer() == null) {
                 checkMissingRenderer(ObjMeshModelLoadingPlugin.class, (Object) null);
                 checkMissingRenderer(GlauxModelLoadingPlugin.class, null, "body_lower");

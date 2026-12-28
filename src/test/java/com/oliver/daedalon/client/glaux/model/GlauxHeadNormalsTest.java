@@ -1,5 +1,6 @@
 package com.oliver.daedalon.client.glaux.model;
 
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumer;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,13 @@ final class GlauxHeadNormalsTest {
             0, 1, 0,   0, 0, 1,   .1f, .2f,
             0, 1, 0,   0, 0, 1,   .1f, .2f
     };
+
+    @Test void customOrMissingCoreShadersKeepTheUnmodifiedDrawMode() {
+        assertTrue(GlauxBlockEntityRenderer.stockCutout(path -> true));
+        for (String suffix : List.of(".json", ".vsh", ".fsh", "light.glsl", "fog.glsl")) {
+            assertFalse(GlauxBlockEntityRenderer.stockCutout(path -> !path.endsWith(suffix)));
+        }
+    }
 
     @Test void trianglePassRetainsCornerNormalsAndAtlasUvsAcrossFaces() {
         float[] data = Arrays.copyOf(PADDED, 64);
@@ -42,27 +50,28 @@ final class GlauxHeadNormalsTest {
             assertFalse(new GlauxHeadMeshes(replacement, head, head).paddedTriangles());
             assertFalse(new GlauxHeadMeshes(head, replacement, head).paddedTriangles());
             assertFalse(new GlauxHeadMeshes(head, head, replacement).paddedTriangles());
+            List<Float> expected = new ArrayList<>();
+            for (float f : data) expected.add(f);
+            assertEquals(expected, capture(data, false));
         }
     }
 
     private static List<Float> capture(float[] data, boolean triangles) {
         List<Float> vertices = new ArrayList<>();
-        float[] corner = new float[8];
+        var parts = List.of(new GlauxHeadMeshes.Part("head", data));
+        boolean padded = new GlauxHeadMeshes(parts, parts, parts).paddedTriangles();
         VertexConsumer consumer = (VertexConsumer)Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
                 new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
-                    switch (method.getName()) {
-                        case "vertex", "texture", "normal" -> {
-                            int offset = method.getName().equals("vertex") ? 0 : method.getName().equals("normal") ? 3 : 6;
-                            for (Object arg : args) corner[offset++] = ((Number)arg).floatValue();
-                        }
-                        case "light" -> assertEquals(0xf000f0, args[0]);
-                        case "next" -> { for (float f : corner) vertices.add(f); }
-                        case "overlay", "color" -> { }
-                        default -> fail(method.getName());
-                    }
-                    return proxy;
+                    assertEquals("vertex", method.getName());
+                    assertEquals(14, args.length);
+                    for (int i = 3; i <= 6; i++) assertEquals(1f, args[i]);
+                    assertEquals(OverlayTexture.DEFAULT_UV, args[9]);
+                    assertEquals(0xf000f0, args[10]);
+                    // Compare against the source layout (position, normal, UV) in draw order.
+                    for (int i : new int[]{0, 1, 2, 11, 12, 13, 7, 8}) vertices.add((Float)args[i]);
+                    return null;
                 });
-        new GlauxBlockEntityRenderer(null).emit(consumer, data, null, 0xf000f0, triangles);
+        new GlauxBlockEntityRenderer(null).emit(consumer, data, null, 0xf000f0, padded, triangles);
         return vertices;
     }
 }

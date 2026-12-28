@@ -66,6 +66,26 @@ final class DecorSurfaceLightingTest {
     }
 
     @Test
+    void reusesSharedPositionsAndChecksEveryCoordinateOnHashCollisions() {
+        Set<LightQuery> queries = new HashSet<>();
+        var lighting = new DecorSurfaceLighting((type, pos) -> {
+            assertTrue(queries.add(new LightQuery(type, pos.toImmutable())));
+            return type == LightType.BLOCK ? (pos.getX() - ORIGIN.getX()) & 15 : 12;
+        }, ORIGIN);
+        // Outside the cell cache, querying this corner twice would reread the world.
+        int shared = lighting.lightAt(8.75f, .75f, .75f);
+        lighting.lightAt(-.5f, .5f, .5f);
+        assertEquals(shared, lighting.lightAt(8.75f, .75f, .75f));
+        assertEquals(18, queries.size());
+
+        // A change in the sign bit alone maps to the same slot.
+        for (int pass = 0; pass < 2; pass++) {
+            assertEquals(LightmapTextureManager.pack(0, 12), lighting.lightAt(.5f, .5f, .5f));
+            assertEquals(LightmapTextureManager.pack(15, 12), lighting.lightAt(-.5f, .5f, .5f));
+        }
+    }
+
+    @Test
     void appliesLocalLightToEachVertexAndKeepsHigherAuthoredChannels() {
         var lighting = new DecorSurfaceLighting(gradientView(new HashSet<>()), ORIGIN);
         int[] light = {LightmapTextureManager.pack(5, 0), 0, 0, LightmapTextureManager.pack(0, 10)};
