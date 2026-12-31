@@ -258,7 +258,7 @@ tasks.named('check') { dependsOn collectionPackProbe, blockParticleProbe }
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     // Re-run local integration checks even when fixtures change in place.
-    def external = ['DAEDALON_CU_STAGES', 'ERYDON_AXIOM_TEST_JARS'].findAll {
+    def external = ['DAEDALON_CU_STAGES', 'DAEDALON_BSL_ZIP', 'ERYDON_AXIOM_TEST_JARS'].findAll {
         providers.environmentVariable(it).orNull?.trim()
     }
     inputs.property('selectedExternalFixtures', external)

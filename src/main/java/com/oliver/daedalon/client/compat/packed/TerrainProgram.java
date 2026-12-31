@@ -25,6 +25,8 @@ import java.util.function.Supplier;
 /** Only the reviewed final linked shader pairs may discard a duplicate vertex invocation. */
 public final class TerrainProgram {
     static final boolean DEBUG = Boolean.getBoolean("daedalon.debug.packedTerrain");
+    // Restart-only A/B control for all compact draws, including exact stock pairs.
+    private static final boolean DISABLED = Boolean.getBoolean("daedalon.disable.compactTriangles");
     private static final boolean EXPERIMENTAL = experimentalTerrainEnabled();
     // Stock Sodium 0.5.13 solid terrain, smooth fog and compressed vertices. The draw
     // index comes from the packed attributes. Neither stage reads primitive/vertex
@@ -76,6 +78,7 @@ public final class TerrainProgram {
     }
 
     public static boolean permits(boolean shadow) {
+        if (DISABLED) return false;
         int id = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         if (id == 0) return false;
         var program = PROGRAMS.computeIfAbsent(id, TerrainProgram::identify);

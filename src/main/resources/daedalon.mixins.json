@@ -60,6 +60,8 @@
     "client.indium.TerrainRenderContextMixin",
     "client.indium.SampledBlockLightMixin",
     "client.indigo.SampledBlockLightMixin",
+    "client.iris.SurfaceIdMapAccessor",
+    "client.iris.SurfaceShaderPackMixin",
     "client.iris.ComplementaryWaterProgramMixin",
     "client.iris.XHFPTerrainVertexMixin",
     "client.iris.WorldRenderingSettingsMixin"

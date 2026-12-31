@@ -12,10 +12,9 @@ import java.util.WeakHashMap;
  * uploaded.
  */
 public final class SectionTriangles {
-    private static final int MINIMUM_QUADS = 128;
     private static final ThreadLocal<SectionTriangles> LOCAL =
             ThreadLocal.withInitial(SectionTriangles::new);
-    private static final WeakHashMap<VertexRange[], int[]> UPLOADS = new WeakHashMap<>();
+    private static final WeakHashMap<VertexRange[], TriangleRuns[]> UPLOADS = new WeakHashMap<>();
     private static boolean reported;
     private boolean building, hasModel;
 
@@ -51,15 +50,14 @@ public final class SectionTriangles {
         if (vertices == 0 || bytes.remaining() % vertices != 0 || bytes.position() != 0) return;
         int stride = bytes.remaining() / vertices;
         if (stride != 40 && stride != 20) return;
-        int[] certified = null;
+        TriangleRuns[] certified = null;
         for (int i = 0; i < ranges.length; i++) {
             var r = ranges[i];
-            if (r == null
-                    || r.vertexCount() < 4 * MINIMUM_QUADS
-                    || !TriangleIndices.canKeepFirst(
-                            bytes, stride, r.vertexStart(), r.vertexCount())) continue;
-            if (certified == null) certified = new int[ranges.length];
-            certified[i] = r.vertexCount() / 4;
+            if (r == null) continue;
+            var runs = TriangleRuns.inspect(bytes, stride, r.vertexStart(), r.vertexCount());
+            if (runs == null) continue;
+            if (certified == null) certified = new TriangleRuns[ranges.length];
+            certified[i] = runs;
         }
         if (certified != null)
             synchronized (UPLOADS) {
@@ -72,7 +70,7 @@ public final class SectionTriangles {
             }
     }
 
-    public static int[] uploaded(VertexRange[] ranges) {
+    public static TriangleRuns[] uploaded(VertexRange[] ranges) {
         synchronized (UPLOADS) {
             return UPLOADS.remove(ranges);
         }
