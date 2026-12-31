@@ -1053,7 +1053,7 @@ final class ObjMeshBakedModel implements BakedModel, FabricBakedModel {
         int[] count={0};preview.forEach(q->count[0]++);
         return ObjGuiIconTemplate.create(preview,
                 metadataModel.getTransformation().getTransformation(ModelTransformationMode.GUI),
-                count[0], 1.0F, 256);
+                count[0], 256);
     }
 
     ObjGuiIconTemplate guiIconTemplate() {
