@@ -351,6 +351,8 @@ tasks.register('verifyDaedalonAssets', Exec) {
                 include 'prepare_lantern_mesh.py'
                 include 'rebuild_gothic_lantern_tracery.py'
                 include 'rebuild_plinth_meshes.py'
+                include 'rebuild_finial_meshes.py'
+                include 'finial_balanos_relief.py'
                 include 'extend_repeat_surface_textures.py'
                 include 'tests/**/*.py'
             },
