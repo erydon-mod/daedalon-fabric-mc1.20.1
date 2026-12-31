@@ -25,7 +25,16 @@ import java.util.function.Supplier;
 /** Only the reviewed final linked shader pairs may discard a duplicate vertex invocation. */
 public final class TerrainProgram {
     static final boolean DEBUG = Boolean.getBoolean("daedalon.debug.packedTerrain");
+    // Restart-only A/B control for all compact draws, including exact stock pairs.
+    private static final boolean DISABLED = Boolean.getBoolean("daedalon.disable.compactTriangles");
     private static final boolean EXPERIMENTAL = experimentalTerrainEnabled();
+    // Stock Sodium 0.5.13 solid terrain, smooth fog and compressed vertices. The draw
+    // index comes from the packed attributes. Neither stage reads primitive/vertex
+    // IDs or writes to buffers, so a byte-identical fourth corner adds no fragments.
+    private static final String SODIUM_SOLID_VERTEX =
+            "a9203d149a9819dc738ae82d0cda46336492275da2943845bb0c7f4440bec826";
+    private static final String SODIUM_SOLID_FRAGMENT =
+            "e27d9e5202ef4c41c91cb64a8ad229d7b0e05a341acf014f3d8e70b44ae888dc";
     private static final String SHADOW_VERTEX =
             "c1484fed438aed3846f656e3abe19ee0a20654592184959112910f5118c0288f";
     private static final String SHADOW_FRAGMENT =
@@ -69,6 +78,7 @@ public final class TerrainProgram {
     }
 
     public static boolean permits(boolean shadow) {
+        if (DISABLED) return false;
         int id = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         if (id == 0) return false;
         var program = PROGRAMS.computeIfAbsent(id, TerrainProgram::identify);
@@ -121,6 +131,9 @@ public final class TerrainProgram {
         if (DEBUG) {
             LoggerFactory.getLogger("Daedalon/PackedTerrain").info(
                     "Observed linked terrain shader pair {} {}", vertexHash, fragmentHash);
+        }
+        if (SODIUM_SOLID_VERTEX.equals(vertexHash) && SODIUM_SOLID_FRAGMENT.equals(fragmentHash)) {
+            return ComplementaryTriangleProof.Pass.MAIN;
         }
         if (SHADOW_VERTEX.equals(vertexHash) && SHADOW_FRAGMENT.equals(fragmentHash)) {
             return ComplementaryTriangleProof.Pass.PLAYER_SHADOW;

@@ -6,6 +6,7 @@ import com.oliver.daedalon.client.model.obj.MonopterosRenderBounds;
 import com.oliver.daedalon.glaux.GlauxBlock;
 import com.oliver.daedalon.glaux.GlauxShape;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
+import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
@@ -15,6 +16,7 @@ import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.Baker;
 import net.minecraft.client.render.model.ModelBakeSettings;
+import net.minecraft.client.render.model.ModelLoader;
 import net.minecraft.client.render.model.UnbakedModel;
 import net.minecraft.client.render.model.json.ModelOverrideList;
 import net.minecraft.client.render.model.json.ModelTransformation;
@@ -52,6 +54,11 @@ public final class GlauxModelLoadingPlugin {
         @Override public Collection<Identifier> getModelDependencies(){return kind.equals("body_lower") ? List.of(DISPLAY, UPPER_BODY) : List.of(DISPLAY);}
         @Override public void setParents(Function<Identifier,UnbakedModel> loader) { }
         @Override public BakedModel bake(Baker baker,Function<SpriteIdentifier,Sprite> getter,ModelBakeSettings settings,Identifier modelId) {
+            // Both the body and the animated head need renderer-built meshes.
+            if (RendererAccess.INSTANCE.getRenderer() == null) {
+                GlauxHeadMeshes.current = null;
+                return baker.bake(ModelLoader.MISSING_ID, settings);
+            }
             BakedModel metadata=baker.bake(DISPLAY,settings);
             GlauxHeadMeshes.current=prepared.heads(getter);
             BakedModel baked=prepared.staticModel(kind,metadata,getter,modelId);

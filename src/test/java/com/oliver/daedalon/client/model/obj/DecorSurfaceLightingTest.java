@@ -66,6 +66,26 @@ final class DecorSurfaceLightingTest {
     }
 
     @Test
+    void reusesSharedPositionsAndChecksEveryCoordinateOnHashCollisions() {
+        Set<LightQuery> queries = new HashSet<>();
+        var lighting = new DecorSurfaceLighting((type, pos) -> {
+            assertTrue(queries.add(new LightQuery(type, pos.toImmutable())));
+            return type == LightType.BLOCK ? (pos.getX() - ORIGIN.getX()) & 15 : 12;
+        }, ORIGIN);
+        // Outside the cell cache, querying this corner twice would reread the world.
+        int shared = lighting.lightAt(8.75f, .75f, .75f);
+        lighting.lightAt(-.5f, .5f, .5f);
+        assertEquals(shared, lighting.lightAt(8.75f, .75f, .75f));
+        assertEquals(18, queries.size());
+
+        // A change in the sign bit alone maps to the same slot.
+        for (int pass = 0; pass < 2; pass++) {
+            assertEquals(LightmapTextureManager.pack(0, 12), lighting.lightAt(.5f, .5f, .5f));
+            assertEquals(LightmapTextureManager.pack(15, 12), lighting.lightAt(-.5f, .5f, .5f));
+        }
+    }
+
+    @Test
     void appliesLocalLightToEachVertexAndKeepsHigherAuthoredChannels() {
         var lighting = new DecorSurfaceLighting(gradientView(new HashSet<>()), ORIGIN);
         int[] light = {LightmapTextureManager.pack(5, 0), 0, 0, LightmapTextureManager.pack(0, 10)};
@@ -95,7 +115,7 @@ final class DecorSurfaceLightingTest {
     }
 
     @Test
-    void metalFigureRetainsLightFalloffAboveABrightBaseAndNativeSky() {
+    void solidDecorRetainsLightFalloffAboveABrightBaseAndNativeSky() {
         ToIntBiFunction<LightType, BlockPos> torch = (type, pos) -> type == LightType.SKY ? 6
                 : 14 - (pos.getY() - ORIGIN.getY());
         int owner = LightmapTextureManager.pack(14, 11);
@@ -115,6 +135,49 @@ final class DecorSurfaceLightingTest {
             assertArrayEquals(new int[]{owner, LightmapTextureManager.pack(preserve ? 13 : 14, 11),
                     LightmapTextureManager.pack(preserve ? 12 : 14, 11),
                     LightmapTextureManager.pack(preserve ? 12 : 14, 11)}, light);
+        }
+    }
+
+    @Test
+    void horizontalLampGradientReversesAcrossStoneEvenWhenTheOwnerIsBrighter() {
+        for (int direction : new int[]{1, -1}) {
+            var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.SKY ? 6
+                    : 9 + direction * (pos.getX() - ORIGIN.getX()), ORIGIN, true);
+            int[] light = new int[4];
+            var face = quad(light, false, ShaderTerrainNormalBridge.encodeObjTag(5));
+            assertTrue(lighting.transform(face));
+            assertTrue(ShaderTerrainNormalBridge.preservesBlockLight(face.tag()));
+            for (int i = 0; i < 4; i++) {
+                int nativeLight = LightmapTextureManager.pack(14, 12);
+                int expected = LightmapTextureManager.pack(9 + direction * (i - 2), 12);
+                assertEquals(expected, afterNativeShade(face.tag(), light[i], nativeLight));
+                assertEquals(expected, DecorSurfaceLighting.withLocalBlockLight(nativeLight, light[i]));
+            }
+        }
+    }
+
+    @Test
+    void adjacentFacesAtTheSameCornerFollowALampOnEitherSideAtConstantSky() {
+        for (int direction : new int[]{1, -1}) {
+            var lighting = new DecorSurfaceLighting((type, pos) -> type == LightType.SKY
+                    ? 8 + pos.getY() - ORIGIN.getY() : 9 + direction * (pos.getX() - ORIGIN.getX()), ORIGIN, true);
+            int centre = LightmapTextureManager.pack(9, 8);
+            assertEquals(centre + 8 * direction, lighting.surfaceLightAt(.5f, .5f, .5f, 1, 0, 0));
+            assertEquals(centre - 8 * direction, lighting.surfaceLightAt(.5f, .5f, .5f, -1, 0, 0));
+            assertEquals(centre, lighting.surfaceLightAt(.5f, .5f, .5f, 0, 1, 0));
+            assertEquals(centre, lighting.surfaceLightAt(.5f, .5f, .5f, 0, 0, 1));
+        }
+    }
+
+    @Test
+    void ordinaryLightingDoesNotOverwriteWaterGlazingOrFlameShaderTags() {
+        var lighting = new DecorSurfaceLighting((type, pos) -> 7, ORIGIN, true);
+        for (int tag : new int[]{ShaderTerrainNormalBridge.containedWaterTag(),
+                ShaderTerrainNormalBridge.stationaryWaterTag(), ShaderTerrainNormalBridge.encodeGlazingObjTag(4),
+                ShaderTerrainNormalBridge.encodeFlameObjTag(1), 0}) {
+            var face = quad(new int[4], false, tag);
+            assertTrue(lighting.transform(face));
+            assertEquals(tag, face.tag());
         }
     }
 
@@ -228,6 +291,7 @@ final class DecorSurfaceLightingTest {
         return (MutableQuadView) Proxy.newProxyInstance(MutableQuadView.class.getClassLoader(),
                 new Class<?>[]{MutableQuadView.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "material" -> material;
+                    case "hasNormal" -> false;
                     case "tag" -> {
                         if (args == null) yield tag[0];
                         tag[0] = (int) args[0];

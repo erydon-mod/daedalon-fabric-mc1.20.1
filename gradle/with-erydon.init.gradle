@@ -7,7 +7,7 @@ allprojects {
     if (project != rootProject) return
 
     plugins.withId('fabric-loom') {
-        def defaultJar = rootProject.file('../erydon-public/build/libs/erydon-fabric-mc1.20.1-compat3-2.1.5.jar')
+        def defaultJar = rootProject.file('../erydon-public/build/libs/erydon-fabric-mc1.20.1-compat3-2.1.7.jar')
         def erydonJar = providers.gradleProperty('erydonJar').map { rootProject.file(it) }.getOrElse(defaultJar)
         if (!erydonJar.isFile()) {
             throw new GradleException("ERYDON test JAR not found: ${erydonJar}. Set -PerydonJar=<path> to an existing compatible JAR.")

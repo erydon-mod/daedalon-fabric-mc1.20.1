@@ -16,6 +16,20 @@ Once the helper is installed, use `python tools/prepare_benchmark_client.py laun
 
 ## Measuring a prepared instance
 
+### Testing without a shader pack
+
+Daedalon 1.1.7 recognises the stock Sodium 0.5.13 solid terrain program
+with smooth fog and compressed vertices. Keep Iris 1.7.6 and Indium
+1.0.36 installed. Eligible sections can use compact indices when the
+extra triangle has two identical corners. Cutout passes, changed programs
+and uncertified meshes retain their original indices.
+
+Glaux can also draw its head as triangles with the stock Minecraft
+entity cutout shaders. Replacement core shaders, shadows and breaking
+overlays retain the quad path. Compare both the moving head and the
+stationary body when checking light across a seam. Surface light samples
+at matching positions are reused within a single draw only.
+
 ### Optional Complementary triangle checks
 
 To test more Complementary versions in one instance, set

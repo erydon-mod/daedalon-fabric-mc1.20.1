@@ -71,3 +71,10 @@ Oliver's restricted licence; their provenance is recorded in
 
 - Component: the Glaux local language model derives from [Potion Base 2M](https://huggingface.co/minishlab/potion-base-2M/tree/389b9f64be5aa4ae7a6bc6fe95ef20ce485ae5da).
 - Licence: MIT. See the [bundled notice](src/main/resources/assets/daedalon/glaux/brain/MODEL-LICENSE.txt) and [model provenance](src/main/resources/assets/daedalon/glaux/brain/provenance.json).
+
+## Indium
+
+Fabric 1.20.1 builds include [Indium 1.0.36](https://modrinth.com/mod/indium/version/nQHYSjxO)
+by comp500 as an unmodified nested client mod. Its Apache License 2.0 and
+upstream notices remain inside the nested JAR. See the
+[Indium source](https://github.com/comp500/Indium).

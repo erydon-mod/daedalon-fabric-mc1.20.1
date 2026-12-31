@@ -60,6 +60,8 @@ configurations.configureEach {
     }
 }
 
+apply from: 'gradle/renderer.gradle'
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings "net.fabricmc:yarn:${yarn_mappings}:v2"
@@ -256,7 +258,7 @@ tasks.named('check') { dependsOn collectionPackProbe, blockParticleProbe }
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     // Re-run local integration checks even when fixtures change in place.
-    def external = ['DAEDALON_CU_STAGES', 'ERYDON_AXIOM_TEST_JARS'].findAll {
+    def external = ['DAEDALON_CU_STAGES', 'DAEDALON_BSL_ZIP', 'ERYDON_AXIOM_TEST_JARS'].findAll {
         providers.environmentVariable(it).orNull?.trim()
     }
     inputs.property('selectedExternalFixtures', external)
@@ -268,6 +270,10 @@ tasks.named('processResources', ProcessResources) {
     filteringCharset = 'UTF-8'
     inputs.property('version', project.version)
     inputs.property('familyCompatibilityGeneration', familyCompatibilityGeneration)
+    // Keep the unmodified notice in the JAR, outside Minecraft's lowercase resource paths.
+    filesMatching('assets/daedalon/font/OFL-1.1.txt') {
+        path = 'META-INF/licenses/Cinzel-OFL-1.1.txt'
+    }
     inputs.property('textureDedupeEnabled', textureDedupeEnabled)
     inputs.file(optimizedMeshTool)
     inputs.dir(optimizedMeshDirectory)
@@ -349,6 +355,8 @@ tasks.register('verifyDaedalonAssets', Exec) {
                 include 'prepare_lantern_mesh.py'
                 include 'rebuild_gothic_lantern_tracery.py'
                 include 'rebuild_plinth_meshes.py'
+                include 'rebuild_finial_meshes.py'
+                include 'finial_balanos_relief.py'
                 include 'extend_repeat_surface_textures.py'
                 include 'tests/**/*.py'
             },

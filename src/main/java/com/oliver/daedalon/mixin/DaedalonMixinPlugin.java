@@ -64,9 +64,11 @@ public final class DaedalonMixinPlugin implements IMixinConfigPlugin {
             return loader.isModLoaded("fabric-renderer-indigo")
                     && !(loader.isModLoaded("indium") && loader.isModLoaded("sodium"));
         }
-        if (mixinClassName.endsWith(".client.iris.WorldRenderingSettingsMixin")
+        if (mixinClassName.endsWith(".client.iris.SurfaceShaderPackMixin")
+                || mixinClassName.endsWith(".client.iris.SurfaceIdMapAccessor")
+                || mixinClassName.endsWith(".client.iris.WorldRenderingSettingsMixin")
                 || mixinClassName.endsWith(".client.iris.ComplementaryWaterProgramMixin")) {
-            return loader.isModLoaded("iris");
+            return matches(loader, "iris", "1.7.6+mc1.20.1");
         }
         if (mixinClassName.endsWith(".client.iris.XHFPTerrainVertexMixin")) {
             return loader.isModLoaded("iris") && loader.isModLoaded("sodium");

@@ -1,7 +1,7 @@
 package com.oliver.daedalon.mixin.client.iris;
 
 import com.oliver.daedalon.client.model.obj.ShaderTerrainNormalBridge;
-import com.oliver.daedalon.client.model.obj.ContainedWaterShaderIds;
+import com.oliver.daedalon.client.model.obj.ShaderSurfaceProfile;
 import com.oliver.daedalon.client.model.obj.LanternGlazing;
 import com.oliver.daedalon.client.model.obj.LanternFlame;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -120,7 +120,8 @@ abstract class XHFPTerrainVertexMixin {
                 -1
         );
         return (short) (stationaryWater
-                ? ContainedWaterShaderIds.stationaryWater(water, blockStateIds.getOrDefault(Blocks.WATER_CAULDRON.getDefaultState(), -1))
+                ? ShaderSurfaceProfile.of(WorldRenderingSettings.INSTANCE).waterId(water,
+                        blockStateIds.getOrDefault(Blocks.WATER_CAULDRON.getDefaultState(), -1))
                 : water);
     }
 }

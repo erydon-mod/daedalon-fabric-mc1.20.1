@@ -12,6 +12,36 @@ Daedalon uses native 16x textures. The unified ERYDON Collection 32x and
 Daedalon does not require or bundle Continuity: its detailed OBJ models already
 use a built-in world-aligned repeat-phase renderer.
 
+## Block options
+
+- In Creative, aim at a decoration and press **J**. Preview the changes, then
+  choose **Apply** to save them or **Cancel** to leave the build untouched.
+  **Reset** previews the default settings.
+- **Right-click** with an empty hand or a different item for the main setting,
+  such as statue size, bench width or lantern brightness. Hold Shift with an
+  empty hand to step back. Hold Shift with a block to place it.
+- With the **Debug Stick**, left-click to select a setting and right-click to
+  change it. Hold Shift to reverse. On an assembled fountain, use the stick
+  to adjust the plinth size, tiers and facing.
+- You can aim at a linked part, such as a hanging lantern's chain, to edit
+  its owner. Buckets still fill and drain bowls. Shift and right-click a
+  fountain with an empty hand to remove the top plinth.
+
+## Shader compatibility
+
+With Iris, Daedalon recognises four BSL 10.1.10 configurations for stationary
+water in Pege and other bowls. These use the default settings, Lab, Lab with
+POM, or Lab with POM and the light grid. Daedalon checks the shader programs
+before choosing BSL's stationary water material. Other versions and settings
+keep their usual rendering.
+
+Rethinking Voxels keeps its own material handling. Daedalon skips its
+Complementary-specific rendering shortcuts for that pack. To troubleshoot
+triangle rendering, add `-Ddaedalon.disable.compactTriangles=true` to the
+JVM arguments and restart Minecraft.
+
+## Earlier changes
+
 **Changed in 1.1.4**
 
 The Pege Fountain has two carved bowls in both Small and Large. One water
@@ -46,9 +76,15 @@ These are the versions used to build and test Daedalon. The older versions
 accepted by the mod metadata have not had the same runtime checks.
 Install Daedalon and Fabric API on the server and each player's client.
 
-Sodium and Iris are optional client mods. If you use Sodium 0.5.x,
-also install a compatible Indium release so Daedalon's models can render.
-Without Sodium, Fabric API's bundled renderer provides that support.
+Plain Fabric uses Indigo from Fabric API. For Sodium 0.5.13, builds from this
+source include Indium 1.0.36 for Minecraft 1.20.1. Fabric Loader selects one
+compatible copy, even with multiple Collection mods. You can keep an existing
+working Indium installation. If your older build lacks the bridge, install
+[Indium 1.0.36](https://modrinth.com/mod/indium/version/nQHYSjxO) alongside
+Sodium on the client and restart. For plain Fabric, remove standalone Indium
+along with Sodium and its add-ons. Iris and shaders are optional.
+Without a Fabric renderer, sculptures and other OBJ models can appear as
+missing blocks. Resolve the warning before placing them.
 
 This repository is source-available under Oliver's restricted licence. It is
 not open-source software; see `LICENSE`. Build-tool licences and branding
@@ -66,6 +102,9 @@ traffic is added. Minecraft's Decreased and Minimal particle settings still appl
 Dome-breaking particles are disabled.
 
 ## Finding decorations
+
+Inventory and Axiom icons give each decoration room around its outline.
+The front of a relief stays visible, and changing the stone keeps the same view.
 
 Creative search, REI, JEI and EMI share Daedalon's material, style and shape
 keywords. For example, search for `vase`, `sculpture`, `bench`, `pedestal`,
@@ -107,14 +146,14 @@ a JAR; the test mod is separate from production sources.
 
 To test with Daedalon and ERYDON together, run `.\run-with-erydon.bat` from
 this project, or double-click the launcher. This separate client uses current
-Daedalon source and the ERYDON 2.1.5 compat3 JAR. Its worlds and settings
+Daedalon source and the ERYDON 2.1.7 compat3 JAR. Its worlds and settings
 live in `run-with-erydon/`. Add `-PerydonJar=<path>` to select another compatible
 ERYDON JAR. This launch does not produce a release JAR.
 
 ## Exedra curved bench
 
 Exedra is available in all 27 standard and aged stone finishes. Place it at
-the default 3m width; the debug stick selects `width=2`, `width=3` or `width=4`,
+the default 3m width. Block options and the debug stick select `width=2`, `width=3` or `width=4`,
 then **Orientation**, which turns through eight positions in 45° steps. All widths stay 1m high; depth scales with width while preserving
 the original footprint proportions (about 1.07m, 1.60m and 2.13m deep). Search for Exedra,
 bench, seat or furniture.
@@ -128,9 +167,8 @@ See [building with overlapping decorations](docs/DECOR_INTERACTION.md) for picki
 Source provenance and exact measurements are recorded in
 `docs/evidence/exedra-source.json`.
 
-Statues and busts also offer Straight and Diagonal (45°) positions using the
-debug stick. Existing sizes, materials and straight placements are preserved;
-offset placement follows the chosen direction. See [diagonal decor](docs/DIAGONAL_DECOR.md).
+Statues and busts offer size, offset and rotation in 45° steps through
+**Block options** and the Debug Stick. The offset follows the chosen direction. See [diagonal decor](docs/DIAGONAL_DECOR.md).
 
 ## Fountain particle prototype
 
