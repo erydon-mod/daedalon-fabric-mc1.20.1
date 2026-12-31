@@ -270,6 +270,10 @@ tasks.named('processResources', ProcessResources) {
     filteringCharset = 'UTF-8'
     inputs.property('version', project.version)
     inputs.property('familyCompatibilityGeneration', familyCompatibilityGeneration)
+    // Keep the unmodified notice in the JAR, outside Minecraft's lowercase resource paths.
+    filesMatching('assets/daedalon/font/OFL-1.1.txt') {
+        path = 'META-INF/licenses/Cinzel-OFL-1.1.txt'
+    }
     inputs.property('textureDedupeEnabled', textureDedupeEnabled)
     inputs.file(optimizedMeshTool)
     inputs.dir(optimizedMeshDirectory)

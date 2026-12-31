@@ -1,5 +1,6 @@
 package com.oliver.daedalon.block;
 
+import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 
@@ -66,7 +67,16 @@ public final class FountainRaisedBaseGeometry {
             }
             if (open) boxes.add(box(left, right, lower, upper, scale));
         }
-        return VoxelShapes.union(VoxelShapes.empty(), boxes.toArray(VoxelShape[]::new)).simplify();
+        // The strips are in X order. Grow neighbouring ranges together, avoiding a
+        // complete simplification of the accumulated footprint after every strip.
+        return union(boxes, 0, boxes.size()).simplify();
+    }
+
+    private static VoxelShape union(List<VoxelShape> boxes, int from, int to) {
+        if (from == to) return VoxelShapes.empty();
+        if (to - from == 1) return boxes.get(from);
+        int middle = (from + to) >>> 1;
+        return VoxelShapes.combine(union(boxes, from, middle), union(boxes, middle, to), BooleanBiFunction.OR);
     }
 
     private static VoxelShape box(double left, double right, double lower, double upper, double scale) {
